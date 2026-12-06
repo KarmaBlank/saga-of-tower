@@ -78,6 +78,12 @@ class FighterState {
   int shieldHp = shieldMax;
   int jumpsLeft = 1;
   bool grounded = true;
+
+  /// Plataforma en la que está parado (-1 = el piso).
+  int platform = -1;
+
+  /// Cuadros seguidos con abajo sostenido (bajar de una plataforma).
+  int downFrames = 0;
   bool airDashUsed = false;
   bool sideSpecialUsed = false;
   bool fastFall = false;
@@ -118,6 +124,9 @@ class FighterState {
 
   /// Cuadro del último counter recibido (golpe en el arranque).
   int counterFrame = -1000;
+
+  /// Agarres seguidos recibidos en el combo actual (tope de chaingrab).
+  int grabChain = 0;
   int lastHitX = 0, lastHitY = 0;
   int lastHitDamage = 0;
   int parryFrame = -1000;
@@ -157,6 +166,8 @@ class FighterState {
     shieldHp = o.shieldHp;
     jumpsLeft = o.jumpsLeft;
     grounded = o.grounded;
+    platform = o.platform;
+    downFrames = o.downFrames;
     airDashUsed = o.airDashUsed;
     sideSpecialUsed = o.sideSpecialUsed;
     fastFall = o.fastFall;
@@ -180,6 +191,7 @@ class FighterState {
     combo = o.combo;
     lastHitFrame = o.lastHitFrame;
     counterFrame = o.counterFrame;
+    grabChain = o.grabChain;
     lastHitX = o.lastHitX;
     lastHitY = o.lastHitY;
     lastHitDamage = o.lastHitDamage;
@@ -196,7 +208,7 @@ class FighterState {
         airDashUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,
-        invuln, counterFrame, fastFallFrame, parryWindow, parryLock, techWindow, techLock,
+        invuln, counterFrame, fastFallFrame, grabChain, platform, downFrames, parryWindow, parryLock, techWindow, techLock,
         prevInput, buffer, bufferAge, tapDir, tapAge,
       ];
 }

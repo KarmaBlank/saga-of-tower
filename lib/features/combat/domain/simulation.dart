@@ -215,6 +215,7 @@ class Simulation {
     final c = charOf(s, i);
     final st = c.stats;
     final dx = Btn.dx(input), dy = Btn.dy(input);
+    f.downFrames = dy < 0 ? (f.downFrames < 99 ? f.downFrames + 1 : 99) : 0;
     f.actFrame++;
 
     // Doble toque horizontal (correr).
@@ -268,7 +269,7 @@ class Simulation {
           f.shortHop = f.vy == st.shortHop;
           f.grounded = false;
           f.vx = clampInt(f.vx + dx * st.airAccel * 4, -st.airMax, st.airMax);
-          f.jumpsLeft = 1;
+          f.jumpsLeft = st.airJumps;
           f.fastFall = false;
           _enter(f, Act.air);
           if (stomp) _startMove(s, i, MoveSlot.dspecial);
@@ -335,9 +336,22 @@ class Simulation {
           _shieldBreak(f);
           break;
         }
+        // Opciones fuera del escudo (OoS) sin soltarlo: saltar (y desde el
+        // salto, aéreo o wavedash), agarrar, fuerte arriba y especial
+        // arriba, como en Melee/Ultimate.
+        final dy = Btn.dy(input);
         if (_pressed(f, Btn.jump)) {
           f.buffer = 0;
           _enter(f, Act.jumpSquat);
+        } else if (_pressed(f, Btn.grab)) {
+          f.buffer = 0;
+          _startMove(s, i, MoveSlot.grab);
+        } else if (_pressed(f, Btn.strong) && dy > 0) {
+          f.buffer = 0;
+          _startMove(s, i, MoveSlot.ustrong);
+        } else if (_pressed(f, Btn.special) && dy > 0) {
+          f.buffer = 0;
+          _startMove(s, i, MoveSlot.uspecial);
         } else if (dx != 0 && Btn.dx(f.prevInput) != dx) {
           f.facing = -dx;
           _enter(f, Act.roll);
@@ -448,7 +462,8 @@ class Simulation {
     }
     if (_pressed(f, Btn.special)) {
       final slot = _specialSlot(input);
-      if (slot == MoveSlot.dspecial) {
+      if (slot == MoveSlot.dspecial &&
+          charOf(s, i).move(slot).hopFromGround) {
         // El especial abajo es aéreo (pisotón / picada): desde el suelo
         // pasa por el jump squat y sale en un salto corto, como en Melee y
         // Ultimate. Así no se puede tirar pegado al piso.
@@ -620,10 +635,10 @@ class Simulation {
     if (dx != 0) {
       final target = dx * st.airMax;
       if ((dx > 0 && f.vx < target) || (dx < 0 && f.vx > target)) {
-        // Cambiar de dirección en el aire responde el doble (control
-        // preciso para espaciar los aéreos).
-        final turn = f.vx * dx < 0 ? 2 : 1;
-        f.vx += dx * st.airAccel * accelPct * turn ~/ 100;
+        // Cambiar de dirección en el aire acelera x1,5: responde, pero
+        // el impulso que traías pesa.
+        final turn = f.vx * dx < 0 ? 150 : 100;
+        f.vx += dx * st.airAccel * accelPct * turn ~/ 10000;
         if ((dx > 0 && f.vx > target) || (dx < 0 && f.vx < target)) {
           f.vx = target;
         }
@@ -694,10 +709,14 @@ class Simulation {
     final wd = charOf(s, h.defender).stats.width;
     a.vx = 0;
     a.pummeled = false;
+    // Re-agarres dentro del mismo combo (chaingrab): se cuentan.
+    final chained = d.act == Act.hitstun || d.act == Act.tumble;
+    d.grabChain = chained ? d.grabChain + 1 : 1;
     _enter(a, Act.grabbing);
     d
       ..x = a.x + a.facing * ((wa + wd) ~/ 2 + 2) * fx
-      ..y = 0
+      ..y = a.y
+      ..platform = a.platform
       ..vx = 0
       ..vy = 0
       ..lvx = 0
@@ -745,11 +764,14 @@ class Simulation {
     _startMove(s, i, slot);
   }
 
-  /// Golpe sujetando (pummel): poco daño y, como en Rivals of Aether 2,
-  /// le saca la protección de re-agarre al lanzado (habilita chaingrabs).
+  /// Golpe sujetando (pummel): poco daño.
   static const int pummelDamage = 20;
   static const int pummelFrames = 16;
   static const int regrabGuardFrames = 75;
+
+  /// Agarres seguidos en un combo antes de la protección (chaingrab
+  /// como en Melee, pero con tope, al estilo de Rivals of Aether 2).
+  static const int maxChainGrabs = 3;
 
   void _pummel(MatchState s, int i) {
     final f = s.fighters[i];
@@ -771,11 +793,12 @@ class Simulation {
     d.hitlag = 3;
   }
 
-  /// Tras un lanzamiento o al soltarse: protección de re-agarre, salvo
-  /// que el que agarraba haya hecho pummel.
+  /// Tras un lanzamiento o al soltarse: se lo puede re-agarrar mientras
+  /// siga aturdido, hasta [maxChainGrabs] agarres en el mismo combo; al
+  /// llegar al tope queda protegido (candado).
   void _releaseGuard(MatchState s, int i) {
-    final g = s.fighters[1 - i];
-    s.fighters[i].regrabGuard = g.pummeled ? 0 : regrabGuardFrames;
+    final d = s.fighters[i];
+    d.regrabGuard = d.grabChain >= maxChainGrabs ? regrabGuardFrames : 0;
   }
 
   /// Los lanzamientos no chocan: golpean al agarrado en su cuadro.
@@ -835,6 +858,7 @@ class Simulation {
       f.lvy = towardZero(f.lvy, decay * ay ~/ (ax + ay));
     }
 
+    final prevY = f.y;
     f.x += f.vx + f.lvx;
     f.y += f.vy + f.lvy;
     _walls(s, i);
@@ -842,21 +866,81 @@ class Simulation {
     if (f.grounded) {
       if (f.vy + f.lvy > 0) {
         f.grounded = false;
-      } else {
+        f.platform = -1;
+      } else if (f.platform >= 0 && _canDrop(f)) {
+        // Abajo sostenido en una plataforma: la atraviesa.
         f
-          ..y = 0
+          ..grounded = false
+          ..y = stage.platforms[f.platform].y * fx - 1
+          ..platform = -1
+          ..vy = 0;
+        _enter(f, Act.air);
+        return;
+      } else {
+        if (f.platform >= 0) {
+          final p = stage.platforms[f.platform];
+          final halfW = charOf(s, i).stats.width * fx ~/ 4;
+          final l = p.left * fx - halfW, r = p.right * fx + halfW;
+          if (f.x < l || f.x > r) {
+            if (_walksOff(f)) {
+              // Se cae por el borde (caminando, corriendo, dash).
+              f
+                ..grounded = false
+                ..platform = -1;
+              _enter(f, Act.air);
+              return;
+            }
+            // Ataques, rodadas, escudo, tirado: frenan en el borde.
+            f.x = f.x < l ? l : r;
+            f.vx = 0;
+            f.lvx = 0;
+          }
+        }
+        f
+          ..y = f.platform >= 0 ? stage.platforms[f.platform].y * fx : 0
           ..vy = 0;
         if (f.lvy < 0) f.lvy = 0;
         return;
       }
     }
 
-    // --- Aterrizaje: el piso es plano de pared a pared.
+    // --- Aterrizaje: en una plataforma (cayendo de arriba, sin abajo
+    // sostenido) o en el piso.
+    if (f.vy + f.lvy <= 0 && f.downFrames == 0) {
+      for (var k = 0; k < stage.platforms.length; k++) {
+        final p = stage.platforms[k];
+        final py = p.y * fx;
+        if (prevY >= py && f.y < py &&
+            f.x >= p.left * fx && f.x <= p.right * fx) {
+          f
+            ..y = py
+            ..platform = k;
+          _land(s, i, input);
+          return;
+        }
+      }
+    }
     if (f.y <= 0 && f.vy + f.lvy <= 0) {
       f.y = 0;
+      f.platform = -1;
       _land(s, i, input);
     }
   }
+
+  /// Cuadros de abajo sostenido para bajar de una plataforma (menos y
+  /// el tilt abajo / agacharse no alcanzan a hacerlo).
+  static const int dropFrames = 5;
+
+  bool _canDrop(FighterState f) =>
+      f.downFrames >= dropFrames &&
+      (f.act == Act.idle || f.act == Act.walk || f.act == Act.crouch ||
+          f.act == Act.run || f.act == Act.dash || f.act == Act.land);
+
+  /// Estados que se caen por el borde de una plataforma.
+  static bool _walksOff(FighterState f) =>
+      f.act == Act.idle || f.act == Act.walk || f.act == Act.run ||
+      f.act == Act.dash || f.act == Act.crouch || f.act == Act.land ||
+      f.act == Act.shieldDrop || f.act == Act.jumpSquat;
 
   /// Paredes y techo de la arena.
   void _walls(MatchState s, int i) {
@@ -909,7 +993,7 @@ class Simulation {
       ..vy = 0
       ..lvy = 0
       ..fastFall = false
-      ..jumpsLeft = 1
+      ..jumpsLeft = c.stats.airJumps
       ..airDashUsed = false
       ..sideSpecialUsed = false;
     final dx = Btn.dx(input);
@@ -950,8 +1034,9 @@ class Simulation {
         techOrKnockdown();
       case Act.attack:
         final m = c.move(f.moveSlot!);
-        if (m.slot == MoveSlot.dspecial && f.actFrame < m.total) {
-          // El pisotón sigue en el suelo (su caja golpea al caer).
+        if (m.keepOnLand && f.actFrame < m.total) {
+          // Sigue en el suelo (el pisotón golpea al caer; el Descanso
+          // sigue durmiendo).
           break;
         }
         final lag = m.autoCancelsAt(f.actFrame)
@@ -1097,6 +1182,9 @@ class Simulation {
   /// en funciones que no reciben el estado).
   int _frame = 0;
 
+  /// Cuadros que le quedan dormido a Pompa si el Descanso conecta.
+  static const int restWakeOnHit = 70;
+
   /// Marca del jump squat que termina en el especial abajo.
   static const int autoStompSquat = 7;
 
@@ -1188,7 +1276,12 @@ class Simulation {
     if (counter) d.counterFrame = s.frame;
     d.combo = inCombo ? d.combo + 1 : 1;
     if (!inCombo) d.comboDamage = 0;
-    final dmg = scaledDamage(hb.damage, d.combo);
+    final dmg = hb.fixedDamage ? hb.damage : scaledDamage(hb.damage, d.combo);
+    if (hb.rest && !h.projectile) {
+      // Descanso que conecta: duerme mucho menos que si falla.
+      final m = charOf(s, h.attacker).move(a.moveSlot!);
+      if (a.actFrame < m.total - restWakeOnHit) a.actFrame = m.total - restWakeOnHit;
+    }
     d.comboDamage += dmg;
     d.hp -= dmg;
     if (d.hp <= 0) d.hp = rules.training ? FighterState.maxHp : 0;

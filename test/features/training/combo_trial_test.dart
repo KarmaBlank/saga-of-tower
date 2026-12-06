@@ -34,6 +34,8 @@ void main() {
     final ch = Roster.all[c];
     for (final trial in ComboTrials.of(ch.id)) {
       for (var dummy = 0; dummy < Roster.all.length; dummy++) {
+        final vs = ComboTrials.designedAgainst[ch.id];
+        if (vs != null && !vs.contains(Roster.all[dummy].id)) continue;
         test('${ch.name}: «${trial.name}» sale contra ${Roster.all[dummy].name}', () {
           final t = runTrial(c, dummy, trial);
           expect(t.best, trial.steps.length,

@@ -60,7 +60,15 @@ class HitboxDef {
     this.hitstunBonus = 0,
     this.meteorOnGroundBounces = false,
     this.grab = false,
+    this.fixedDamage = false,
+    this.rest = false,
   });
+
+  /// Daño sin escalado de combo (el Descanso de Pompa).
+  final bool fixedDamage;
+
+  /// Golpe de «Descanso»: si conecta, el que lo hizo despierta antes.
+  final bool rest;
 
   final int start;
   final int end;
@@ -156,7 +164,21 @@ class MoveDef {
     this.allowDrift = true,
     this.gravityScale = 100,
     this.oncePerAir = false,
+    this.keepOnLand = false,
+    this.hopFromGround = false,
+    this.holdStrike = false,
   });
+
+  /// Sigue al tocar el suelo (no se corta con lag de aterrizaje).
+  final bool keepOnLand;
+
+  /// Desde el suelo pasa primero por el jump squat y sale en el aire
+  /// (pisotones: no se pueden tirar pegados al piso).
+  final bool hopFromGround;
+
+  /// La vista sostiene la pose del golpe durante la recuperación
+  /// (dormir, quedarse tirado).
+  final bool holdStrike;
 
   final MoveSlot slot;
 

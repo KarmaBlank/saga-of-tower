@@ -169,6 +169,7 @@ class MatchRenderer {
         Paint(),
       );
     }
+    _platforms(c, sim.stage);
     for (var i = 0; i < 2; i++) {
       _shadow(c, s, i, sim);
     }
@@ -322,11 +323,42 @@ class MatchRenderer {
   // Luchadores
   // ------------------------------------------------------------------
 
+  /// Plataformas: piedra de la torre con borde claro arriba (se ve bien
+  /// por dónde se camina) y sombra abajo.
+  void _platforms(Canvas c, StageDef st) {
+    for (final p in st.platforms) {
+      final a = toScreen(p.left * fx, p.y * fx);
+      final b = toScreen(p.right * fx, p.y * fx);
+      final x0 = a.dx.roundToDouble(), x1 = b.dx.roundToDouble();
+      final y = a.dy.roundToDouble();
+      c.drawRect(Rect.fromLTRB(x0 + 2, y + 6, x1 - 2, y + 8),
+          _px(const Color(0x55000000)));
+      c.drawRect(Rect.fromLTRB(x0, y, x1, y + 6), _px(const Color(0xFF4A3F5C)));
+      c.drawRect(Rect.fromLTRB(x0, y, x1, y + 2), _px(const Color(0xFFB8A8C8)));
+      for (var x = x0 + 10; x < x1 - 4; x += 14) {
+        c.drawRect(Rect.fromLTWH(x, y + 2, 1, 4), _px(const Color(0xFF362D44)));
+      }
+    }
+  }
+
+  /// Altura (px del mundo) de la superficie que hay debajo de [f].
+  static int _floorUnder(StageDef st, FighterState f) {
+    var best = 0;
+    for (final p in st.platforms) {
+      if (p.y * fx <= f.y && f.x >= p.left * fx && f.x <= p.right * fx &&
+          p.y > best) {
+        best = p.y;
+      }
+    }
+    return best;
+  }
+
   void _shadow(Canvas c, MatchState s, int i, Simulation sim) {
     final f = s.fighters[i];
-    final h = (f.y / fx).clamp(0, 200);
+    final floor = _floorUnder(sim.stage, f);
+    final h = (f.y / fx - floor).clamp(0, 200);
     final w = (14 - h / 12).clamp(4, 14).toDouble();
-    final g = toScreen(f.x, 0);
+    final g = toScreen(f.x, floor * fx);
     c.drawRect(
       Rect.fromCenter(
         center: Offset(g.dx.roundToDouble(), g.dy + 1),
@@ -406,7 +438,12 @@ class MatchRenderer {
       ch.id == 'brisa' ? pal.light : const Color(0xFFFFE08A),
       1,
     );
-    if (ch.id == 'brisa') {
+    if (ch.id == 'pompa') {
+      // Mechón enrulado arriba de la cabeza (no se mueve con la velocidad).
+      final top = head + Offset(f.facing * 1.0, -9.5);
+      c.drawCircle(top, 2.5, _px(main));
+      c.drawCircle(top + Offset(f.facing * 2.0, 1), 1.2, _px(dark));
+    } else if (ch.id == 'brisa') {
       final a = head + Offset(tailDir * 4, -3);
       final b = a + Offset(tailDir * trail * 0.6, 3 + sway);
       final d = b + Offset(tailDir * trail * 0.5, 4 - sway);
@@ -429,7 +466,8 @@ class MatchRenderer {
     c.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowF], front);
     c.drawLine(p[Skeleton.elbowF], p[Skeleton.handF], front);
     // Cabeza: círculo relleno + ojo.
-    final hr = 7 * scale;
+    // Pompa: cabeza-globo (casi todo el personaje es la cabeza).
+    final hr = (ch.id == 'pompa' ? 11 : 7) * scale;
     c.drawCircle(head, hr, _px(main));
     final eye = head + Offset(f.facing * 3 * scale, -1);
     c.drawRect(
@@ -634,6 +672,24 @@ class MatchRenderer {
       }
       if (f.act == Act.air && f.actFrame < 12 && f.y < 30 * fx && f.vy > 0) {
         puff(base + const Offset(0, -1), f.actFrame.toDouble(), 12, 5);
+      }
+      // Dormida (Descanso): «z» que suben desde la cabeza.
+      if (f.act == Act.attack && f.moveSlot == MoveSlot.dspecial) {
+        final m = Roster.all[s.characters[i]].move(MoveSlot.dspecial);
+        if (m.holdStrike && f.actFrame > 4 && f.actFrame < m.total - 14) {
+          for (var k = 0; k < 3; k++) {
+            final age = (f.actFrame + k * 16) % 48;
+            final q = toScreen(f.x, f.y + 14 * fx) +
+                Offset(f.facing * (6 + age * 0.3) + math.sin(age * 0.2) * 2,
+                    -age * 0.6);
+            final sz = 2 + age / 16;
+            final col = _line(
+                Color.fromRGBO(220, 230, 255, 1 - age / 48), 1);
+            c.drawLine(q + Offset(-sz, -sz), q + Offset(sz, -sz), col);
+            c.drawLine(q + Offset(sz, -sz), q + Offset(-sz, sz), col);
+            c.drawLine(q + Offset(-sz, sz), q + Offset(sz, sz), col);
+          }
+        }
       }
       // Caída rápida: destello en el cuerpo (como en Melee).
       final ffAge = s.frame - f.fastFallFrame;

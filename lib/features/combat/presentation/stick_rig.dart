@@ -212,6 +212,30 @@ const Map<String, Map<MoveSlot, MovePose>> characterPoses = {
         Pose(footF: Offset(16, -4), footB: Offset(-6, 10), lean: -0.5,
             handF: Offset(-6, 6))),
   },
+  'pompa': {
+    // Descanso: se acuesta a dormir (la pose se sostiene).
+    MoveSlot.dspecial: MovePose(
+        Pose(hipY: 18, lean: -0.2, handF: Offset(-2, 8), handB: Offset(-4, 6)),
+        Pose(hipY: 5, lean: -1.45, handF: Offset(-6, 10), handB: Offset(-9, 6),
+            footF: Offset(20, 3), footB: Offset(16, 5), headTilt: 0.4)),
+    // Rodada: hecha una pelota que gira.
+    MoveSlot.nspecial: MovePose(
+        Pose(hipY: 14, lean: 0.9, handF: Offset(4, -8), handB: Offset(2, -8),
+            footF: Offset(6, 6), footB: Offset(2, 6)),
+        Pose(hipY: 14, lean: 0.9, handF: Offset(4, -8), handB: Offset(2, -8),
+            footF: Offset(6, 6), footB: Offset(2, 6)),
+        spinTurns: 4),
+    // Nana: brazos abiertos, cantando.
+    MoveSlot.uspecial: MovePose(
+        Pose(lean: -0.1, handF: Offset(6, 6), handB: Offset(-6, 6)),
+        Pose(lean: -0.25, handF: Offset(14, 12), handB: Offset(-14, 12),
+            headTilt: -0.3, footF: Offset(5, 4), footB: Offset(-5, 4))),
+    // Patada en el aire que dura: una pierna estirada adelante.
+    MoveSlot.nair: MovePose(
+        Pose(footF: Offset(4, 12), footB: Offset(-2, 10), handF: Offset(4, 4)),
+        Pose(footF: Offset(24, 10), footB: Offset(-10, 8), lean: -0.35,
+            handF: Offset(-6, 8), handB: Offset(-10, 4))),
+  },
   'kael': {
     // Taladro: el pisotón girando.
     MoveSlot.dair: MovePose(
@@ -236,7 +260,10 @@ class Skeleton {
 }
 
 double _ease(double t) => 1 - math.pow(1 - t.clamp(0, 1), 3).toDouble();
-double _easeIn(double t) => math.pow(t.clamp(0, 1), 2).toDouble();
+double _easeInOut(double t) {
+  final x = t.clamp(0.0, 1.0);
+  return x * x * (3 - 2 * x);
+}
 
 /// Calcula la pose de un luchador desde su estado (sin estado propio: el
 /// rollback puede saltar en el tiempo y la pose sale igual) y la suaviza
@@ -444,8 +471,11 @@ class StickAnimator {
     final base = f.grounded ? Pose.stance : _airPose(f, 0);
     final t = f.actFrame;
     if (t < first) {
-      // Anticipación: llega rápido al windup y lo sostiene.
-      return Pose.lerp(base, mp.windup, _ease(t / math.max(1, first - 1)));
+      // Anticipación: llega rápido al windup y lo sostiene, cargando el
+      // peso (en el suelo baja un poco la cadera justo antes del golpe).
+      final k = _ease(t / math.max(1, first - 1));
+      final w = Pose.lerp(base, mp.windup, k);
+      return f.grounded ? w.copyWith(hipY: w.hipY - 1.2 * k) : w;
     }
     if (t <= last) {
       final k = (t - first + 1) / (last - first + 1);
@@ -456,8 +486,24 @@ class StickAnimator {
       return strike.copyWith(
           spin: strike.spin - mp.spinTurns * math.pi * 2 * k);
     }
-    final r = (t - last) / math.max(1, m.total - last);
-    return Pose.lerp(mp.strike, base, _easeIn(r * 1.2));
+    if (m.holdStrike && t < m.total - 14) {
+      // Sostiene la pose (dormida: respira).
+      final b = math.sin(t * 0.12);
+      return mp.strike.copyWith(hipY: mp.strike.hipY + b * 0.6);
+    }
+    final from = m.holdStrike ? m.total - 14 : last;
+    final r = ((t - from) / math.max(1, m.total - from)).clamp(0.0, 1.0);
+    // Seguimiento: el golpe sigue un poco más allá de la pose de impacto
+    // (inercia del brazo / pierna) antes de volver...
+    final follow = r < 0.3 ? math.sin(r / 0.3 * math.pi) : 0.0;
+    final past = Pose.lerp(mp.windup, mp.strike, 1 + 0.10 * follow);
+    // ...y vuelve a la guardia con entrada y salida suaves, asentando el
+    // peso al final (la cadera baja y sube: el cuerpo «aterriza» el golpe).
+    final back = r < 0.3 ? 0.0 : _easeInOut((r - 0.3) / 0.7);
+    final p = Pose.lerp(past, base, back);
+    if (!f.grounded) return p;
+    final settle = math.sin(back * math.pi) * 1.6;
+    return p.copyWith(hipY: p.hipY - settle, lean: p.lean + settle * 0.02);
   }
 
   /// Pose final suavizada (solo vista).

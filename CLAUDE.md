@@ -5,8 +5,8 @@ de palitos animados por procedimiento, y **en línea con rollback (estilo
 GGPO)**. **Fusión** (referencia: *Card Sagas Wars*): se juega como un
 juego de plataformas (botón de salto, arriba es una dirección; débil /
 fuerte / especial por dirección, DI, tech, juggles), pero el formato es
-de juego de pelea clásico: arena con paredes, sin plataformas ni
-orillas, barras de vida, rounds y reloj. No es un clon de plataformas
+de juego de pelea clásico: arena con paredes y plataformas
+atravesables (sin orillas), barras de vida, rounds y reloj. No es un clon de plataformas
 con zonas de KO. Nombre: «Saga of Tower»
 (la idea a futuro: un ranking por pisos de una torre).
 

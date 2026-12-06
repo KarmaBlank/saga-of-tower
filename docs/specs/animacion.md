@@ -19,7 +19,8 @@ atrás apenas más oscuro. **Guardia de peleador**: rodillas dobladas,
 pies abiertos, puños frente a la cara, respiración visible. **Los golpes
 son estocadas**: la cadera viaja hacia adelante (`hipX`) y la pierna de
 atrás se estira, así todo el cuerpo entra en el golpe. Accesorio por personaje: bandana de Kael, coleta de Brisa,
-que se mueven según la velocidad.
+que se mueven según la velocidad. **Pompa**: cabeza redonda grande
+(radio 11 × escala) con un rulo arriba; cuerpo bajito.
 
 ## 3. Cómo se anima
 
@@ -36,7 +37,14 @@ Nada de clips: todo sale del estado de la simulación.
   cuerpo hacia atrás y el golpe extiende el miembro del todo con el
   cuerpo metido. Inicio = llegar rápido a la preparación y sostenerla;
   activo = golpe seco con **sobre-extensión** el primer cuadro (118 %,
-  luego 106 % y 100 %); recuperación = volver a la guardia. Durante el
+  luego 106 % y 100 %). **Anticipación con peso**: en el suelo la cadera
+  baja un poco al llegar a la preparación. **Recuperación en dos
+  tiempos**: primero el golpe **sigue de largo** (hasta 110 % durante el
+  primer 30 %: inercia del miembro), después vuelve a la guardia con
+  entrada y salida suaves y la cadera **asienta** (baja y sube) como si
+  el cuerpo aterrizara el golpe. `holdStrike`: el ataque sostiene la pose
+  de golpe hasta 14 cuadros antes del final (Descanso de Pompa: dormida,
+  respirando). Durante el
   ataque casi no se suaviza (el golpe se ve seco). Agregar un ataque
   nuevo es escribir esas 2 poses.
 - Un resorte suaviza solo la vista (también disimula los saltos del
@@ -54,7 +62,9 @@ salto y aterrizaje; el aterrizaje con más lag levanta más). **Esquiva /
 intangible**: cuerpo translúcido y estela de fantasmas del color claro
 (no un anillo: no se confunde con el parry). **Caída rápida**: destello
 en el cuerpo al empezar y rayas de velocidad mientras dura. **Candado**
-sobre la cabeza con protección de re-agarre.
+sobre la cabeza con protección de re-agarre. **Zzz** sobre Pompa mientras
+duerme el Descanso. **Plataformas**: tabla con borde claro arriba; la
+sombra de cada luchador cae en la superficie que tiene debajo.
 Todo derivado del estado (no hay partículas que guardar).
 
 ## 5. Cámara

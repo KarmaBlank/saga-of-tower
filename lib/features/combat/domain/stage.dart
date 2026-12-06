@@ -1,8 +1,15 @@
+/// Plataforma que se atraviesa desde abajo (se aterriza encima; abajo
+/// sostenido baja). Píxeles del mundo, y hacia arriba.
+class PlatformDef {
+  const PlatformDef(this.left, this.right, this.y);
+  final int left, right, y;
+}
+
 /// El escenario (docs/specs/combate.md §4): una arena cerrada, como en los
-/// juegos de pelea clásicos. Piso plano en y = 0, una pared a cada lado y
-/// un techo. Sin plataformas ni orillas: nadie sale de la arena, se gana
-/// bajando la barra de vida. Coordenadas en píxeles del mundo, y hacia
-/// arriba.
+/// juegos de pelea clásicos. Piso en y = 0, una pared a cada lado, un
+/// techo y plataformas que se atraviesan. Sin orillas: nadie sale de la
+/// arena, se gana bajando la barra de vida. Coordenadas en píxeles del
+/// mundo, y hacia arriba.
 class StageDef {
   const StageDef({
     required this.name,
@@ -11,7 +18,11 @@ class StageDef {
     required this.ceiling,
     required this.spawnX,
     this.maxSeparation = 270,
+    this.platforms = const [],
   });
+
+  /// Plataformas (que se atraviesan).
+  final List<PlatformDef> platforms;
 
   final String name;
 
@@ -35,5 +46,12 @@ class StageDef {
     wallRight: 300,
     ceiling: 240,
     spawnX: 80,
+    // Dos a los lados (salto completo) y una arriba al centro (doble
+    // salto), como un campo de batalla.
+    platforms: [
+      PlatformDef(-170, -75, 56),
+      PlatformDef(75, 170, 56),
+      PlatformDef(-50, 50, 108),
+    ],
   );
 }

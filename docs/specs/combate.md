@@ -41,8 +41,22 @@ siguiente golpe en el congelamiento).
 ## 4. Escenario
 
 `StageDef.tower`: arena de 600 px (paredes en x = ±300), piso plano en
-y = 0 de pared a pared y techo a 240 px. **Sin plataformas, sin orillas y
-sin zonas de KO.**
+y = 0 de pared a pared y techo a 240 px. **Sin orillas ni zonas de KO**;
+sí hay **plataformas** (`PlatformDef`, atravesables desde abajo):
+
+| Plataforma | De x | A x | Altura |
+|---|---|---|---|
+| Izquierda | −170 | −75 | 56 |
+| Derecha | 75 | 170 | 56 |
+| Arriba | −50 | 50 | 108 |
+
+- Se aterriza en una plataforma solo **cayendo desde arriba**.
+- **Bajar**: mantener abajo **5 cuadros** parado, caminando, corriendo,
+  agachado o aterrizando (abajo tocado una vez = agacharse; el fast fall
+  sigue en el aire).
+- **Borde**: caminando, corriendo o en dash se cae de la plataforma; con
+  ataques, rodadas, escudo o en el suelo tirado se queda en el borde.
+- Agarres y lanzamientos ocurren en la plataforma del que agarra.
 
 - **Paredes**: nadie las atraviesa. Quien va en tumble y llega a la pared
   a más de 2,5 px/cuadro **rebota** (55 % de la velocidad, 4 cuadros de
@@ -57,13 +71,13 @@ sin zonas de KO.**
 
 | Regla | Valor |
 |---|---|
-| Saltos | **2** (suelo + 1 en el aire). |
+| Saltos | **2** (suelo + 1 en el aire; Pompa tiene 5 en el aire, `airJumps`). |
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
 | Mirada | **mira al rival** en el suelo (como un juego de pelea clásico). En el aire **mantiene la orientación del salto** y se da vuelta al caer o con el doble salto: pasar por encima es un **cross-up** (el aéreo pega por detrás). No hay aéreo atrás: atrás + ataque en el aire es el neutral |
 | Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque. **Inercia**: caminar y correr aceleran (0,26 px/cuadro²) y al revertir patina con la fricción del piso |
 | Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
 | Esquiva / dash aéreo | **escudo + dirección** en el aire: dash intangible (cuadros 2-10) en esa de las 8 direcciones, sin gravedad. **Escudo solo**: esquiva en el sitio (intangible 3-18). **1 por salto** (entre las dos); se recupera al tocar suelo o recibir golpe. El botón de dash en el aire hace lo mismo (sin dirección: adelante) |
-| Control aéreo | acelera rápido (máximo en ~9 cuadros) y frena al soltar el stick (~20 cuadros); cambiar de dirección acelera el doble. Los aéreos se pueden mover mientras salen |
+| Control aéreo | **con peso**: acelera 0,21 px/cuadro² (máximo en ~14 cuadros) y frena 0,07 al soltar el stick (~40 cuadros); cambiar de dirección acelera ×1,5. Los aéreos se pueden mover mientras salen |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
 | Wavedash | **salto + escudo + lado a la vez** (o escudo durante el jump squat): desliza por el piso hacia ese lado, intangible 8 cuadros, 10 de lag de aterrizaje. También a mano: saltar y escudo + diagonal abajo apenas despega (el resto del dash intangible sigue en el deslizamiento) |
 | Especial arriba | sube (antiaéreo / escape) y queda en **caída indefensa** hasta tocar suelo |
@@ -98,10 +112,13 @@ un juggle; abajo lo deja cerca para seguir en el suelo.
 
 - **Pummel**: débil o fuerte sujetando = golpe de 2 de daño (16 cuadros;
   vuelve a contar el tiempo de sujetar).
+- **Chaingrab**: agarrar a alguien que sigue en hitstun (p. ej. tras un
+  lanzamiento abajo + dash) cuenta como re-agarre del mismo combo
+  (`grabChain`). Se puede encadenar hasta **3 agarres por combo**
+  (`maxChainGrabs`).
 - **Protección de re-agarre** (como en *Rivals of Aether 2*): al ser
-  lanzado o soltarse queda **75 cuadros** sin poder ser agarrado
-  (`regrabGuard`). **Si el que agarraba hizo pummel, no hay protección**:
-  ahí se puede re-agarrar (chaingrab).
+  lanzado o soltarse **del tercer agarre** queda **75 cuadros** sin poder
+  ser agarrado (`regrabGuard`, candado sobre la cabeza).
 
 ### 6.2 Sin cancels
 
@@ -150,8 +167,9 @@ sobre el rival en el aire.
 - **Contador de combo**: del lado de quien pega, «N HITS» y el daño del
   combo.
 - **Lanzamiento abajo**: arrastra al rival por el piso hacia adelante
-  (sigue en el suelo): correr y re-agarrar (si hubo pummel) o seguir con
-  un tilt.
+  (sigue en el suelo): dash y re-agarrar (chaingrab) o seguir con un tilt.
+- **Daño fijo** (`fixedDamage`): el golpe ignora el escalado de combo
+  (Descanso de Pompa).
 - **Protección de re-agarre**: se ve un candado sobre la cabeza.
 - **Juggles**: salen solos del hitstun vs. la ventaja del atacante.
 - **Meteoros** en el suelo rebotan hacia arriba.
@@ -159,8 +177,10 @@ sobre el rival en el aire.
 ## 8. Escudo y parry
 
 - Escudo: 50 de vida, se gasta sosteniéndolo y bloqueando; se rompe →
-  aturdido 200 cuadros. Desde el escudo: saltar, rodar (lado), esquivar
-  en el lugar (abajo).
+  aturdido 200 cuadros. **Fuera del escudo (OoS)**, sin soltarlo: saltar
+  (y de ahí cualquier aéreo o wavedash), agarre, fuerte + arriba (fuerte
+  arriba), especial + arriba (especial arriba), rodar (lado), esquivar en
+  el lugar (abajo).
 - **Parry**: los primeros 5 cuadros de un escudo recién puesto. Si llega
   un golpe, el atacante queda aturdido 40 cuadros y el que hizo parry no
   recibe nada. Anti-spam: 30 cuadros entre ventanas.
@@ -172,7 +192,56 @@ Aterrizar durante un aéreo da su lag de aterrizaje, **salvo** que caiga
 en su ventana de autocancel (al principio o al final): ahí es lag normal
 (3). Con fast fall se busca llegar al suelo dentro de esa ventana.
 
-## 10. Rounds
+## 9.1 Tabla de cuadros (competitivo)
+
+Cuánto tarda cada cosa (a 60 Hz). «Actuable» = primer cuadro en que se
+puede hacer otra cosa.
+
+| Acción | Duración | Intangible | Actuable |
+|---|---|---|---|
+| Jump squat | 4 | — | 5 (sale en el aire) |
+| Wavedash (salto + escudo + lado) | jump squat 8 + lag 10 | 8 en el deslizamiento | 11 tras aterrizar |
+| Waveland (dash aéreo al piso) | lag 10 | lo que quede del dash | 11 tras aterrizar |
+| Aterrizaje normal | 3 | — | 4 |
+| Soltar escudo | 7 | — | 8 |
+| Parry | ventana 5 al poner escudo | — | aturde 40 al atacante |
+| Rodada | 30 | 4-16 | 31 |
+| Esquiva en el sitio | 22 | 3-16 | 23 |
+| Esquiva aérea (escudo solo) | 26 | 3-18 | 27 (en el aire) |
+| Dash aéreo (escudo + dir) | `airDashFrames` | 2-10 | al terminar |
+| Tech en el sitio | 26 | 1-20 | 27 |
+| Tech rodando | 40 | 1-20 | 41 |
+| Levantarse | 30 | 1-22 | 31 (escudo ya en el 31: parry posible) |
+| Levantarse rodando | 36 | 1-22 | 37 |
+| Levantada forzada (jab reset) | 30 | **no** | 31 |
+| Agarre → lanzar | desde el 6 | — | — |
+| Pummel | 16 | — | — |
+| Especial abajo desde el suelo | jump squat 7 | — | sale en el aire |
+
+Fuera del escudo todo sale **sin** los 7 cuadros de soltarlo (agarre,
+salto, fuerte arriba, especial arriba): esa es la ventaja de defender.
+
+## 10. Personajes especiales
+
+### 10.1 Pompa (la que canta y duerme)
+
+Liviana (peso 65), flotante (gravedad 0,2 px/cuadro², caída máx. 2,8 px/cuadro), **5 saltos en el
+aire** y el mejor control aéreo (0,30). Muy buena para presionar por aire,
+mala para aguantar golpes.
+
+- **Nana** (especial arriba): canta alrededor (radio 24, cuadros 14-30).
+  No empuja: **aturde 45 cuadros extra**. Lenta (48 cuadros): fallarla
+  cuesta caro.
+- **Descanso** (especial abajo): se duerme. La caja de golpe es **minúscula
+  (radio 7, en su cuerpo) y dura 2 cuadros (2-3)**: hay que estar
+  **encima** del rival. Si pega: **960 de daño fijo (60 % de la vida)**,
+  sin escalado, y despierta 70 cuadros antes. Si falla: **duerme los 200
+  cuadros** totalmente castigable. Para ganárselo: parry, Nana, el
+  drag-down de su aéreo abajo, o leer una levantada / un aterrizaje.
+  Desde el suelo no salta (`keepOnLand`, sin `hopFromGround`): es
+  instantáneo pero hay que estar pegado.
+
+## 11. Rounds
 
 - Versus: **al mejor de 3** (2 rounds para ganar), **99 segundos** por
   round. Cuenta «ROUND n / ¡PELEA!» (120 cuadros) antes de cada uno.

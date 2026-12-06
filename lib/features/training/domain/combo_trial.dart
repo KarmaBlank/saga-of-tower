@@ -177,17 +177,17 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
           ]),
       ComboTrial('Chaingrab',
-          'Hacé pummel antes de lanzar: así no hay protección. El lanzamiento abajo lo arrastra: corré y agarralo de nuevo mientras sigue aturdido.',
+          'Lanzá abajo y volvé a agarrarlo mientras sigue aturdido (hasta 3 agarres por combo; después aparece el candado).',
           [
             ComboStep(MoveSlot.grab, Btn.grab),
-            ComboStep.pummel(),
+            ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
+            ComboStep.dash(),
+            ComboStep(MoveSlot.grab, Btn.grab),
             ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
             ComboStep.dash(),
             ComboStep(MoveSlot.grab, Btn.grab),
             ComboStep.pummel(),
-            ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
-            ComboStep.dash(),
-            ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
+            ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
           ]),
       ComboTrial('Jab reset',
           'Si no tecnea y queda tirado, un jab lo obliga a levantarse sin protección: seguí el combo.',
@@ -236,9 +236,35 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
           ]),
     ],
+    'pompa': [
+      ComboTrial('Arriba al aire',
+          'Agarre, lanzamiento arriba y, con salto corto, aéreo arriba.',
+          [
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
+          ]),
+      ComboTrial('Nana y Descanso',
+          'Especial arriba (Nana) aturde: corre hasta quedar encima y Descanso (especial abajo) quita el 60 %. Si fallas, te quedas dormida.',
+          [
+            ComboStep(MoveSlot.uspecial, Btn.special, StepDir.up),
+            ComboStep.dash(),
+            ComboStep(MoveSlot.dspecial, Btn.special, StepDir.down),
+          ]),
+    ],
   };
   static List<ComboTrial> of(String characterId) =>
       byCharacter[characterId] ?? const [];
+
+  /// Contra qué muñecos están pensados los retos de cada personaje (los
+  /// combos dependen del peso y del tamaño del rival, como en cualquier
+  /// juego de pelea). `null` = contra todos.
+  static const Map<String, List<String>> designedAgainst = {
+    'kael': ['kael', 'brisa'],
+    'brisa': ['kael', 'brisa'],
+    'pompa': ['brisa', 'pompa'],
+  };
 }
 
 /// Sigue el reto del P1 contra el P2: marca cada paso que CONECTA dentro

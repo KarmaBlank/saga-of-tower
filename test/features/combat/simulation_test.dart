@@ -417,18 +417,25 @@ void main() {
     run(sim, s, 16);
   }
 
-  test('re-agarre: tras un lanzamiento hay protección contra el agarre', () {
+  test('chaingrab: se re-agarra hasta el tope y ahí aparece la protección', () {
     final (sim, s) = newMatch();
-    grabAndThrowDown(sim, s);
-    expect(s.fighters[1].regrabGuard, greaterThan(0));
-  });
-
-  test('re-agarre: con pummel no hay protección (chaingrab como en Melee)', () {
-    final (sim, s) = newMatch();
-    final hp = s.fighters[1].hp;
+    final d = s.fighters[1];
+    final hp = d.hp;
     grabAndThrowDown(sim, s, pummel: true);
-    expect(s.fighters[1].regrabGuard, 0);
-    expect(s.fighters[1].hp, lessThan(hp - Simulation.pummelDamage));
+    expect(d.hp, lessThan(hp - Simulation.pummelDamage));
+    expect(d.regrabGuard, 0); // 1.er agarre: libre
+    for (var g = 2; g <= Simulation.maxChainGrabs; g++) {
+      // Re-agarre de pie mientras sigue aturdido.
+      expect(d.act, Act.hitstun);
+      s.fighters[0].x = d.x - 24 * fx;
+      sim.step(s, Btn.grab, 0);
+      run(sim, s, 14);
+      expect(d.act, Act.grabbed);
+      expect(d.grabChain, g);
+      run(sim, s, 2, Btn.down);
+      run(sim, s, 16);
+    }
+    expect(d.regrabGuard, greaterThan(0)); // tope: candado
   });
 
   /// Deja al P2 tirado en el suelo (no tecneó), al lado del P1.
@@ -571,5 +578,93 @@ void main() {
       return s.fighters[1].hitstunLeft;
     }
     expect(stunWith(true), greaterThan(stunWith(false)));
+  });
+
+  test('fuera del escudo: agarre y fuerte arriba sin soltarlo', () {
+    for (final (btn, slot) in [
+      (Btn.grab, MoveSlot.grab),
+      (Btn.strong | Btn.up, MoveSlot.ustrong),
+    ]) {
+      final (sim, s) = newMatch();
+      s.fighters[1].x = 200 * fx;
+      final f = s.fighters[0];
+      run(sim, s, 4, Btn.shield);
+      expect(f.act, Act.shield);
+      sim.step(s, Btn.shield | btn, 0);
+      run(sim, s, 2, Btn.shield);
+      expect(f.act, Act.attack);
+      expect(f.moveSlot, slot);
+    }
+  });
+
+  test('plataformas: se atraviesan subiendo, se aterriza arriba y abajo baja', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    final p = sim.stage.platforms[0];
+    f.x = (p.left + p.right) ~/ 2 * fx;
+    s.fighters[1].x = f.x + 120 * fx;
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 60, Btn.jump);
+    expect(f.grounded, isTrue);
+    expect(f.platform, 0);
+    expect(f.y, p.y * fx);
+    // Abajo sostenido: la atraviesa y cae al piso.
+    run(sim, s, 50, Btn.down);
+    run(sim, s, 30);
+    expect(f.grounded, isTrue);
+    expect(f.platform, -1);
+    expect(f.y, 0);
+  });
+
+  test('plataformas: caminando por el borde se cae', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    final p = sim.stage.platforms[1];
+    s.fighters[1].x = 60 * fx;
+    f
+      ..x = (p.right - 4) * fx
+      ..y = p.y * fx
+      ..platform = 1
+      ..grounded = true;
+    run(sim, s, 40, Btn.right);
+    expect(f.platform, -1);
+    expect(f.y, 0);
+  });
+
+  /// Pompa (P1) contra Kael (P2), a la distancia dada.
+  (Simulation, MatchState) pompaMatch(int dist) {
+    final sim = Simulation(rules: MatchRules.practice);
+    final s = MatchState();
+    sim.reset(s, 2, 0);
+    s.fighters[0].x = 0;
+    s.fighters[1].x = dist * fx;
+    return (sim, s);
+  }
+
+  /// Cuadros que Pompa pasa en el Descanso tras pedirlo.
+  int restFrames(Simulation sim, MatchState s) {
+    sim.step(s, Btn.special | Btn.down, 0);
+    var n = 1;
+    while (s.fighters[0].act == Act.attack && n < 400) {
+      sim.step(s, 0, 0);
+      n++;
+    }
+    return n;
+  }
+
+  test('Descanso: si pega quita el 60 % y despierta antes', () {
+    final (sim, s) = pompaMatch(12);
+    final hp0 = s.fighters[1].hp;
+    final n = restFrames(sim, s);
+    expect(hp0 - s.fighters[1].hp, 960);
+    expect(n, lessThan(200 - 50));
+  });
+
+  test('Descanso: si falla se queda dormida todo el movimiento', () {
+    final (sim, s) = pompaMatch(150);
+    final hp0 = s.fighters[1].hp;
+    final n = restFrames(sim, s);
+    expect(s.fighters[1].hp, hp0);
+    expect(n, greaterThanOrEqualTo(195));
   });
 }

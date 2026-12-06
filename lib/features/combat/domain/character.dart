@@ -14,16 +14,20 @@ class FighterStats {
     this.gravity = 320,
     this.maxFall = 4200,
     this.fastFall = 6400,
-    this.airAccel = 270,
+    this.airAccel = 210,
     this.airMax = 2400,
-    this.airFriction = 110,
+    this.airFriction = 70,
     this.groundFriction = 220,
     this.weight = 100,
     this.airDash = 5000,
     this.airDashFrames = 10,
     this.height = 52,
     this.width = 18,
+    this.airJumps = 1,
   });
+
+  /// Saltos en el aire (Pompa: 5, como un globo).
+  final int airJumps;
 
   final int walk, dash, run, dashFrames, jumpSquat;
   final int fullJump, shortHop, doubleJump;

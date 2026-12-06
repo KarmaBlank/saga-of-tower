@@ -46,6 +46,8 @@ const _air = [
   _Row('sspecial', Btn.special | Btn.right, frames: 36),
   _Row('dash ataque', Btn.right | Btn.run, hold: Btn.right | Btn.run, frames: 40),
   _Row('salto', Btn.jump, hold: Btn.jump, frames: 40),
+  _Row('uspecial', Btn.special | Btn.up, frames: 50),
+  _Row('dspecial', Btn.special | Btn.down, frames: 64),
 ];
 
 const int every = 2, cols = 16, cell = 64, zoom = 3;
@@ -54,7 +56,7 @@ void main() {
   testWidgets('tiras', (tester) async {
     await tester.runAsync(() async {
       final out = Directory('build/shots')..createSync(recursive: true);
-      for (var ch = 0; ch < 2; ch++) {
+      for (var ch = 0; ch < 3; ch++) {
         for (final (sheet, rows) in [('suelo', _ground), ('aire', _air)]) {
           final rec = ui.PictureRecorder();
           final c = ui.Canvas(rec);

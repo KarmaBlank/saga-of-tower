@@ -5,7 +5,7 @@ import 'move.dart';
 /// viven aquí: cambiar un cuadro de un ataque es cambiar esta tabla (y el
 /// entrenamiento lo muestra solo, porque lee estos mismos datos).
 abstract final class Roster {
-  static final List<CharacterDef> all = [kael, brisa];
+  static final List<CharacterDef> all = [kael, brisa, pompa];
 
   static CharacterDef byId(String id) =>
       all.firstWhere((c) => c.id == id, orElse: () => kael);
@@ -192,6 +192,7 @@ abstract final class Roster {
                   group: 2))),
       MoveSlot.dspecial: const MoveDef(slot: MoveSlot.dspecial,
           name: 'Pisotón (meteoro)', total: 40, landingLag: 18,
+          keepOnLand: true, hopFromGround: true,
           events: [
             MoveEvent(8, MoveEventKind.setVelocity, vx: 0, vy: -9000),
           ], hitboxes: [
@@ -220,7 +221,7 @@ abstract final class Roster {
     title: 'La que no toca el suelo',
     stats: const FighterStats(walk: 1900, dash: 4000, run: 3600,
         dashFrames: 10, gravity: 300, fullJump: 7000, shortHop: 4400,
-        doubleJump: 7000, airMax: 2800, airAccel: 320, weight: 85,
+        doubleJump: 7000, airMax: 2800, airAccel: 250, weight: 85,
         airDash: 5600, height: 48, width: 16, maxFall: 3900, fastFall: 6000),
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 14,
@@ -325,7 +326,8 @@ abstract final class Roster {
                   damage: 40, angle: 88, baseKb: 2500, growth: 36,
                   group: 3))),
       MoveSlot.dspecial: const MoveDef(slot: MoveSlot.dspecial,
-          name: 'Picada', total: 34, landingLag: 14, events: [
+          name: 'Picada', total: 34, landingLag: 14, keepOnLand: true,
+          hopFromGround: true, events: [
             MoveEvent(7, MoveEventKind.setVelocity, vx: 4500, vy: -6500),
           ], hitboxes: [
             HitboxDef(start: 7, end: 22, x: 10, y: 4, r: 9, damage: 80,
@@ -340,6 +342,147 @@ abstract final class Roster {
                 angle: 150, baseKb: 2100, growth: 18),
           ]),
       ...grabSet(grabRange: 16, power: 95),
+    },
+  );
+
+  // ------------------------------------------------------------------
+  // POMPA — globo: liviana, 5 saltos en el aire, aéreos que duran y el
+  // Descanso: un golpe con el cuerpo que casi no se puede pegar (caja
+  // chica en el centro, 2 cuadros) pero que si entra saca el 60 % de la
+  // vida. Si falla, se queda dormida 3 segundos: hay que ganárselo
+  // (combo, parry, Nana o buen posicionamiento).
+  // ------------------------------------------------------------------
+  static final CharacterDef pompa = CharacterDef(
+    id: 'pompa',
+    name: 'POMPA',
+    title: 'La que canta y duerme',
+    stats: const FighterStats(walk: 1300, dash: 3000, run: 2600,
+        dashFrames: 12, gravity: 200, fullJump: 6000, shortHop: 3800,
+        doubleJump: 5200, airMax: 3000, airAccel: 300, airFriction: 60,
+        weight: 65, maxFall: 2800, fastFall: 4400, airDash: 4600,
+        height: 40, width: 18, airJumps: 5),
+    moves: {
+      MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 16,
+          hitboxes: [
+            HitboxDef(start: 3, end: 4, x: 16, y: 22, r: 8, damage: 30,
+                angle: 0, baseKb: 1500, growth: 6, hitstunBonus: 5),
+          ]),
+      MoveSlot.ftilt: const MoveDef(slot: MoveSlot.ftilt, name: 'Patadita',
+          total: 24, hitboxes: [
+            HitboxDef(start: 5, end: 7, x: 22, y: 14, r: 9, damage: 80,
+                angle: 25, baseKb: 2000, growth: 20),
+          ]),
+      MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
+          total: 24, hitboxes: [
+            HitboxDef(start: 5, end: 5, x: 16, y: 18, r: 10, damage: 70,
+                angle: 88, baseKb: 3800, growth: 10),
+            HitboxDef(start: 6, end: 9, x: 6, y: 36, r: 12, damage: 70,
+                angle: 88, baseKb: 3800, growth: 10),
+          ]),
+      MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Barrida',
+          total: 20, hitboxes: [
+            HitboxDef(start: 5, end: 6, x: 20, y: 4, r: 8, damage: 70,
+                angle: 20, baseKb: 1800, growth: 12),
+          ]),
+      MoveSlot.dashAttack: const MoveDef(slot: MoveSlot.dashAttack,
+          name: 'Cabezazo en carrera', total: 34,
+          events: [MoveEvent(1, MoveEventKind.setVelocity, vx: 3200)],
+          hitboxes: [
+            HitboxDef(start: 5, end: 14, x: 14, y: 14, r: 10, damage: 70,
+                angle: 60, baseKb: 2600, growth: 20),
+          ]),
+      MoveSlot.fstrong: const MoveDef(slot: MoveSlot.fstrong,
+          name: 'Fuerte lateral', total: 46, hitboxes: [
+            HitboxDef(start: 14, end: 16, x: 24, y: 18, r: 11, damage: 150,
+                angle: 38, baseKb: 3000, growth: 56),
+          ]),
+      MoveSlot.ustrong: const MoveDef(slot: MoveSlot.ustrong,
+          name: 'Fuerte arriba', total: 46, hitboxes: [
+            HitboxDef(start: 12, end: 15, x: 6, y: 40, r: 13, damage: 140,
+                angle: 90, baseKb: 2800, growth: 44),
+          ]),
+      MoveSlot.dstrong: const MoveDef(slot: MoveSlot.dstrong,
+          name: 'Fuerte abajo', total: 42, hitboxes: [
+            HitboxDef(start: 11, end: 13, x: 20, y: 4, r: 10, damage: 120,
+                angle: 25, baseKb: 2600, growth: 48),
+            HitboxDef(start: 11, end: 13, x: -20, y: 4, r: 10, damage: 120,
+                angle: 155, baseKb: 2600, growth: 48),
+          ]),
+      MoveSlot.nair: const MoveDef(slot: MoveSlot.nair,
+          name: 'Patada en el aire (dura)', total: 34, landingLag: 6,
+          autoCancelEarly: 3, autoCancelLate: 24, hitboxes: [
+            HitboxDef(start: 5, end: 7, x: 8, y: 16, r: 12, damage: 90,
+                angle: 45, baseKb: 2200, growth: 30),
+            HitboxDef(start: 8, end: 22, x: 8, y: 16, r: 11, damage: 50,
+                angle: 45, baseKb: 1800, growth: 20),
+          ]),
+      MoveSlot.fair: const MoveDef(slot: MoveSlot.fair,
+          name: 'Doble patada', total: 32, landingLag: 8,
+          autoCancelEarly: 2, autoCancelLate: 26, hitboxes: [
+            HitboxDef(start: 6, end: 8, x: 16, y: 14, r: 10, damage: 60,
+                angle: 60, baseKb: 1600, growth: 10, hitstunBonus: 6),
+            HitboxDef(start: 11, end: 13, x: 18, y: 14, r: 10, damage: 70,
+                angle: 45, baseKb: 2000, growth: 28, group: 1),
+          ]),
+      MoveSlot.uair: const MoveDef(slot: MoveSlot.uair, name: 'Aéreo arriba',
+          total: 30, landingLag: 7, autoCancelLate: 24, hitboxes: [
+            HitboxDef(start: 6, end: 9, x: 2, y: 42, r: 12, damage: 90,
+                angle: 85, baseKb: 2200, growth: 30),
+          ]),
+      MoveSlot.dair: MoveDef(slot: MoveSlot.dair,
+          name: 'Taladro (drag-down)', total: 40, landingLag: 10,
+          autoCancelEarly: 3, autoCancelLate: 34,
+          hitboxes: multiHit(firstFrame: 8, hits: 4, every: 3, x: 0, y: -4,
+              r: 10, damageEach: 20, linkHitstun: 20,
+              last: const HitboxDef(start: 22, end: 24, x: 0, y: -4, r: 11,
+                  damage: 40, angle: 80, baseKb: 1600, growth: 20,
+                  group: 4))),
+      MoveSlot.nspecial: const MoveDef(slot: MoveSlot.nspecial,
+          name: 'Rodada', total: 46, landingLag: 12, events: [
+            MoveEvent(10, MoveEventKind.setVelocity, vx: 5000),
+            MoveEvent(32, MoveEventKind.setVelocity, vx: 1200),
+          ], hitboxes: [
+            HitboxDef(start: 10, end: 32, x: 6, y: 16, r: 12, damage: 100,
+                angle: 40, baseKb: 2800, growth: 34),
+          ]),
+      MoveSlot.sspecial: const MoveDef(slot: MoveSlot.sspecial,
+          name: 'Palmazo', total: 34, landingLag: 10, oncePerAir: true,
+          gravityScale: 30, events: [
+            MoveEvent(6, MoveEventKind.setVelocity, vx: 1500, vy: 800),
+          ], hitboxes: [
+            HitboxDef(start: 8, end: 10, x: 20, y: 20, r: 12, damage: 100,
+                angle: 40, baseKb: 2400, growth: 34),
+          ]),
+      // Nana: aro grande que aturde mucho y no empuja. Lenta: si el rival
+      // está cerca, da tiempo justo para acercarse y hacer el Descanso.
+      MoveSlot.uspecial: const MoveDef(slot: MoveSlot.uspecial,
+          name: 'Nana (aturde)', total: 48, landingLag: 10,
+          gravityScale: 30, allowDrift: false, hitboxes: [
+            HitboxDef(start: 14, end: 30, x: 0, y: 20, r: 24, damage: 10,
+                angle: 90, baseKb: 0, growth: 0, fixedKb: true,
+                hitstunBonus: 45),
+          ]),
+      // Descanso: caja chica en el centro del cuerpo, 2 cuadros. 60 % de
+      // la vida sin escalado. Falla = dormida 200 cuadros; conecta =
+      // despierta a los 70.
+      MoveSlot.dspecial: const MoveDef(slot: MoveSlot.dspecial,
+          name: 'Descanso (60 %)', total: 200, landingLag: 4,
+          keepOnLand: true, holdStrike: true, allowDrift: false,
+          hitboxes: [
+            HitboxDef(start: 2, end: 3, x: 0, y: 20, r: 7,
+                damage: 960, fixedDamage: true, // 60 % de 1600
+                rest: true, angle: 80, baseKb: 5200, growth: 0,
+                fixedKb: true),
+          ]),
+      MoveSlot.getupAttack: const MoveDef(slot: MoveSlot.getupAttack,
+          name: 'Ataque al levantarse', total: 30, intangibleFrom: 1,
+          intangibleTo: 10, hitboxes: [
+            HitboxDef(start: 10, end: 12, x: 16, y: 8, r: 10, damage: 50,
+                angle: 30, baseKb: 2100, growth: 18),
+            HitboxDef(start: 10, end: 12, x: -16, y: 8, r: 10, damage: 50,
+                angle: 150, baseKb: 2100, growth: 18),
+          ]),
+      ...grabSet(grabRange: 14, power: 90),
     },
   );
 }
