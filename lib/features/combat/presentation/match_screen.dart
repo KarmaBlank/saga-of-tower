@@ -6,6 +6,7 @@ import '../../../app/ui/pixel_ui.dart';
 import '../../audio/data/hit_sfx.dart';
 import '../../input/data/input_hub.dart';
 import '../../online/application/rollback_drivers.dart';
+import '../../replay/application/replay_driver.dart';
 import '../../training/domain/dummy.dart';
 import '../../training/presentation/training_overlay.dart';
 import '../application/match_driver.dart';
@@ -43,6 +44,10 @@ class _MatchScreenState extends State<MatchScreen> {
   int _fps = 0;
 
   MatchDriver get driver => widget.driver;
+  ReplayDriver? get replay {
+    final d = driver;
+    return d is ReplayDriver ? d : null;
+  }
   LocalDriver? get training {
     final d = driver;
     return d is LocalDriver && d.training ? d : null;
@@ -192,7 +197,41 @@ class _MatchScreenState extends State<MatchScreen> {
         ),
       );
 
+  /// Menú de pausa del replay: velocidad, cuadro a cuadro y salir.
+  Widget _replayMenu(ReplayDriver r, {required bool results}) {
+    void speed(int d) => setState(() => r.cycleSpeed(d));
+    final items = <MenuItem>[
+      if (!results)
+        MenuItem('Continuar', onSelect: () => setState(() {
+              _paused = false;
+              r.paused = false;
+            })),
+      MenuItem('Velocidad', value: ReplayDriver.speedLabels[r.speed],
+          onLeft: () => speed(-1), onRight: () => speed(1)),
+      if (!results)
+        MenuItem('Avanzar un cuadro', onSelect: () => setState(() {
+              r.stepFrame();
+              _dirty = true;
+            })),
+      MenuItem('Ver desde el principio', onSelect: () => setState(() {
+            r.restart();
+            r.paused = false;
+            _paused = false;
+            _dirty = true;
+          })),
+      MenuItem('Cajas de golpe',
+          value: renderer.options.showBoxes ? 'Sí' : 'No',
+          onLeft: () => renderer.options.showBoxes = !renderer.options.showBoxes,
+          onRight: () => renderer.options.showBoxes = !renderer.options.showBoxes),
+      MenuItem('Volver a los replays', onSelect: () => Navigator.of(context).pop()),
+      MenuItem('Menú principal', onSelect: _toMenu),
+    ];
+    return _overlayMenu(results ? 'FIN DEL REPLAY' : 'REPLAY', items);
+  }
+
   Widget _pauseMenu() {
+    final r = replay;
+    if (r != null) return _replayMenu(r, results: false);
     final t = training;
     final items = <MenuItem>[
       MenuItem('Continuar', onSelect: () => setState(() => _paused = false)),
@@ -256,6 +295,8 @@ class _MatchScreenState extends State<MatchScreen> {
   }
 
   Widget _results() {
+    final r = replay;
+    if (r != null) return _replayMenu(r, results: true);
     final s = driver.state;
     final w = s.winner;
     final title = w == 2

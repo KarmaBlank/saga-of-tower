@@ -1,6 +1,8 @@
 import '../../../core/fixed/fx.dart';
 import '../../cpu/domain/cpu_player.dart';
 import '../../input/data/input_hub.dart';
+import '../../replay/application/replay_sink.dart';
+import '../../replay/domain/replay.dart';
 import '../../training/domain/combo_trial.dart';
 import '../../training/domain/dummy.dart';
 import '../../training/domain/frame_meter.dart';
@@ -49,15 +51,37 @@ class LocalDriver extends MatchDriver {
     required int c0,
     required int c1,
     this.cpu = false,
+    this.replays,
   }) : sim = Simulation(
             rules: training ? MatchRules.practice : MatchRules.versus) {
     meter = FrameMeter(sim);
     sim.reset(state, c0, c1);
     // El entrenamiento arranca con el primer reto de combo a la vista.
     if (training) cycleTrial(1);
+    _startRecording();
   }
 
   final bool training;
+
+  /// A dónde se guardan las partidas (el entrenamiento no se graba).
+  final ReplaySink? replays;
+  ReplayRecorder? _recorder;
+
+  void _startRecording() {
+    if (training || replays == null) return;
+    _recorder = startRecording(
+        mode: cpu ? ReplayMode.versusCpu : ReplayMode.versus,
+        rules: sim.rules,
+        char0: state.characters[0],
+        char1: state.characters[1]);
+  }
+
+  /// Entrega lo grabado (si hay) y deja de grabar.
+  void _flushRecording() {
+    final r = _recorder;
+    _recorder = null;
+    if (r != null) replays?.save(r.build());
+  }
 
   /// Versus contra la PC: el P2 lo maneja [cpuPlayer].
   final bool cpu;
@@ -169,7 +193,14 @@ class LocalDriver extends MatchDriver {
       p2 = hub.read(1);
     }
     _history(p1);
+    final rec = _recorder;
+    rec?.add(p1, p2);
     sim.step(state, p1, p2);
+    if (rec != null &&
+        state.phase == MatchPhase.gameOver &&
+        state.phaseFrame > Replay.resultsFrame) {
+      _flushRecording(); // sale el cartel de resultados: fin de la grabación
+    }
     if (training) {
       meter.record(state);
       _trialTick();
@@ -228,9 +259,14 @@ class LocalDriver extends MatchDriver {
 
   @override
   void restart() {
+    _flushRecording();
     final c0 = state.characters[0], c1 = state.characters[1];
     sim.reset(state, c0, c1);
     state.fighters[1].hp = dummyHp;
     dummy.restartPlayback();
+    _startRecording();
   }
+
+  @override
+  void dispose() => _flushRecording();
 }

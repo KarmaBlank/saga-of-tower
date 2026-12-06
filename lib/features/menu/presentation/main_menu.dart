@@ -5,6 +5,7 @@ import '../../../app/ui/pixel_ui.dart';
 import '../../input/data/input_hub.dart';
 import '../../input/presentation/controls_screen.dart';
 import '../../online/presentation/online_lobby.dart';
+import '../../replay/presentation/replays_screen.dart';
 import '../../update/presentation/update_corner.dart';
 import 'character_select.dart';
 
@@ -34,6 +35,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       MenuItem('En línea', onSelect: () => _go(const OnlineLobbyScreen())),
       MenuItem('Simulador de red',
           onSelect: () => _go(const CharacterSelectScreen(mode: PlayMode.netSim))),
+      MenuItem('Replays', onSelect: () => _go(const ReplaysScreen())),
       MenuItem('Controles', onSelect: () => _go(const ControlsScreen())),
       MenuItem('Notas del parche', onSelect: () => showPatchNotes(context)),
       MenuItem('Salir', onSelect: exitGame),

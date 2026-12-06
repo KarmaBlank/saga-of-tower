@@ -11,6 +11,7 @@ import '../../../netcode/p2p_webrtc/webrtc_transport.dart';
 import '../../combat/domain/roster.dart';
 import '../../combat/presentation/match_screen.dart';
 import '../../input/data/input_hub.dart';
+import '../../replay/data/replay_store.dart';
 import '../application/rollback_drivers.dart';
 
 enum _Phase { menu, hosting, joining, connected }
@@ -119,6 +120,7 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
       c1: clientChar,
       inputDelay: delay,
       onRematch: () => Navigator.of(context).pop(),
+      replays: ReplayStore.instance,
     );
     Navigator.of(context)
         .push(pixelRoute(MatchScreen(driver: driver, onLeave: _leave)))

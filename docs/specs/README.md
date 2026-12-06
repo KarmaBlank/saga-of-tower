@@ -10,3 +10,4 @@
 | [distribucion.md](distribucion.md) | Borrador |
 | [cpu.md](cpu.md) | Borrador |
 | [audio.md](audio.md) | Borrador |
+| [replays.md](replays.md) | Borrador |

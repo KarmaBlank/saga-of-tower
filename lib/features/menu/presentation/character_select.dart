@@ -12,6 +12,7 @@ import '../../combat/presentation/match_screen.dart';
 import '../../combat/presentation/stick_rig.dart';
 import '../../input/data/input_hub.dart';
 import '../../online/application/rollback_drivers.dart';
+import '../../replay/data/replay_store.dart';
 
 enum PlayMode { training, versusCpu, versus, netSim }
 
@@ -44,14 +45,17 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
     final MatchDriver driver = switch (widget.mode) {
       PlayMode.training => LocalDriver(training: true, c0: _c0, c1: _c1),
       PlayMode.versusCpu =>
-        LocalDriver(training: false, c0: _c0, c1: _c1, cpu: true)
+        LocalDriver(training: false, c0: _c0, c1: _c1, cpu: true,
+            replays: ReplayStore.instance)
           ..cpuPlayer.level = _level,
-      PlayMode.versus => LocalDriver(training: false, c0: _c0, c1: _c1),
+      PlayMode.versus => LocalDriver(
+          training: false, c0: _c0, c1: _c1, replays: ReplayStore.instance),
       PlayMode.netSim => NetSimDriver(
           c0: _c0,
           c1: _c1,
           conditions: NetConditions.presets.values.elementAt(_net),
-          inputDelay: _delay),
+          inputDelay: _delay,
+          replays: ReplayStore.instance),
     };
     Navigator.of(context).push(pixelRoute(MatchScreen(driver: driver)));
   }

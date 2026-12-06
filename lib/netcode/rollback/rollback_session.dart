@@ -104,6 +104,13 @@ class RollbackSession {
 
   final RollbackStats stats = RollbackStats();
 
+  /// Se llama una vez por cuadro, en orden desde el 0, cuando las entradas
+  /// de ambos jugadores de ese cuadro ya son definitivas (las del otro
+  /// llegaron): nunca con una predicción. Sirve para grabar el replay
+  /// (docs/specs/replays.md §2). Asignarlo antes del primer [tick].
+  void Function(int frame, int input0, int input1)? onConfirmed;
+  int _confirmedOut = 0;
+
   int get frame => _frame;
   bool get disconnected => _now() - _lastRecvMs > disconnectMs;
 
@@ -118,6 +125,7 @@ class RollbackSession {
   bool tick(int localInput) {
     _ticks++;
     _receive();
+    _emitConfirmed();
     if (_firstMismatch >= 0) _rollback();
     _checksums();
     if (_ticks % 30 == 0) _transportPing();
@@ -161,6 +169,22 @@ class RollbackSession {
       game.advance(l, r);
     } else {
       game.advance(r, l);
+    }
+  }
+
+  void _emitConfirmed() {
+    final cb = onConfirmed;
+    if (cb == null) return;
+    final last = _lastRemote < _lastLocal ? _lastRemote : _lastLocal;
+    for (; _confirmedOut <= last; _confirmedOut++) {
+      final f = _confirmedOut;
+      final l = _inputs[localPlayer][f % _ring];
+      final r = _inputs[_remote][f % _ring];
+      if (localPlayer == 0) {
+        cb(f, l, r);
+      } else {
+        cb(f, r, l);
+      }
     }
   }
 

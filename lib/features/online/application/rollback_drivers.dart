@@ -4,6 +4,8 @@ import '../../combat/application/match_driver.dart';
 import '../../combat/domain/match_state.dart';
 import '../../combat/domain/simulation.dart';
 import '../../input/data/input_hub.dart';
+import '../../replay/application/replay_sink.dart';
+import '../../replay/domain/replay.dart';
 import '../../training/domain/dummy.dart';
 import '../../../netcode/contracts/rollback_transport.dart';
 import '../data/match_rollback_game.dart';
@@ -18,16 +20,44 @@ String netStatus(RollbackSession s) {
   return b.toString();
 }
 
+/// Graba las entradas confirmadas de una sesión de rollback (nunca las
+/// predichas) y las entrega al terminar (docs/specs/replays.md §2).
+class RollbackRecording {
+  RollbackRecording(this.sink, RollbackSession session, ReplayMode mode,
+      Simulation sim, MatchState state)
+      : _rec = startRecording(
+            mode: mode,
+            rules: sim.rules,
+            char0: state.characters[0],
+            char1: state.characters[1]) {
+    session.onConfirmed = _rec.addAt;
+  }
+
+  final ReplaySink sink;
+  final ReplayRecorder _rec;
+  bool _done = false;
+
+  /// Al salir de la partida: lo que sigue al cartel de resultados se
+  /// recorta al guardar ([Replay.finalized]).
+  void finish() {
+    if (_done) return;
+    _done = true;
+    sink.save(_rec.build());
+  }
+}
+
 /// «Simulador de red»: tu partida corre por un rollback real contra una
 /// segunda PC simulada en memoria (la CPU) con la latencia y pérdida que
 /// elijas. Sirve para sentir y probar el netcode sin otra PC.
 class NetSimDriver extends MatchDriver {
   NetSimDriver({required int c0, required int c1, required this.conditions,
-      this.inputDelay = 2}) {
+      this.inputDelay = 2, this.replays}) {
     _build(c0, c1);
   }
 
   final NetConditions conditions;
+  final ReplaySink? replays;
+  RollbackRecording? _recording;
   final int inputDelay;
   int _ms = 0;
   int _ticks = 0;
@@ -50,6 +80,11 @@ class NetSimDriver extends MatchDriver {
         localPlayer: 0, inputDelay: inputDelay, nowMs: () => _ms);
     _sb = RollbackSession(game: MatchRollbackGame(simB, _b), transport: tb,
         localPlayer: 1, inputDelay: inputDelay, nowMs: () => _ms);
+    final sink = replays;
+    _recording?.finish();
+    _recording = sink == null
+        ? null
+        : RollbackRecording(sink, _sa, ReplayMode.netSim, _simA, _a);
   }
 
   @override
@@ -74,6 +109,9 @@ class NetSimDriver extends MatchDriver {
 
   @override
   void restart() => _build(_a.characters[0], _a.characters[1]);
+
+  @override
+  void dispose() => _recording?.finish();
 }
 
 /// Partida en línea real: una sesión de rollback sobre WebRTC.
@@ -85,6 +123,7 @@ class OnlineDriver extends MatchDriver {
     required int c1,
     required this.inputDelay,
     this.onRematch,
+    ReplaySink? replays,
   }) {
     _sim.reset(_state, c0, c1);
     _session = RollbackSession(
@@ -92,7 +131,13 @@ class OnlineDriver extends MatchDriver {
         transport: channel,
         localPlayer: localPlayer,
         inputDelay: inputDelay);
+    if (replays != null) {
+      _recording = RollbackRecording(
+          replays, _session, ReplayMode.online, _sim, _state);
+    }
   }
+
+  RollbackRecording? _recording;
 
   final int localPlayer;
   final int inputDelay;
@@ -127,4 +172,7 @@ class OnlineDriver extends MatchDriver {
 
   @override
   void restart() => onRematch?.call();
+
+  @override
+  void dispose() => _recording?.finish();
 }

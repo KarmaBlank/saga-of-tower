@@ -27,6 +27,9 @@ juega miles de cuadros en dos «PCs» con red mala y exige el mismo estado.
   distinto = desync (se muestra en el HUD).
 - Paquetes de entrada: `I|desde|ack|cuadro|adelanto|e1,e2,…` (base 36),
   repiten todo lo no confirmado (resisten pérdida).
+- **Entradas confirmadas** (`onConfirmed`): cada cuadro cuyas dos
+  entradas ya son definitivas sale una vez y en orden, nunca con una
+  predicción. Lo usa la grabación de replays (`replays.md` §2).
 
 ## 4. Multiplexor
 
