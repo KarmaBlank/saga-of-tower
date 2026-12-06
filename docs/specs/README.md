@@ -1,0 +1,10 @@
+# Specs
+
+| Spec | Estado |
+|---|---|
+| [combate.md](combate.md) | Borrador |
+| [rollback.md](rollback.md) | Borrador |
+| [entrenamiento.md](entrenamiento.md) | Borrador |
+| [controles.md](controles.md) | Borrador |
+| [animacion.md](animacion.md) | Borrador |
+| [distribucion.md](distribucion.md) | Borrador |

@@ -1,0 +1,166 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/ui/pixel_ui.dart';
+import '../../../netcode/loopback/loopback_transport.dart';
+import '../../combat/application/match_driver.dart';
+import '../../combat/domain/fighter_state.dart';
+import '../../combat/domain/roster.dart';
+import '../../combat/presentation/match_renderer.dart';
+import '../../combat/presentation/match_screen.dart';
+import '../../combat/presentation/stick_rig.dart';
+import '../../input/data/input_hub.dart';
+import '../../online/application/rollback_drivers.dart';
+
+enum PlayMode { training, versus, netSim }
+
+/// Elegir personajes (y, en el simulador de red, las condiciones).
+class CharacterSelectScreen extends StatefulWidget {
+  const CharacterSelectScreen({super.key, required this.mode});
+  final PlayMode mode;
+
+  @override
+  State<CharacterSelectScreen> createState() => _CharacterSelectScreenState();
+}
+
+class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
+  static int _c0 = 0, _c1 = 1;
+  static int _net = 2;
+  static int _delay = 2;
+  final _menu = GlobalKey<MenuListState>();
+  int _frame = 0;
+
+  String get _title => switch (widget.mode) {
+        PlayMode.training => 'ENTRENAMIENTO',
+        PlayMode.versus => 'VERSUS LOCAL',
+        PlayMode.netSim => 'SIMULADOR DE RED',
+      };
+
+  void _start() {
+    final MatchDriver driver = switch (widget.mode) {
+      PlayMode.training => LocalDriver(training: true, c0: _c0, c1: _c1),
+      PlayMode.versus => LocalDriver(training: false, c0: _c0, c1: _c1),
+      PlayMode.netSim => NetSimDriver(
+          c0: _c0,
+          c1: _c1,
+          conditions: NetConditions.presets.values.elementAt(_net),
+          inputDelay: _delay),
+    };
+    Navigator.of(context).push(pixelRoute(MatchScreen(driver: driver)));
+  }
+
+  int _cycle(int v, int d) =>
+      (v + d + Roster.all.length) % Roster.all.length;
+
+  @override
+  Widget build(BuildContext context) {
+    final presets = NetConditions.presets.keys.toList();
+    final items = [
+      MenuItem('P1', value: Roster.all[_c0].name,
+          onLeft: () => setState(() => _c0 = _cycle(_c0, -1)),
+          onRight: () => setState(() => _c0 = _cycle(_c0, 1))),
+      MenuItem(widget.mode == PlayMode.versus ? 'P2' : 'Rival',
+          value: Roster.all[_c1].name,
+          onLeft: () => setState(() => _c1 = _cycle(_c1, -1)),
+          onRight: () => setState(() => _c1 = _cycle(_c1, 1))),
+      if (widget.mode == PlayMode.netSim) ...[
+        MenuItem('Red', value: presets[_net],
+            onLeft: () => setState(() => _net = (_net - 1 + presets.length) % presets.length),
+            onRight: () => setState(() => _net = (_net + 1) % presets.length)),
+        MenuItem('Retardo de entrada', value: '$_delay cuadros',
+            onLeft: () => setState(() => _delay = math.max(0, _delay - 1)),
+            onRight: () => setState(() => _delay = math.min(6, _delay + 1))),
+      ],
+      MenuItem('¡A PELEAR!', onSelect: _start),
+      MenuItem('Volver', onSelect: () => Navigator.of(context).pop()),
+    ];
+    return FixedStepLoop(
+      onStep: () {
+        InputHub.instance.poll();
+        _menu.currentState?.handle(InputHub.instance);
+        setState(() => _frame++);
+      },
+      child: PixelBackdrop(
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(_title, style: Px.t(24, Px.gold)),
+            const SizedBox(height: 24),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              _portrait(0, _c0),
+              const SizedBox(width: 40),
+              _portrait(1, _c1),
+            ]),
+            const SizedBox(height: 24),
+            PixelPanel(child: MenuList(key: _menu, items: items, width: 640,
+                onBack: () => Navigator.of(context).pop())),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _portrait(int player, int charIndex) {
+    final ch = Roster.all[charIndex];
+    final pal = PlayerPalette.of[player];
+    final st = ch.stats;
+    return PixelPanel(
+      borderColor: pal.main,
+      child: SizedBox(
+        width: 260,
+        child: Column(children: [
+          SizedBox(
+            width: 120,
+            height: 130,
+            child: CustomPaint(painter: _PortraitPainter(ch.id, pal, _frame,
+                player == 0 ? 1 : -1)),
+          ),
+          Text(ch.name, style: Px.t(16, pal.main)),
+          Text(ch.title, style: Px.t(8, Px.dim)),
+          const SizedBox(height: 8),
+          Text('Peso ${st.weight} · Carrera ${st.run ~/ 100 / 10}',
+              style: Px.t(8)),
+          Text('Saltos 2 · Dash aéreo 1', style: Px.t(8)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _PortraitPainter extends CustomPainter {
+  _PortraitPainter(this.id, this.pal, this.frame, this.facing);
+  final String id;
+  final PlayerPalette pal;
+  final int frame;
+  final int facing;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final f = FighterState()
+      ..act = Act.idle
+      ..facing = facing;
+    final pose = StickAnimator().target(f, Roster.byId(id), frame);
+    const k = 2.0;
+    final sk = StickAnimator.solve(pose, Offset(size.width / 2 / k, (size.height - 6) / k), facing, 1);
+    canvas.scale(k);
+    Paint line(Color c, double w) => Paint()
+      ..color = c
+      ..strokeWidth = w
+      ..isAntiAlias = false
+      ..strokeCap = StrokeCap.square;
+    final p = sk.points;
+    canvas.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowB], line(pal.dark, 2));
+    canvas.drawLine(p[Skeleton.elbowB], p[Skeleton.handB], line(pal.dark, 2));
+    canvas.drawLine(p[Skeleton.hip], p[Skeleton.kneeB], line(pal.dark, 2));
+    canvas.drawLine(p[Skeleton.kneeB], p[Skeleton.footB], line(pal.dark, 2));
+    canvas.drawLine(p[Skeleton.hip], p[Skeleton.neck], line(pal.main, 3));
+    canvas.drawLine(p[Skeleton.hip], p[Skeleton.kneeF], line(pal.main, 2));
+    canvas.drawLine(p[Skeleton.kneeF], p[Skeleton.footF], line(pal.main, 2));
+    canvas.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowF], line(pal.main, 2));
+    canvas.drawLine(p[Skeleton.elbowF], p[Skeleton.handF], line(pal.main, 2));
+    canvas.drawCircle(p[Skeleton.head], 5, Paint()..color = pal.main..isAntiAlias = false);
+  }
+
+  @override
+  bool shouldRepaint(_PortraitPainter old) => true;
+}

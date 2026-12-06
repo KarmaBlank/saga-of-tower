@@ -1,0 +1,287 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:saga_of_tower/core/fixed/fx.dart';
+import 'package:saga_of_tower/features/combat/domain/fighter_state.dart';
+import 'package:saga_of_tower/features/combat/domain/input.dart';
+import 'package:saga_of_tower/features/combat/domain/match_state.dart';
+import 'package:saga_of_tower/features/combat/domain/move.dart';
+import 'package:saga_of_tower/features/combat/domain/simulation.dart';
+import 'package:saga_of_tower/features/training/domain/dummy.dart';
+
+/// Arma una partida de entrenamiento (sin cuenta regresiva).
+(Simulation, MatchState) newMatch({MatchRules rules = MatchRules.practice}) {
+  final sim = Simulation(rules: rules);
+  final s = MatchState();
+  sim.reset(s, 0, 0);
+  return (sim, s);
+}
+
+void run(Simulation sim, MatchState s, int frames, [int p1 = 0, int p2 = 0]) {
+  for (var i = 0; i < frames; i++) {
+    sim.step(s, p1, p2);
+  }
+}
+
+void main() {
+  test('trig de tabla', () {
+    expect(isin(0), 0);
+    expect(isin(90), 1024);
+    expect(icos(180), -1024);
+    expect(isin(270), -1024);
+    expect(isin(-90), -1024);
+  });
+
+  test('determinismo: misma entrada → mismo checksum', () {
+    int playOut() {
+      final sim = Simulation();
+      final s = MatchState();
+      sim.reset(s, 0, 1);
+      final a = DummyBrain()..stance = DummyStance.cpu;
+      final b = DummyBrain()..stance = DummyStance.cpu;
+      for (var i = 0; i < 3000; i++) {
+        sim.step(s, a.input(s, me: 0), b.input(s, me: 1));
+      }
+      return s.checksum();
+    }
+
+    expect(playOut(), playOut());
+  });
+
+  test('copy() reproduce exactamente el futuro', () {
+    final (sim, s) = newMatch(rules: MatchRules.versus);
+    final cpu = DummyBrain()..stance = DummyStance.cpu;
+    final cpu2 = DummyBrain()..stance = DummyStance.cpu;
+    for (var i = 0; i < 400; i++) {
+      sim.step(s, cpu.input(s, me: 0), cpu2.input(s, me: 1));
+    }
+    final snap = s.copy();
+    final inputs = <(int, int)>[];
+    for (var i = 0; i < 300; i++) {
+      final ins = (cpu.input(s, me: 0), cpu2.input(s, me: 1));
+      inputs.add(ins);
+      sim.step(s, ins.$1, ins.$2);
+    }
+    for (final ins in inputs) {
+      sim.step(snap, ins.$1, ins.$2);
+    }
+    expect(snap.checksum(), s.checksum());
+  });
+
+  test('salto corto, salto completo y solo 2 saltos', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    // Salto completo: mantener.
+    var maxY = 0;
+    for (var i = 0; i < 60; i++) {
+      sim.step(s, Btn.jump, 0);
+      if (f.y > maxY) maxY = f.y;
+    }
+    run(sim, s, 60);
+    expect(f.grounded, isTrue);
+    final (sim2, s2) = newMatch();
+    final g = s2.fighters[0];
+    var maxShort = 0;
+    sim2.step(s2, Btn.jump, 0);
+    for (var i = 0; i < 60; i++) {
+      sim2.step(s2, 0, 0);
+      if (g.y > maxShort) maxShort = g.y;
+    }
+    expect(maxShort, lessThan(maxY));
+
+    // Dos saltos: el tercero no hace nada.
+    final (sim3, s3) = newMatch();
+    final h = s3.fighters[0];
+    sim3.step(s3, Btn.jump, 0);
+    run(sim3, s3, 20, Btn.jump);
+    sim3.step(s3, 0, 0);
+    sim3.step(s3, Btn.jump, 0); // doble salto
+    expect(h.jumpsLeft, 0);
+    run(sim3, s3, 5);
+    final vyBefore = h.vy;
+    sim3.step(s3, Btn.jump, 0); // tercero: ignorado
+    expect(h.vy, lessThanOrEqualTo(vyBefore));
+    expect(h.jumpsLeft, 0);
+  });
+
+  test('un solo dash aéreo por salto', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 8, Btn.jump);
+    sim.step(s, Btn.dash | Btn.right, 0);
+    expect(f.act, Act.airDash);
+    run(sim, s, 15);
+    sim.step(s, Btn.dash | Btn.left, 0);
+    expect(f.act, isNot(Act.airDash));
+  });
+
+  test('fast fall cae más rápido', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 30, Btn.jump);
+    while (f.vy > 0) {
+      sim.step(s, 0, 0);
+    }
+    sim.step(s, Btn.down, 0);
+    expect(f.fastFall, isTrue);
+    expect(f.vy, -s.fighters[0].vy.abs());
+  });
+
+  test('autocancel: aterrizar a tiempo quita el lag', () {
+    int landingLagFor(int waitBeforeNair) {
+      final (sim, s) = newMatch();
+      final f = s.fighters[0];
+      sim.step(s, Btn.jump, 0); // salto corto
+      run(sim, s, waitBeforeNair);
+      sim.step(s, Btn.weak, 0); // aéreo neutral
+      for (var i = 0; i < 80 && !f.grounded; i++) {
+        sim.step(s, 0, 0);
+      }
+      return f.act == Act.land ? f.timer : 0;
+    }
+
+    final lags = {for (var w = 4; w < 40; w++) landingLagFor(w)};
+    // Hay al menos un timing con autocancel (lag normal) y otro con lag.
+    expect(lags, contains(Simulation.normalLandingLag));
+    expect(lags.any((l) => l > Simulation.normalLandingLag), isTrue);
+  });
+
+  test('golpe fuerte: hitstun, tumble y tech al caer', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    d.percent = 300;
+    a.x = 0;
+    d.x = 25 * fx;
+    sim.step(s, Btn.strong | Btn.right, 0);
+    var hit = false;
+    var techd = false;
+    for (var i = 0; i < 300; i++) {
+      // El muñeco aprieta escudo cerca del suelo.
+      final near = !d.grounded && d.y < 30 * fx && d.vy + d.lvy < 0;
+      sim.step(s, 0, near && (s.frame & 1) == 0 ? Btn.shield : 0);
+      if (d.act == Act.hitstun && d.tumble) hit = true;
+      if (d.act == Act.tech || d.act == Act.techRoll) techd = true;
+    }
+    expect(hit, isTrue);
+    expect(techd, isTrue);
+  });
+
+  test('sin tech queda en el suelo (knockdown)', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    d.percent = 300;
+    a.x = 0;
+    d.x = 25 * fx;
+    sim.step(s, Btn.strong | Btn.right, 0);
+    var down = false;
+    for (var i = 0; i < 300; i++) {
+      sim.step(s, 0, 0);
+      if (d.act == Act.knockdown) down = true;
+    }
+    expect(down, isTrue);
+  });
+
+  test('DI cambia la trayectoria', () {
+    int finalY(int di) {
+      final (sim, s) = newMatch();
+      final a = s.fighters[0], d = s.fighters[1];
+      d.percent = 600;
+      a.x = 0;
+      d.x = 25 * fx;
+      sim.step(s, Btn.strong | Btn.right, 0);
+      var maxY = 0;
+      for (var i = 0; i < 60; i++) {
+        sim.step(s, 0, di);
+        if (d.y > maxY) maxY = d.y;
+      }
+      return maxY;
+    }
+
+    expect(finalY(Btn.up), greaterThan(finalY(Btn.down)));
+  });
+
+  test('parry: escudo recién puesto aturde al atacante', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    a.x = 0;
+    d.x = 22 * fx;
+    sim.step(s, Btn.weak, 0); // jab, activo en el cuadro 4
+    sim.step(s, 0, 0);
+    sim.step(s, 0, Btn.shield); // escudo justo antes del golpe
+    var parried = false;
+    for (var i = 0; i < 6; i++) {
+      sim.step(s, 0, Btn.shield);
+      if (a.act == Act.parried) parried = true;
+    }
+    expect(parried, isTrue);
+    expect(d.percent, 0);
+  });
+
+  test('escudo bloquea sin daño', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    a.x = 0;
+    d.x = 22 * fx;
+    run(sim, s, 20, 0, Btn.shield); // escudo puesto (sin ventana de parry)
+    sim.step(s, Btn.weak, Btn.shield);
+    run(sim, s, 8, 0, Btn.shield);
+    expect(d.percent, 0);
+    expect(d.shieldHp, lessThan(FighterState.shieldMax));
+  });
+
+  test('multi-hit arrastra (autolink) y el último lanza', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    a.x = 0;
+    d.x = 0;
+    d.y = 0;
+    // Saltar y hacer aéreo abajo de Kael sobre el muñeco.
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 22, Btn.jump);
+    sim.step(s, Btn.down | Btn.weak, 0);
+    var hits = 0;
+    var last = -1;
+    for (var i = 0; i < 60; i++) {
+      sim.step(s, 0, 0);
+      if (d.lastHitFrame != last && d.lastHitFrame == s.frame) {
+        hits++;
+        last = d.lastHitFrame;
+      }
+    }
+    expect(a.moveSlot == null || a.moveSlot == MoveSlot.dair, isTrue);
+    expect(hits, greaterThanOrEqualTo(2));
+  });
+
+  test('KO en la zona de muerte resta una vida', () {
+    final (sim, s) = newMatch(rules: MatchRules.versus);
+    run(sim, s, MatchRules.versus.countdownFrames + 1);
+    s.fighters[1].x = 500 * fx;
+    s.fighters[1].grounded = false;
+    s.fighters[1].act = Act.air;
+    sim.step(s, 0, 0);
+    expect(s.fighters[1].stocks, 2);
+    expect(s.fighters[1].act, Act.dead);
+  });
+
+  test('agarrar la orilla y subir', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    f
+      ..x = -245 * fx
+      ..y = -48 * fx
+      ..grounded = false
+      ..act = Act.air
+      ..vy = -500;
+    var hung = false;
+    for (var i = 0; i < 20; i++) {
+      sim.step(s, 0, 0);
+      if (f.act == Act.ledgeHang) hung = true;
+    }
+    expect(hung, isTrue);
+    sim.step(s, Btn.right, 0);
+    expect(f.act, Act.ledgeGetup);
+    run(sim, s, 40);
+    expect(f.grounded, isTrue);
+    expect(f.y, 0);
+  });
+}

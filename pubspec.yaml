@@ -1,0 +1,33 @@
+name: saga_of_tower
+description: "Saga of Tower: juego de pelea de plataformas con rollback."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  ffi: ^2.2.0
+  flutter:
+    sdk: flutter
+  flutter_webrtc: ^1.7.0
+  material_ui: ^1.12.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - docs/release_notes/
+
+  # Fuente pixel (SIL OFL 1.1: assets/fonts/OFL.txt), de Ecos del Tiempo.
+  fonts:
+    - family: PressStart2P
+      fonts:
+        - asset: assets/fonts/PressStart2P-Regular.ttf
+        - asset: assets/fonts/PressStart2P-Regular.ttf
+          weight: 700

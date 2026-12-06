@@ -1,0 +1,323 @@
+import 'character.dart';
+import 'move.dart';
+
+/// Los luchadores del juego (docs/specs/personajes.md). Todos sus números
+/// viven aquí: cambiar un cuadro de un ataque es cambiar esta tabla (y el
+/// entrenamiento lo muestra solo, porque lee estos mismos datos).
+abstract final class Roster {
+  static final List<CharacterDef> all = [kael, brisa];
+
+  static CharacterDef byId(String id) =>
+      all.firstWhere((c) => c.id == id, orElse: () => kael);
+
+  static int indexOf(String id) {
+    final i = all.indexWhere((c) => c.id == id);
+    return i < 0 ? 0 : i;
+  }
+
+  /// Golpes de un multi-hit que arrastran (autolink) + uno final que lanza.
+  static List<HitboxDef> multiHit({
+    required int firstFrame,
+    required int hits,
+    required int every,
+    required int x,
+    required int y,
+    required int r,
+    required int damageEach,
+    required HitboxDef last,
+  }) =>
+      [
+        for (var i = 0; i < hits; i++)
+          HitboxDef(
+            start: firstFrame + i * every,
+            end: firstFrame + i * every + 1,
+            x: x,
+            y: y,
+            r: r,
+            damage: damageEach,
+            angle: autolinkAngle,
+            baseKb: 0,
+            growth: 0,
+            fixedKb: true,
+            group: i,
+            hitstunBonus: 0,
+          ),
+        last,
+      ];
+
+  // ------------------------------------------------------------------
+  // KAEL — equilibrado, puños y patadas pesadas.
+  // ------------------------------------------------------------------
+  static final CharacterDef kael = CharacterDef(
+    id: 'kael',
+    name: 'KAEL',
+    title: 'El escalador',
+    stats: const FighterStats(),
+    moves: {
+      MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 18,
+          hitboxes: [
+            HitboxDef(start: 4, end: 6, x: 20, y: 36, r: 8, damage: 30,
+                angle: 70, baseKb: 1400, growth: 10),
+          ]),
+      MoveSlot.ftilt: const MoveDef(slot: MoveSlot.ftilt, name: 'Tilt lateral',
+          total: 26, hitboxes: [
+            HitboxDef(start: 7, end: 9, x: 24, y: 24, r: 9, damage: 80,
+                angle: 35, baseKb: 2200, growth: 32),
+          ]),
+      MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
+          total: 28, hitboxes: [
+            HitboxDef(start: 6, end: 10, x: 6, y: 52, r: 11, damage: 70,
+                angle: 92, baseKb: 2400, growth: 24),
+          ]),
+      MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Tilt abajo',
+          total: 20, hitboxes: [
+            HitboxDef(start: 6, end: 8, x: 24, y: 6, r: 8, damage: 60,
+                angle: 78, baseKb: 2100, growth: 20),
+          ]),
+      MoveSlot.dashAttack: const MoveDef(slot: MoveSlot.dashAttack,
+          name: 'Ataque en carrera', total: 34, events: [
+            MoveEvent(1, MoveEventKind.setVelocity, vx: 3800),
+          ], hitboxes: [
+            HitboxDef(start: 7, end: 12, x: 18, y: 18, r: 10, damage: 90,
+                angle: 60, baseKb: 2600, growth: 28),
+          ]),
+      MoveSlot.fstrong: const MoveDef(slot: MoveSlot.fstrong,
+          name: 'Fuerte lateral', total: 50, hitboxes: [
+            HitboxDef(start: 16, end: 18, x: 28, y: 30, r: 11, damage: 160,
+                angle: 38, baseKb: 3200, growth: 62),
+          ]),
+      MoveSlot.ustrong: const MoveDef(slot: MoveSlot.ustrong,
+          name: 'Fuerte arriba', total: 48, hitboxes: [
+            HitboxDef(start: 13, end: 17, x: 4, y: 58, r: 13, damage: 150,
+                angle: 88, baseKb: 3000, growth: 60),
+          ]),
+      MoveSlot.dstrong: const MoveDef(slot: MoveSlot.dstrong,
+          name: 'Fuerte abajo', total: 46, hitboxes: [
+            HitboxDef(start: 12, end: 14, x: 24, y: 6, r: 10, damage: 140,
+                angle: 30, baseKb: 3000, growth: 55),
+            HitboxDef(start: 12, end: 14, x: -24, y: 6, r: 10, damage: 140,
+                angle: 150, baseKb: 3000, growth: 55),
+          ]),
+      MoveSlot.nair: const MoveDef(slot: MoveSlot.nair, name: 'Aéreo neutral',
+          total: 34, landingLag: 8, autoCancelEarly: 3, autoCancelLate: 26,
+          hitboxes: [
+            HitboxDef(start: 4, end: 7, x: 12, y: 26, r: 13, damage: 90,
+                angle: 45, baseKb: 2400, growth: 30),
+            HitboxDef(start: 8, end: 20, x: 12, y: 26, r: 11, damage: 50,
+                angle: 45, baseKb: 1800, growth: 18),
+          ]),
+      MoveSlot.fair: const MoveDef(slot: MoveSlot.fair, name: 'Aéreo adelante',
+          total: 36, landingLag: 14, autoCancelEarly: 2, autoCancelLate: 30,
+          hitboxes: [
+            HitboxDef(start: 9, end: 12, x: 22, y: 28, r: 10, damage: 120,
+                angle: 40, baseKb: 2600, growth: 40),
+          ]),
+      MoveSlot.bair: const MoveDef(slot: MoveSlot.bair, name: 'Aéreo atrás',
+          total: 30, landingLag: 10, autoCancelLate: 24, hitboxes: [
+            HitboxDef(start: 7, end: 10, x: -22, y: 26, r: 10, damage: 130,
+                angle: 145, baseKb: 2700, growth: 45),
+          ]),
+      MoveSlot.uair: const MoveDef(slot: MoveSlot.uair, name: 'Aéreo arriba',
+          total: 30, landingLag: 8, autoCancelLate: 24, hitboxes: [
+            HitboxDef(start: 6, end: 10, x: 4, y: 56, r: 12, damage: 90,
+                angle: 85, baseKb: 2200, growth: 30),
+          ]),
+      MoveSlot.dair: MoveDef(slot: MoveSlot.dair,
+          name: 'Aéreo abajo (arrastre)', total: 40, landingLag: 16,
+          autoCancelEarly: 3, autoCancelLate: 34,
+          hitboxes: multiHit(firstFrame: 8, hits: 4, every: 3, x: 2, y: -2,
+              r: 11, damageEach: 20,
+              last: const HitboxDef(start: 20, end: 22, x: 2, y: -2, r: 12,
+                  damage: 50, angle: 70, baseKb: 2400, growth: 24, group: 4))),
+      MoveSlot.nspecial: const MoveDef(slot: MoveSlot.nspecial,
+          name: 'Orbe', total: 40, landingLag: 10,
+          projectile: ProjectileDef(vx: 3600, life: 70, spawnX: 22, spawnY: 32,
+              hitbox: HitboxDef(start: 0, end: 0, x: 0, y: 0, r: 7,
+                  damage: 60, angle: 30, baseKb: 1800, growth: 14)),
+          events: [MoveEvent(14, MoveEventKind.projectile)]),
+      MoveSlot.sspecial: const MoveDef(slot: MoveSlot.sspecial,
+          name: 'Embestida', total: 40, landingLag: 12, oncePerAir: true,
+          gravityScale: 30, events: [
+            MoveEvent(10, MoveEventKind.setVelocity, vx: 6000, vy: 800),
+            MoveEvent(20, MoveEventKind.setVelocity, vx: 1500),
+          ], hitboxes: [
+            HitboxDef(start: 11, end: 18, x: 20, y: 30, r: 11, damage: 100,
+                angle: 40, baseKb: 2600, growth: 35),
+          ]),
+      MoveSlot.uspecial: MoveDef(slot: MoveSlot.uspecial,
+          name: 'Ascenso (recuperación)', total: 42, landingLag: 14,
+          helplessAfter: true, intangibleFrom: 1, intangibleTo: 5,
+          events: const [
+            MoveEvent(6, MoveEventKind.setVelocity, vx: 1500, vy: 9000),
+          ],
+          hitboxes: multiHit(firstFrame: 6, hits: 2, every: 4, x: 8, y: 40,
+              r: 12, damageEach: 35,
+              last: const HitboxDef(start: 14, end: 17, x: 8, y: 48, r: 13,
+                  damage: 50, angle: 85, baseKb: 2600, growth: 40,
+                  group: 2))),
+      MoveSlot.dspecial: const MoveDef(slot: MoveSlot.dspecial,
+          name: 'Pisotón (meteoro)', total: 40, landingLag: 18,
+          events: [
+            MoveEvent(8, MoveEventKind.setVelocity, vx: 0, vy: -9000),
+          ], hitboxes: [
+            HitboxDef(start: 8, end: 30, x: 0, y: 0, r: 12, damage: 90,
+                angle: 280, baseKb: 2500, growth: 30,
+                meteorOnGroundBounces: true),
+          ]),
+      MoveSlot.getupAttack: const MoveDef(slot: MoveSlot.getupAttack,
+          name: 'Ataque al levantarse', total: 34, intangibleFrom: 1,
+          intangibleTo: 12, hitboxes: [
+            HitboxDef(start: 12, end: 14, x: 20, y: 8, r: 10, damage: 60,
+                angle: 30, baseKb: 2200, growth: 20),
+            HitboxDef(start: 12, end: 14, x: -20, y: 8, r: 10, damage: 60,
+                angle: 150, baseKb: 2200, growth: 20),
+          ]),
+      MoveSlot.ledgeAttack: const MoveDef(slot: MoveSlot.ledgeAttack,
+          name: 'Ataque desde la orilla', total: 40, intangibleFrom: 1,
+          intangibleTo: 16, hitboxes: [
+            HitboxDef(start: 18, end: 20, x: 22, y: 14, r: 10, damage: 70,
+                angle: 35, baseKb: 2200, growth: 22),
+          ]),
+    },
+  );
+
+  // ------------------------------------------------------------------
+  // BRISA — liviana y rápida; multi-hits y meteoro en el aéreo abajo.
+  // ------------------------------------------------------------------
+  static final CharacterDef brisa = CharacterDef(
+    id: 'brisa',
+    name: 'BRISA',
+    title: 'La que no toca el suelo',
+    stats: const FighterStats(walk: 1900, dash: 4000, run: 3600,
+        dashFrames: 10, gravity: 300, fullJump: 7000, shortHop: 4400,
+        doubleJump: 7000, airMax: 2800, airAccel: 220, weight: 85,
+        airDash: 5600, height: 48, width: 16, maxFall: 3900, fastFall: 6000),
+    moves: {
+      MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 14,
+          hitboxes: [
+            HitboxDef(start: 3, end: 4, x: 18, y: 32, r: 8, damage: 25,
+                angle: 70, baseKb: 1300, growth: 8),
+          ]),
+      MoveSlot.ftilt: const MoveDef(slot: MoveSlot.ftilt, name: 'Tilt lateral',
+          total: 22, hitboxes: [
+            HitboxDef(start: 5, end: 7, x: 24, y: 20, r: 8, damage: 65,
+                angle: 40, baseKb: 2000, growth: 28),
+          ]),
+      MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
+          total: 24, hitboxes: [
+            HitboxDef(start: 5, end: 9, x: 2, y: 50, r: 11, damage: 55,
+                angle: 95, baseKb: 2300, growth: 20),
+          ]),
+      MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Tilt abajo',
+          total: 16, hitboxes: [
+            HitboxDef(start: 5, end: 6, x: 22, y: 5, r: 8, damage: 45,
+                angle: 80, baseKb: 1900, growth: 16),
+          ]),
+      MoveSlot.dashAttack: MoveDef(slot: MoveSlot.dashAttack,
+          name: 'Barrida en carrera', total: 30,
+          events: const [MoveEvent(1, MoveEventKind.setVelocity, vx: 4200)],
+          hitboxes: multiHit(firstFrame: 6, hits: 2, every: 4, x: 16, y: 14,
+              r: 10, damageEach: 25,
+              last: const HitboxDef(start: 14, end: 16, x: 16, y: 14, r: 11,
+                  damage: 45, angle: 70, baseKb: 2400, growth: 24,
+                  group: 2))),
+      MoveSlot.fstrong: const MoveDef(slot: MoveSlot.fstrong,
+          name: 'Fuerte lateral', total: 44, hitboxes: [
+            HitboxDef(start: 13, end: 15, x: 28, y: 26, r: 10, damage: 140,
+                angle: 36, baseKb: 3000, growth: 58),
+          ]),
+      MoveSlot.ustrong: const MoveDef(slot: MoveSlot.ustrong,
+          name: 'Fuerte arriba', total: 42, hitboxes: [
+            HitboxDef(start: 11, end: 15, x: 0, y: 56, r: 12, damage: 135,
+                angle: 90, baseKb: 2900, growth: 56),
+          ]),
+      MoveSlot.dstrong: const MoveDef(slot: MoveSlot.dstrong,
+          name: 'Fuerte abajo', total: 40, hitboxes: [
+            HitboxDef(start: 10, end: 12, x: 22, y: 5, r: 10, damage: 120,
+                angle: 28, baseKb: 2900, growth: 52),
+            HitboxDef(start: 10, end: 12, x: -22, y: 5, r: 10, damage: 120,
+                angle: 152, baseKb: 2900, growth: 52),
+          ]),
+      MoveSlot.nair: MoveDef(slot: MoveSlot.nair,
+          name: 'Aéreo neutral (giro)', total: 32, landingLag: 7,
+          autoCancelEarly: 3, autoCancelLate: 26,
+          hitboxes: multiHit(firstFrame: 5, hits: 4, every: 3, x: 0, y: 24,
+              r: 14, damageEach: 15,
+              last: const HitboxDef(start: 17, end: 19, x: 0, y: 24, r: 15,
+                  damage: 40, angle: 50, baseKb: 2300, growth: 26,
+                  group: 4))),
+      MoveSlot.fair: const MoveDef(slot: MoveSlot.fair, name: 'Aéreo adelante',
+          total: 30, landingLag: 9, autoCancelEarly: 2, autoCancelLate: 24,
+          hitboxes: [
+            HitboxDef(start: 6, end: 8, x: 22, y: 24, r: 10, damage: 90,
+                angle: 42, baseKb: 2300, growth: 36),
+          ]),
+      MoveSlot.bair: const MoveDef(slot: MoveSlot.bair, name: 'Aéreo atrás',
+          total: 28, landingLag: 9, autoCancelLate: 22, hitboxes: [
+            HitboxDef(start: 6, end: 8, x: -22, y: 22, r: 10, damage: 110,
+                angle: 145, baseKb: 2600, growth: 42),
+          ]),
+      MoveSlot.uair: MoveDef(slot: MoveSlot.uair, name: 'Aéreo arriba',
+          total: 28, landingLag: 7, autoCancelLate: 22,
+          hitboxes: multiHit(firstFrame: 5, hits: 2, every: 3, x: 0, y: 52,
+              r: 11, damageEach: 25,
+              last: const HitboxDef(start: 11, end: 13, x: 0, y: 54, r: 12,
+                  damage: 50, angle: 88, baseKb: 2300, growth: 30,
+                  group: 2))),
+      MoveSlot.dair: const MoveDef(slot: MoveSlot.dair,
+          name: 'Aéreo abajo (meteoro)', total: 36, landingLag: 14,
+          autoCancelLate: 30, hitboxes: [
+            HitboxDef(start: 12, end: 14, x: 4, y: -2, r: 10, damage: 110,
+                angle: 285, baseKb: 2400, growth: 34,
+                meteorOnGroundBounces: true),
+          ]),
+      MoveSlot.nspecial: const MoveDef(slot: MoveSlot.nspecial,
+          name: 'Cuchilla de viento', total: 32, landingLag: 8,
+          projectile: ProjectileDef(vx: 5200, life: 45, spawnX: 20, spawnY: 28,
+              hitbox: HitboxDef(start: 0, end: 0, x: 0, y: 0, r: 6,
+                  damage: 40, angle: 40, baseKb: 1500, growth: 10)),
+          events: [MoveEvent(10, MoveEventKind.projectile)]),
+      MoveSlot.sspecial: const MoveDef(slot: MoveSlot.sspecial,
+          name: 'Patada ráfaga', total: 36, landingLag: 10, oncePerAir: true,
+          gravityScale: 20, events: [
+            MoveEvent(8, MoveEventKind.setVelocity, vx: 6400, vy: 600),
+            MoveEvent(18, MoveEventKind.setVelocity, vx: 1800),
+          ], hitboxes: [
+            HitboxDef(start: 9, end: 16, x: 18, y: 20, r: 10, damage: 85,
+                angle: 45, baseKb: 2400, growth: 32),
+          ]),
+      MoveSlot.uspecial: MoveDef(slot: MoveSlot.uspecial,
+          name: 'Espiral (recuperación)', total: 40, landingLag: 12,
+          helplessAfter: true, intangibleFrom: 1, intangibleTo: 4,
+          events: const [
+            MoveEvent(5, MoveEventKind.setVelocity, vx: 2000, vy: 9600),
+          ],
+          hitboxes: multiHit(firstFrame: 5, hits: 3, every: 3, x: 0, y: 36,
+              r: 13, damageEach: 20,
+              last: const HitboxDef(start: 15, end: 17, x: 0, y: 44, r: 14,
+                  damage: 40, angle: 88, baseKb: 2500, growth: 36,
+                  group: 3))),
+      MoveSlot.dspecial: const MoveDef(slot: MoveSlot.dspecial,
+          name: 'Picada', total: 34, landingLag: 14, events: [
+            MoveEvent(7, MoveEventKind.setVelocity, vx: 4500, vy: -6500),
+          ], hitboxes: [
+            HitboxDef(start: 7, end: 22, x: 10, y: 4, r: 9, damage: 80,
+                angle: 50, baseKb: 2300, growth: 30),
+          ]),
+      MoveSlot.getupAttack: const MoveDef(slot: MoveSlot.getupAttack,
+          name: 'Ataque al levantarse', total: 30, intangibleFrom: 1,
+          intangibleTo: 10, hitboxes: [
+            HitboxDef(start: 10, end: 12, x: 18, y: 8, r: 10, damage: 50,
+                angle: 30, baseKb: 2100, growth: 18),
+            HitboxDef(start: 10, end: 12, x: -18, y: 8, r: 10, damage: 50,
+                angle: 150, baseKb: 2100, growth: 18),
+          ]),
+      MoveSlot.ledgeAttack: const MoveDef(slot: MoveSlot.ledgeAttack,
+          name: 'Ataque desde la orilla', total: 36, intangibleFrom: 1,
+          intangibleTo: 14, hitboxes: [
+            HitboxDef(start: 16, end: 18, x: 22, y: 12, r: 10, damage: 60,
+                angle: 35, baseKb: 2100, growth: 20),
+          ]),
+    },
+  );
+}

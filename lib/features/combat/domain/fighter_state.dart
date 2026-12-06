@@ -1,0 +1,203 @@
+import 'move.dart';
+
+/// Qué está haciendo un luchador (docs/specs/combate.md §5).
+enum Act {
+  idle,
+  walk,
+  dash,
+  run,
+  crouch,
+  jumpSquat,
+  air,
+  land,
+  attack,
+  hitstun,
+  tumble,
+  shield,
+  shieldStun,
+  shieldDrop,
+  shieldBreak,
+  parried,
+  roll,
+  spotDodge,
+  airDodge,
+  airDash,
+  helpless,
+  tech,
+  techRoll,
+  knockdown,
+  getup,
+  getupRoll,
+  ledgeHang,
+  ledgeGetup,
+  ledgeRoll,
+  dead,
+  respawn,
+}
+
+/// Estado completo de un luchador. Solo `int`/`bool`/enums: se copia
+/// barato (rollback) y se resume en un checksum idéntico en ambas PCs.
+class FighterState {
+  int x = 0, y = 0; // milésimas de px, pies
+  int vx = 0, vy = 0; // velocidad propia
+  int lvx = 0, lvy = 0; // velocidad de lanzamiento (se frena sola)
+  int facing = 1;
+  Act act = Act.idle;
+
+  /// Cuadros dentro de [act] (1 = primer cuadro).
+  int actFrame = 0;
+
+  /// Duración del estado actual cuando no la da un ataque (lag, stun...).
+  int timer = 0;
+
+  /// Ataque en curso (`MoveSlot.index`) o -1.
+  int move = -1;
+  int hitMask = 0;
+
+  int percent = 0; // décimas de %
+  int stocks = 3;
+  int shieldHp = shieldMax;
+  int jumpsLeft = 1;
+  bool grounded = true;
+  bool airDashUsed = false;
+  bool airDodgeUsed = false;
+  bool sideSpecialUsed = false;
+  bool fastFall = false;
+  bool shortHop = false;
+
+  /// Luego del hitstun queda en tumble (puede tecnear al caer).
+  bool tumble = false;
+
+  /// Congelado por impacto (hitlag/hitstop).
+  int hitlag = 0;
+
+  /// Lanzamiento pendiente al terminar el hitlag (se le aplica el DI).
+  int pendingKb = 0;
+  int pendingAngle = 0;
+  bool pendingAutolink = false;
+
+  int hitstunLeft = 0;
+  int invuln = 0; // cuadros de intangibilidad por tiempo
+  int dropThrough = 0;
+  int parryWindow = 0;
+  int parryLock = 0;
+  int techWindow = 0;
+  int techLock = 0;
+  int ledgeSide = 0; // -1 orilla izquierda, 1 derecha
+  int ledgeLock = 0;
+
+  /// Entrada del cuadro anterior (para detectar pulsaciones).
+  int prevInput = 0;
+
+  /// Búfer de pulsaciones: botones apretados hace <= [bufferFrames].
+  int buffer = 0;
+  int bufferAge = 0;
+
+  /// Doble toque para correr.
+  int tapDir = 0;
+  int tapAge = 99;
+
+  /// Para el entrenamiento y los efectos.
+  int combo = 0;
+  int lastHitFrame = -1000;
+  int lastHitX = 0, lastHitY = 0;
+  int lastHitDamage = 0;
+  int parryFrame = -1000;
+  int techFrame = -1000;
+  int doubleJumpFrame = -1000;
+
+  static const int shieldMax = 500;
+  static const int bufferFrames = 5;
+
+  MoveSlot? get moveSlot => move < 0 ? null : MoveSlot.values[move];
+
+  bool get inHitstun => act == Act.hitstun;
+
+  void copyFrom(FighterState o) {
+    x = o.x;
+    y = o.y;
+    vx = o.vx;
+    vy = o.vy;
+    lvx = o.lvx;
+    lvy = o.lvy;
+    facing = o.facing;
+    act = o.act;
+    actFrame = o.actFrame;
+    timer = o.timer;
+    move = o.move;
+    hitMask = o.hitMask;
+    percent = o.percent;
+    stocks = o.stocks;
+    shieldHp = o.shieldHp;
+    jumpsLeft = o.jumpsLeft;
+    grounded = o.grounded;
+    airDashUsed = o.airDashUsed;
+    airDodgeUsed = o.airDodgeUsed;
+    sideSpecialUsed = o.sideSpecialUsed;
+    fastFall = o.fastFall;
+    shortHop = o.shortHop;
+    tumble = o.tumble;
+    hitlag = o.hitlag;
+    pendingKb = o.pendingKb;
+    pendingAngle = o.pendingAngle;
+    pendingAutolink = o.pendingAutolink;
+    hitstunLeft = o.hitstunLeft;
+    invuln = o.invuln;
+    dropThrough = o.dropThrough;
+    parryWindow = o.parryWindow;
+    parryLock = o.parryLock;
+    techWindow = o.techWindow;
+    techLock = o.techLock;
+    ledgeSide = o.ledgeSide;
+    ledgeLock = o.ledgeLock;
+    prevInput = o.prevInput;
+    buffer = o.buffer;
+    bufferAge = o.bufferAge;
+    tapDir = o.tapDir;
+    tapAge = o.tapAge;
+    combo = o.combo;
+    lastHitFrame = o.lastHitFrame;
+    lastHitX = o.lastHitX;
+    lastHitY = o.lastHitY;
+    lastHitDamage = o.lastHitDamage;
+    parryFrame = o.parryFrame;
+    techFrame = o.techFrame;
+    doubleJumpFrame = o.doubleJumpFrame;
+  }
+
+  /// Todos los campos que afectan la simulación, para el checksum.
+  List<int> get hashFields => [
+        x, y, vx, vy, lvx, lvy, facing, act.index, actFrame, timer, move,
+        hitMask, percent, stocks, shieldHp, jumpsLeft, grounded ? 1 : 0,
+        airDashUsed ? 1 : 0, airDodgeUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
+        fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
+        pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,
+        invuln, dropThrough, parryWindow, parryLock, techWindow, techLock,
+        ledgeSide, ledgeLock, prevInput, buffer, bufferAge, tapDir, tapAge,
+      ];
+}
+
+/// Un proyectil vivo. Lista de tamaño fijo en el estado de la partida.
+class ProjectileState {
+  bool active = false;
+  int owner = 0;
+  int character = 0; // índice en el roster del dueño (para su definición)
+  int x = 0, y = 0, vx = 0, vy = 0;
+  int life = 0;
+  int age = 0;
+
+  void copyFrom(ProjectileState o) {
+    active = o.active;
+    owner = o.owner;
+    character = o.character;
+    x = o.x;
+    y = o.y;
+    vx = o.vx;
+    vy = o.vy;
+    life = o.life;
+    age = o.age;
+  }
+
+  List<int> get hashFields =>
+      [active ? 1 : 0, owner, character, x, y, vx, vy, life, age];
+}
