@@ -12,6 +12,11 @@ partir del estado de la partida (igual que un jugador; no hace trampa).
 Es determinista: mismo estado + misma memoria → misma entrada.
 
 - **Golpeado**: DI hacia arriba o afuera; tech al caer (normal y difícil).
+- **Tumble sin hitstun** (normal y difícil): cuando el hitstun termina y
+  sigue cayendo en tumble ya puede actuar (el contador de combo se corta
+  ahí). Tras un tiempo de reacción (10 cuadros en normal, 6 en difícil)
+  escapa del juggle: salto en el aire alejándose, esquiva aérea o un
+  aéreo si el rival está cerca. Fácil se queda cayendo.
 - **En el suelo**: se levanta tras un rato, hacia arriba o rodando.
 - **Lejos** (> 30 px): se acerca caminando; corriendo si está a más de
   110 px. A veces salta o tira el especial.

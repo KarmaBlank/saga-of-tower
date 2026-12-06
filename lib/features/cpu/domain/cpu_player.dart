@@ -45,6 +45,17 @@ class CpuPlayer {
     final away = foe.x >= f.x ? Btn.left : Btn.right;
     final dist = (foe.x - f.x).abs() ~/ fx;
 
+    // Tumble ya sin hitstun (se puede actuar): escapa del juggle con
+    // salto, esquiva aérea o un aéreo, tras un tiempo de reacción (antes
+    // se quedaba cayendo y se lo podía seguir golpeando gratis).
+    if (f.act == Act.tumble && level >= 1 && f.y > 30 * fx &&
+        f.actFrame > 14 - level * 4) {
+      _combo = null;
+      final pick = rnd % 3;
+      if (pick == 0 && f.jumpsLeft > 0) return away | _press(Btn.jump);
+      if (pick == 1 || dist > 40) return away | _press(Btn.shield);
+      return toward | _press(Btn.weak);
+    }
     // Golpeado: DI hacia afuera/arriba y tech al caer.
     if (f.act == Act.hitstun || f.act == Act.tumble) {
       _combo = null;
