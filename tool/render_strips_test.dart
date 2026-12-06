@@ -1,0 +1,115 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:saga_of_tower/core/fixed/fx.dart';
+import 'package:saga_of_tower/features/combat/domain/fighter_state.dart';
+import 'package:saga_of_tower/features/combat/domain/input.dart';
+import 'package:saga_of_tower/features/combat/domain/match_state.dart';
+import 'package:saga_of_tower/features/combat/domain/simulation.dart';
+import 'package:saga_of_tower/features/combat/presentation/match_renderer.dart';
+
+/// Tiras de animación sin abrir el juego (no es una prueba de CI): cada
+/// fila es un ataque o movimiento, cuadro a cuadro, recortado alrededor
+/// del luchador → `build/shots/tira_<personaje>_<hoja>.png`.
+/// `flutter test tool/render_strips_test.dart`
+class _Row {
+  const _Row(this.name, this.input, {this.air = false, this.hold = 0, this.frames = 30});
+  final String name;
+  final int input;
+  final bool air;
+
+  /// Dirección mantenida mientras dura.
+  final int hold;
+  final int frames;
+}
+
+const _ground = [
+  _Row('jab', Btn.weak, frames: 18),
+  _Row('ftilt', Btn.weak | Btn.right, frames: 22),
+  _Row('utilt', Btn.weak | Btn.up, frames: 22),
+  _Row('dtilt', Btn.weak | Btn.down, frames: 20),
+  _Row('fstrong', Btn.strong | Btn.right, frames: 44),
+  _Row('ustrong', Btn.strong | Btn.up, frames: 44),
+  _Row('dstrong', Btn.strong | Btn.down, frames: 44),
+  _Row('grab', Btn.grab, frames: 30),
+  _Row('correr', Btn.right | Btn.run, hold: Btn.right | Btn.run, frames: 40),
+  _Row('caminar', Btn.right, hold: Btn.right, frames: 40),
+];
+
+const _air = [
+  _Row('nair', Btn.weak, air: true),
+  _Row('fair', Btn.weak | Btn.right, air: true),
+  _Row('uair', Btn.weak | Btn.up, air: true),
+  _Row('dair', Btn.weak | Btn.down, air: true),
+  _Row('nspecial', Btn.special, frames: 36),
+  _Row('sspecial', Btn.special | Btn.right, frames: 36),
+  _Row('dash ataque', Btn.right | Btn.run, hold: Btn.right | Btn.run, frames: 40),
+  _Row('salto', Btn.jump, hold: Btn.jump, frames: 40),
+];
+
+const int every = 2, cols = 16, cell = 64, zoom = 3;
+
+void main() {
+  testWidgets('tiras', (tester) async {
+    await tester.runAsync(() async {
+      final out = Directory('build/shots')..createSync(recursive: true);
+      for (var ch = 0; ch < 2; ch++) {
+        for (final (sheet, rows) in [('suelo', _ground), ('aire', _air)]) {
+          final rec = ui.PictureRecorder();
+          final c = ui.Canvas(rec);
+          final w = cols * cell * zoom, h = rows.length * cell * zoom;
+          c.drawRect(ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+              ui.Paint()..color = const ui.Color(0xFF202030));
+          for (var ri = 0; ri < rows.length; ri++) {
+            final row = rows[ri];
+            final sim = Simulation(rules: MatchRules.practice);
+            final s = MatchState();
+            sim.reset(s, ch, 0);
+            s.fighters[0].x = -60 * fx;
+            s.fighters[1].x = 200 * fx;
+            final r = MatchRenderer()..options.plain = true;
+            for (var i = 0; i < 30; i++) {
+              sim.step(s, 0, 0);
+              r.render(s, sim).dispose();
+            }
+            if (row.air) {
+              sim.step(s, Btn.jump, 0);
+              for (var i = 0; i < 9; i++) {
+                sim.step(s, Btn.jump, 0);
+                r.render(s, sim).dispose();
+              }
+            }
+            var dashAtk = row.name == 'dash ataque';
+            for (var k = 0; k < cols * every; k++) {
+              var input = k == 0 ? row.input : row.hold;
+              if (dashAtk && k == 14) input |= Btn.weak;
+              sim.step(s, input, 0);
+              final img = r.render(s, sim);
+              if (k % every == 0) {
+                final f = s.fighters[0];
+                final p = r.toScreen(f.x, f.y);
+                final src = ui.Rect.fromLTWH(p.dx - cell / 2, p.dy - cell + 12,
+                    cell.toDouble(), cell.toDouble());
+                final dst = ui.Rect.fromLTWH((k ~/ every) * cell * zoom * 1.0,
+                    ri * cell * zoom * 1.0, cell * zoom * 1.0, cell * zoom * 1.0);
+                c.drawImageRect(img, src, dst,
+                    ui.Paint()..filterQuality = ui.FilterQuality.none);
+                if (f.act == Act.attack) {
+                  // Marca roja: cuadros con caja de golpe activa.
+                  c.drawRect(ui.Rect.fromLTWH(dst.left, dst.top, dst.width, 3),
+                      ui.Paint()..color = const ui.Color(0xFFFF3030));
+                }
+              }
+              img.dispose();
+            }
+          }
+          final big = await rec.endRecording().toImage(w, h);
+          final data = await big.toByteData(format: ui.ImageByteFormat.png);
+          File('${out.path}/tira_${ch}_$sheet.png')
+              .writeAsBytesSync(data!.buffer.asUint8List());
+        }
+      }
+    });
+  });
+}

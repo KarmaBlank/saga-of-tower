@@ -10,27 +10,38 @@ suavizado y se escala por el mayor entero que entra (1080p = ×6, 720p =
 
 Esqueleto: cadera, torso, cabeza, brazos y piernas de dos huesos con
 **IK** (rodillas adelante, codos atrás). Las extremidades de atrás van
-más oscuras. Accesorio por personaje: bandana de Kael, coleta de Brisa,
+más oscuras. Referencia de estilo del dueño: *A Few Quick Matches*
+(muñecos gruesos de un color, poses muy exageradas). Trazo de 3 px (torso
+4 px), cabeza de 6 px de radio, manos y pies redondos. Accesorio por personaje: bandana de Kael, coleta de Brisa,
 que se mueven según la velocidad.
 
 ## 3. Cómo se anima
 
 Nada de clips: todo sale del estado de la simulación.
 
-- Caminar/correr: ciclo de pasos por la distancia recorrida.
+- Caminar/correr: ciclo de pasos por la distancia recorrida. Correr:
+  cuerpo muy inclinado, zancada larga con rodilla alta y brazos doblados
+  que bombean opuestos a las piernas.
 - Aire: piernas recogidas al subir, estiradas al caer; voltereta en el
   doble salto; fast fall con brazos arriba.
 - Golpes recibidos: retroceso y brazos sueltos; tumble gira.
 - **Ataques**: cada uno define 2 poses clave (`MovePose`: preparación y
-  golpe, y vueltas opcionales). Inicio = interpolar a la preparación;
-  activo = golpe seco; recuperación = volver a la guardia. Agregar un
-  ataque nuevo es escribir esas 2 poses.
+  golpe, y vueltas opcionales). Estilo exagerado: la preparación tira el
+  cuerpo hacia atrás y el golpe extiende el miembro del todo con el
+  cuerpo metido. Inicio = llegar rápido a la preparación y sostenerla;
+  activo = golpe seco con **sobre-extensión** el primer cuadro (118 %,
+  luego 106 % y 100 %); recuperación = volver a la guardia. Durante el
+  ataque casi no se suaviza (el golpe se ve seco). Agregar un ataque
+  nuevo es escribir esas 2 poses.
 - Un resorte suaviza solo la vista (también disimula los saltos del
   rollback).
 
 ## 4. Efectos
 
-Chispas de golpe según el daño, destello de parry, polvo de dash,
+**Estela** de los golpes: en los cuadros activos, el miembro que más se
+movió deja un barrido del color claro del jugador (hasta 3 cuadros
+atrás, cada vez más transparente); no en los giros ni en saltos
+bruscos. Chispas de golpe según el daño, destello de parry, polvo de dash,
 aterrizaje, tech y knockdown, indicador de luchador fuera de pantalla.
 Todo derivado del estado (no hay partículas que guardar).
 

@@ -44,7 +44,8 @@ Arquitectura heredada de Ecos del Tiempo y Worldloom.
 
 - Pruebas: `flutter test` · Análisis: `flutter analyze` (limpio).
 - Capturas sin abrir el juego: `flutter test tool/render_shots_test.dart`
-  → `build/shots/*.png`.
+  → `build/shots/*.png`. Tiras de animación cuadro a cuadro:
+  `flutter test tool/render_strips_test.dart` → `build/shots/tira_*.png`.
 - Build: `flutter build windows --release`.
 - Publicar: `.\tool\release.ps1 -Version X.Y.Z` (ver
   `docs/specs/distribucion.md`).

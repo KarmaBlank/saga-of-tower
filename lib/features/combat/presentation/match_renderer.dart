@@ -18,14 +18,23 @@ class PlayerPalette {
   final Color main, dark, light;
 
   static const p1 = PlayerPalette(
-      Color(0xFFF2603F), Color(0xFF9E3322), Color(0xFFFFB199));
+    Color(0xFFF2603F),
+    Color(0xFF9E3322),
+    Color(0xFFFFB199),
+  );
   static const p2 = PlayerPalette(
-      Color(0xFF3F8EF2), Color(0xFF22509E), Color(0xFF99C8FF));
+    Color(0xFF3F8EF2),
+    Color(0xFF22509E),
+    Color(0xFF99C8FF),
+  );
   static const of = [p1, p2];
 }
 
 class RenderOptions {
   bool showBoxes = false;
+
+  /// Fondo liso (para revisar animaciones en las tiras).
+  bool plain = false;
 }
 
 /// Dibuja la partida en una imagen chica (pixel art real: 320×180, sin
@@ -96,18 +105,39 @@ class MatchRenderer {
     _viewFrame++;
     _camera(s, sim.stage);
     final rec = ui.PictureRecorder();
-    final c = Canvas(rec, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+    final c = Canvas(
+      rec,
+      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    );
     final cx = _camX.roundToDouble(), cy = _camY.roundToDouble();
-    // Fondo lejano con paralaje (se mueve a la mitad).
-    final far = _far ??= _buildFar();
-    c.drawImage(far,
-        Offset(((width - far.width) / 2 - cx * 0.5).roundToDouble(),
-            (height - far.height + cy * 0.5).roundToDouble()),
-        Paint());
-    _clouds(c, cx);
-    final near = _near ??= _buildNear(sim.stage);
-    c.drawImage(near,
-        Offset(width / 2 - _nearHalfW - cx, groundY + cy - _nearTop), Paint());
+    if (options.plain) {
+      c.drawRect(
+        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        _px(const Color(0xFF2A2440)),
+      );
+      c.drawRect(
+        Rect.fromLTWH(0, groundY + cy, width.toDouble(), 40),
+        _px(const Color(0xFF5E5266)),
+      );
+    } else {
+      // Fondo lejano con paralaje (se mueve a la mitad).
+      final far = _far ??= _buildFar();
+      c.drawImage(
+        far,
+        Offset(
+          ((width - far.width) / 2 - cx * 0.5).roundToDouble(),
+          (height - far.height + cy * 0.5).roundToDouble(),
+        ),
+        Paint(),
+      );
+      _clouds(c, cx);
+      final near = _near ??= _buildNear(sim.stage);
+      c.drawImage(
+        near,
+        Offset(width / 2 - _nearHalfW - cx, groundY + cy - _nearTop),
+        Paint(),
+      );
+    }
     for (var i = 0; i < 2; i++) {
       _shadow(c, s, i, sim);
     }
@@ -143,7 +173,10 @@ class MatchRenderer {
     // Cielo en franjas con tramado (dither) entre cada una.
     const bands = [
       Color(0xFF2B1B4A), Color(0xFF45276A), Color(0xFF6B3480), //
-      Color(0xFF9C4589), Color(0xFFCB5F7E), Color(0xFFEA8A6B), Color(0xFFF7B66B),
+      Color(0xFF9C4589),
+      Color(0xFFCB5F7E),
+      Color(0xFFEA8A6B),
+      Color(0xFFF7B66B),
     ];
     const bandH = 34.0;
     for (var b = 0; b < bands.length; b++) {
@@ -156,8 +189,11 @@ class MatchRenderer {
             pts.add(Offset(x + 0.5, y0 + y + 0.5));
           }
         }
-        c.drawPoints(ui.PointMode.points, pts,
-            _px(bands[b + 1])..strokeWidth = 1);
+        c.drawPoints(
+          ui.PointMode.points,
+          pts,
+          _px(bands[b + 1])..strokeWidth = 1,
+        );
       }
     }
     c.drawRect(Rect.fromLTWH(0, bands.length * bandH, w, h), _px(bands.last));
@@ -171,13 +207,20 @@ class MatchRenderer {
       final x = i * 42.0 + rnd.nextInt(18) - 9;
       final th = 50.0 + rnd.nextInt(110);
       final top = h - 30 - th;
-      c.drawRect(Rect.fromLTWH(x, top, tw, th + 30), _px(const Color(0xFF3A2350)));
-      c.drawRect(Rect.fromLTWH(x + tw / 2 - 3, top - 8, 6, 8),
-          _px(const Color(0xFF3A2350)));
+      c.drawRect(
+        Rect.fromLTWH(x, top, tw, th + 30),
+        _px(const Color(0xFF3A2350)),
+      );
+      c.drawRect(
+        Rect.fromLTWH(x + tw / 2 - 3, top - 8, 6, 8),
+        _px(const Color(0xFF3A2350)),
+      );
       for (var wy = top + 6; wy < h - 30; wy += 12) {
         if (rnd.nextInt(3) == 0) {
-          c.drawRect(Rect.fromLTWH(x + 4, wy, 3, 4),
-              _px(const Color(0xFFF7C96B)));
+          c.drawRect(
+            Rect.fromLTWH(x + 4, wy, 3, 4),
+            _px(const Color(0xFFF7C96B)),
+          );
         }
       }
     }
@@ -208,10 +251,14 @@ class MatchRenderer {
       }
     }
     // Borde iluminado del piso.
-    c.drawRect(const Rect.fromLTRB(0, top - 1, w, top + 3),
-        _px(const Color(0xFF8C7E96)));
-    c.drawRect(const Rect.fromLTRB(0, top - 2, w, top - 1),
-        _px(const Color(0xFFCDBFD6)));
+    c.drawRect(
+      const Rect.fromLTRB(0, top - 1, w, top + 3),
+      _px(const Color(0xFF8C7E96)),
+    );
+    c.drawRect(
+      const Rect.fromLTRB(0, top - 2, w, top - 1),
+      _px(const Color(0xFFCDBFD6)),
+    );
     // Paredes: columnas de la Torre a cada lado (los límites de la arena).
     for (final (x0, x1, lit) in [(0.0, wl, wl - 3), (wr, w, wr)]) {
       c.drawRect(Rect.fromLTRB(x0, 0, x1, top), _px(const Color(0xFF4A3F55)));
@@ -249,11 +296,13 @@ class MatchRenderer {
     final w = (14 - h / 12).clamp(4, 14).toDouble();
     final g = toScreen(f.x, 0);
     c.drawRect(
-        Rect.fromCenter(
-            center: Offset(g.dx.roundToDouble(), g.dy + 1),
-            width: w * 2,
-            height: 2),
-        _px(const Color(0x66000000)));
+      Rect.fromCenter(
+        center: Offset(g.dx.roundToDouble(), g.dy + 1),
+        width: w * 2,
+        height: 2,
+      ),
+      _px(const Color(0x66000000)),
+    );
   }
 
   void _fighter(Canvas c, MatchState s, int i, Simulation sim) {
@@ -261,20 +310,35 @@ class MatchRenderer {
     final ch = Roster.all[s.characters[i]];
     final pal = PlayerPalette.of[i];
     final anim = _anim[i];
-    final pose = anim.smooth(anim.target(f, ch, s.frame));
+    final attacking = f.act == Act.attack;
+    final pose = anim.smooth(anim.target(f, ch, s.frame), snappy: attacking);
     final feet = toScreen(f.x, f.y);
     final scale = ch.stats.height / 52;
     final sk = StickAnimator.solve(pose, feet, f.facing, scale);
     final p = sk.points;
+
+    // Estela del golpe: el miembro que más se movió deja un barrido
+    // (como un «smear» de animación) durante los cuadros activos.
+    // Sin estela en los giros (taladros, vueltas): sería una mancha.
+    if (attacking &&
+        anim.history.isNotEmpty &&
+        StickAnimator.posesOf(ch, f.moveSlot!).spinTurns == 0) {
+      final m = ch.move(f.moveSlot!);
+      final (first, last) = StickAnimator.activeWindow(m);
+      if (f.actFrame >= first - 1 && f.actFrame <= last + 1) {
+        _smear(c, sk, anim.history, pal);
+      }
+    }
+    anim.remember(sk, _viewFrame);
 
     final intang = sim.intangible(s, i) && f.act != Act.ko;
     final blink = intang && (s.frame ~/ 3).isEven;
     final hitFlash = s.frame - f.lastHitFrame < 3 && f.lastHitDamage > 0;
     final main = hitFlash ? const Color(0xFFFFFFFF) : pal.main;
     final dark = hitFlash ? const Color(0xFFDDDDDD) : pal.dark;
-    final back = _line(dark, 2);
-    final front = _line(main, 2);
-
+    // Trazo grueso (estilo muñeco de palitos «gordo»).
+    final back = _line(dark, 3);
+    final front = _line(main, 3);
 
     // Cola del accesorio (bandana de Kael / coleta de Brisa) — física
     // falsa: se va hacia atrás según la velocidad.
@@ -283,7 +347,10 @@ class MatchRenderer {
     final sway = math.sin(s.frame * 0.25) * 1.5;
     final tailDir = -f.facing.toDouble();
     final trail = 6 + vel.abs() * 1.6;
-    final accent = _line(ch.id == 'brisa' ? pal.light : const Color(0xFFFFE08A), 1);
+    final accent = _line(
+      ch.id == 'brisa' ? pal.light : const Color(0xFFFFE08A),
+      1,
+    );
     if (ch.id == 'brisa') {
       final a = head + Offset(tailDir * 4, -3);
       final b = a + Offset(tailDir * trail * 0.6, 3 + sway);
@@ -301,22 +368,26 @@ class MatchRenderer {
     c.drawLine(p[Skeleton.elbowB], p[Skeleton.handB], back);
     c.drawLine(p[Skeleton.hip], p[Skeleton.kneeB], back);
     c.drawLine(p[Skeleton.kneeB], p[Skeleton.footB], back);
-    c.drawLine(p[Skeleton.hip], p[Skeleton.neck], _line(main, 3));
+    c.drawLine(p[Skeleton.hip], p[Skeleton.neck], _line(main, 4));
     c.drawLine(p[Skeleton.hip], p[Skeleton.kneeF], front);
     c.drawLine(p[Skeleton.kneeF], p[Skeleton.footF], front);
     c.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowF], front);
     c.drawLine(p[Skeleton.elbowF], p[Skeleton.handF], front);
     // Cabeza: círculo relleno + ojo.
-    final hr = 5 * scale;
+    final hr = 6 * scale;
     c.drawCircle(head, hr, _px(main));
     c.drawCircle(head, hr, _line(dark, 1));
-    final eye = head + Offset(f.facing * 2.0 * scale, -1);
-    c.drawRect(Rect.fromLTWH(eye.dx.floorToDouble(), eye.dy.floorToDouble(), 1, 2),
-        _px(const Color(0xFF1A1020)));
-    // Manos y pies como «pixel» más claro.
+    final eye = head + Offset(f.facing * 2.5 * scale, -1);
+    c.drawRect(
+      Rect.fromLTWH(eye.dx.floorToDouble(), eye.dy.floorToDouble(), 2, 2),
+      _px(const Color(0xFF1A1020)),
+    );
+    // Manos y pies redondos, un poco más grandes que el trazo.
+    for (final k in [Skeleton.handB, Skeleton.footB]) {
+      c.drawCircle(p[k], 2, _px(dark));
+    }
     for (final k in [Skeleton.handF, Skeleton.footF]) {
-      c.drawRect(
-          Rect.fromCenter(center: p[k], width: 3, height: 3), _px(pal.light));
+      c.drawCircle(p[k], 2.2, _px(main));
     }
     if (blink) {
       c.drawCircle(head, hr + 2, _line(const Color(0xCCFFFFFF), 1));
@@ -336,9 +407,45 @@ class MatchRenderer {
       for (var k = 0; k < 3; k++) {
         final a = s.frame * 0.15 + k * 2.1;
         final q = head + Offset(math.cos(a) * 8, -8 + math.sin(a) * 2);
-        c.drawRect(Rect.fromCenter(center: q, width: 2, height: 2),
-            _px(const Color(0xFFFFE066)));
+        c.drawRect(
+          Rect.fromCenter(center: q, width: 2, height: 2),
+          _px(const Color(0xFFFFE066)),
+        );
       }
+    }
+  }
+
+  /// Barrido del miembro más rápido entre los cuadros guardados.
+  void _smear(Canvas c, Skeleton now, List<Skeleton> hist, PlayerPalette pal) {
+    const limbs = [
+      (Skeleton.elbowF, Skeleton.handF),
+      (Skeleton.kneeF, Skeleton.footF),
+      (Skeleton.elbowB, Skeleton.handB),
+      (Skeleton.kneeB, Skeleton.footB),
+    ];
+    var best = limbs.first;
+    var bestD = -1.0;
+    for (final l in limbs) {
+      final d = (now.points[l.$2] - hist.first.points[l.$2]).distance;
+      if (d > bestD) {
+        bestD = d;
+        best = l;
+      }
+    }
+    if (bestD < 4 || bestD > 26) return; // quieto o salto brusco: sin estela
+    var cur = now;
+    for (var k = 0; k < hist.length; k++) {
+      final prev = hist[k];
+      final a = 0.7 - k * 0.22;
+      if (a <= 0) break;
+      final path = Path()
+        ..moveTo(cur.points[best.$1].dx, cur.points[best.$1].dy)
+        ..lineTo(cur.points[best.$2].dx, cur.points[best.$2].dy)
+        ..lineTo(prev.points[best.$2].dx, prev.points[best.$2].dy)
+        ..lineTo(prev.points[best.$1].dx, prev.points[best.$1].dy)
+        ..close();
+      c.drawPath(path, _px(pal.light.withValues(alpha: a)));
+      cur = prev;
     }
   }
 
@@ -351,17 +458,36 @@ class MatchRenderer {
       if (Roster.all[pr.character].id == 'brisa') {
         final path = Path()
           ..moveTo(pos.dx + dir * 6, pos.dy)
-          ..quadraticBezierTo(pos.dx - dir * 2, pos.dy - 9, pos.dx - dir * 4, pos.dy - 8)
-          ..quadraticBezierTo(pos.dx + dir * 1, pos.dy, pos.dx - dir * 4, pos.dy + 8)
-          ..quadraticBezierTo(pos.dx - dir * 2, pos.dy + 9, pos.dx + dir * 6, pos.dy);
+          ..quadraticBezierTo(
+            pos.dx - dir * 2,
+            pos.dy - 9,
+            pos.dx - dir * 4,
+            pos.dy - 8,
+          )
+          ..quadraticBezierTo(
+            pos.dx + dir * 1,
+            pos.dy,
+            pos.dx - dir * 4,
+            pos.dy + 8,
+          )
+          ..quadraticBezierTo(
+            pos.dx - dir * 2,
+            pos.dy + 9,
+            pos.dx + dir * 6,
+            pos.dy,
+          );
         c.drawPath(path, _px(pal.light));
         c.drawPath(path, _line(const Color(0xFFFFFFFF), 1));
       } else {
         for (var k = 1; k <= 3; k++) {
           c.drawRect(
-              Rect.fromCenter(
-                  center: pos - Offset(dir * k * 5, 0), width: 6.0 - k, height: 6.0 - k),
-              _px(pal.light.withValues(alpha: 0.6)));
+            Rect.fromCenter(
+              center: pos - Offset(dir * k * 5, 0),
+              width: 6.0 - k,
+              height: 6.0 - k,
+            ),
+            _px(pal.light.withValues(alpha: 0.6)),
+          );
         }
         final pulse = (pr.age ~/ 4).isEven ? 7.0 : 6.0;
         c.drawCircle(pos, pulse, _px(const Color(0xFFFFD34D)));
@@ -386,24 +512,34 @@ class MatchRenderer {
         for (var k = 0; k < 8; k++) {
           final a = k * math.pi / 4 + (k.isEven ? 0 : 0.2);
           final len = (k.isEven ? size : size * 0.6) * grow;
-          c.drawLine(center + Offset(math.cos(a), math.sin(a)) * (len * 0.4),
-              center + Offset(math.cos(a), math.sin(a)) * len, _line(col, age < 4 ? 2 : 1));
+          c.drawLine(
+            center + Offset(math.cos(a), math.sin(a)) * (len * 0.4),
+            center + Offset(math.cos(a), math.sin(a)) * len,
+            _line(col, age < 4 ? 2 : 1),
+          );
         }
       }
       final pAge = s.frame - f.parryFrame;
       if (pAge >= 0 && pAge < 16) {
         final center = toScreen(f.x, f.y + 26 * fx);
-        c.drawCircle(center, 10 + pAge * 2.0,
-            _line(Color.fromRGBO(255, 255, 255, 1 - pAge / 16), 2));
+        c.drawCircle(
+          center,
+          10 + pAge * 2.0,
+          _line(Color.fromRGBO(255, 255, 255, 1 - pAge / 16), 2),
+        );
       }
       final tAge = s.frame - f.techFrame;
       if (tAge >= 0 && tAge < 14) {
         final base = toScreen(f.x, f.y);
         for (final d in [-1.0, 1.0]) {
           c.drawRect(
-              Rect.fromCenter(center: base + Offset(d * (6 + tAge * 1.5), -2),
-                  width: 4, height: 4),
-              _px(Color.fromRGBO(255, 255, 255, 1 - tAge / 14)));
+            Rect.fromCenter(
+              center: base + Offset(d * (6 + tAge * 1.5), -2),
+              width: 4,
+              height: 4,
+            ),
+            _px(Color.fromRGBO(255, 255, 255, 1 - tAge / 14)),
+          );
         }
       }
       // Polvo: al hacer dash, aterrizar y saltar (sale del estado: sin
@@ -412,14 +548,26 @@ class MatchRenderer {
       final dust = _px(const Color(0xAAE8D9C0));
       if (f.act == Act.dash && f.actFrame < 10) {
         final k = f.actFrame.toDouble();
-        c.drawRect(Rect.fromCenter(center: base + Offset(-f.facing * (6 + k), -2 - k / 3),
-            width: 5 - k / 3, height: 4 - k / 4), dust);
+        c.drawRect(
+          Rect.fromCenter(
+            center: base + Offset(-f.facing * (6 + k), -2 - k / 3),
+            width: 5 - k / 3,
+            height: 4 - k / 4,
+          ),
+          dust,
+        );
       }
       if (f.act == Act.land && f.actFrame < 8) {
         final k = f.actFrame.toDouble();
         for (final d in [-1.0, 1.0]) {
-          c.drawRect(Rect.fromCenter(center: base + Offset(d * (8 + k * 1.5), -1),
-              width: 4, height: 3), dust);
+          c.drawRect(
+            Rect.fromCenter(
+              center: base + Offset(d * (8 + k * 1.5), -1),
+              width: 4,
+              height: 3,
+            ),
+            dust,
+          );
         }
       }
       // Rebote contra la pared: polvo y grietas de luz en la pared.
@@ -432,13 +580,22 @@ class MatchRenderer {
         for (var k = -2; k <= 2; k++) {
           final len = 6 + wAge * 1.2 - k.abs() * 2;
           final dir = f.x > 0 ? -1.0 : 1.0;
-          c.drawLine(Offset(wx, cy + k * 6), Offset(wx + dir * len, cy + k * 8),
-              _line(col, 1));
+          c.drawLine(
+            Offset(wx, cy + k * 6),
+            Offset(wx + dir * len, cy + k * 8),
+            _line(col, 1),
+          );
         }
       }
       if ((f.act == Act.knockdown || f.act == Act.ko) && f.actFrame < 10) {
-        c.drawRect(Rect.fromCenter(center: base + Offset(0, -2),
-            width: 30.0 - f.actFrame, height: 4), dust);
+        c.drawRect(
+          Rect.fromCenter(
+            center: base + Offset(0, -2),
+            width: 30.0 - f.actFrame,
+            height: 4,
+          ),
+          dust,
+        );
       }
     }
   }
@@ -447,26 +604,46 @@ class MatchRenderer {
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
       final hb = sim.hurtbox(s, i);
-      final rect = Rect.fromPoints(toScreen(hb.$1, hb.$2), toScreen(hb.$3, hb.$4));
+      final rect = Rect.fromPoints(
+        toScreen(hb.$1, hb.$2),
+        toScreen(hb.$3, hb.$4),
+      );
       final intang = sim.intangible(s, i);
-      c.drawRect(rect, _px(intang ? const Color(0x553C8CFF) : const Color(0x55FFE14D)));
-      c.drawRect(rect, _line(intang ? const Color(0xFF3C8CFF) : const Color(0xFFFFE14D), 1));
+      c.drawRect(
+        rect,
+        _px(intang ? const Color(0x553C8CFF) : const Color(0x55FFE14D)),
+      );
+      c.drawRect(
+        rect,
+        _line(intang ? const Color(0xFF3C8CFF) : const Color(0xFFFFE14D), 1),
+      );
       if (f.act == Act.attack) {
         final m = sim.charOf(s, i).move(f.moveSlot!);
         for (final h in m.hitboxes) {
           if (!h.activeAt(f.actFrame)) continue;
           final used = f.hitMask & (1 << h.group) != 0;
           final cpos = toScreen(f.x + h.x * f.facing * fx, f.y + h.y * fx);
-          c.drawCircle(cpos, h.r.toDouble(),
-              _px(used ? const Color(0x44AA44FF) : const Color(0x66FF2A2A)));
+          c.drawCircle(
+            cpos,
+            h.r.toDouble(),
+            _px(used ? const Color(0x44AA44FF) : const Color(0x66FF2A2A)),
+          );
           c.drawCircle(cpos, h.r.toDouble(), _line(const Color(0xFFFF2A2A), 1));
         }
       }
     }
     for (final pr in s.projectiles) {
       if (!pr.active) continue;
-      final r = Roster.all[pr.character].move(MoveSlot.nspecial).projectile!.hitbox.r;
-      c.drawCircle(toScreen(pr.x, pr.y), r.toDouble(), _line(const Color(0xFFFF2A2A), 1));
+      final r = Roster.all[pr.character]
+          .move(MoveSlot.nspecial)
+          .projectile!
+          .hitbox
+          .r;
+      c.drawCircle(
+        toScreen(pr.x, pr.y),
+        r.toDouble(),
+        _line(const Color(0xFFFF2A2A), 1),
+      );
     }
   }
 
