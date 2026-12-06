@@ -430,4 +430,56 @@ void main() {
     expect(s.fighters[1].regrabGuard, 0);
     expect(s.fighters[1].hp, lessThan(hp - Simulation.pummelDamage));
   });
+
+  /// Deja al P2 tirado en el suelo (no tecneó), al lado del P1.
+  void knockDown(Simulation sim, MatchState s) {
+    final d = s.fighters[1];
+    s.fighters[0].x = 0;
+    d
+      ..x = 22 * fx
+      ..act = Act.knockdown
+      ..actFrame = 2
+      ..grounded = true;
+  }
+
+  test('jab reset: el jab al que está tirado lo obliga a levantarse', () {
+    final (sim, s) = newMatch();
+    knockDown(sim, s);
+    final d = s.fighters[1];
+    sim.step(s, Btn.weak, 0);
+    var forced = false;
+    for (var i = 0; i < 10 && !forced; i++) {
+      sim.step(s, 0, 0);
+      forced = d.act == Act.getup && d.timer == 1;
+    }
+    expect(forced, isTrue);
+    expect(sim.intangible(s, 1), isFalse);
+  });
+
+  test('jab reset: un golpe fuerte al que está tirado lo lanza', () {
+    final (sim, s) = newMatch();
+    knockDown(sim, s);
+    final d = s.fighters[1];
+    sim.step(s, Btn.strong | Btn.right, 0);
+    var launched = false;
+    for (var i = 0; i < 30 && !launched; i++) {
+      sim.step(s, 0, 0);
+      launched = d.act == Act.hitstun;
+    }
+    expect(launched, isTrue);
+  });
+
+  test('wavedash: esquiva en diagonal al piso desliza', () {
+    final (sim, s) = newMatch();
+    s.fighters[1].x = 200 * fx;
+    final f = s.fighters[0];
+    final x0 = f.x;
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 3);
+    sim.step(s, Btn.shield | Btn.right | Btn.down, 0);
+    run(sim, s, 3, Btn.right | Btn.down);
+    expect(f.grounded, isTrue);
+    run(sim, s, 12);
+    expect(f.x - x0, greaterThan(30 * fx));
+  });
 }

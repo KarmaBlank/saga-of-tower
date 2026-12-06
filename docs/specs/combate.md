@@ -66,6 +66,7 @@ sin zonas de KO.**
 | Control aéreo | acelera rápido (máximo en ~9 cuadros) y frena al soltar el stick (~20 cuadros); cambiar de dirección acelera el doble. Los aéreos se pueden mover mientras salen |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
 | Esquiva aérea | escudo en el aire, 1 por salto, intangible 3-18 |
+| Wavedash | saltar y esquivar en diagonal hacia abajo apenas despega: aterriza deslizando ~39 px (10 cuadros de lag de aterrizaje) |
 | Especial arriba | sube (antiaéreo / escape) y queda en **caída indefensa** hasta tocar suelo |
 | Recuperarse | salir del hitstun/tumble actuando en el aire, tech al caer o levantarse del suelo |
 
@@ -76,8 +77,8 @@ Cada dirección hace algo (`MoveSlot`):
 - **Débil** en el suelo: jab (encadenable desde el cuadro 10), tilt
   lateral, arriba, abajo; en carrera: ataque en carrera.
 - **Fuerte** en el suelo: lateral, arriba, abajo (también con stick C).
-- **Débil o fuerte en el aire**: aéreo neutral, adelante, atrás, arriba,
-  abajo.
+- **Débil o fuerte en el aire**: aéreo neutral, adelante, arriba, abajo
+  (sin aéreo atrás: siempre se mira al rival).
 - **Especial**: neutral (proyectil), lateral (1 vez por salto), arriba,
   abajo.
 
@@ -129,8 +130,14 @@ sobre el rival en el aire.
 - **Tech**: apretar escudo en hitstun/tumble abre una ventana de 20
   cuadros (y bloquea otro intento por 40). Tocar el suelo dentro de la
   ventana: tech en el sitio (sin dirección) o rodando a izquierda/derecha.
-  Sin tech: **queda en el suelo** (golpeable); se levanta con arriba,
-  salto o escudo, rodando con una dirección, o atacando.
+  Sin tech: **queda en el suelo** (golpeable; caja de daño baja y ancha,
+  45 % de la altura) y el combo sigue contando; se levanta con arriba,
+  salto o escudo, rodando con una dirección, o atacando (levantarse es
+  intangible los primeros 22 cuadros).
+- **Jab reset** (como en Melee): un golpe flojo (empuje < 2,6 px/cuadro)
+  al que está tirado lo obliga a **levantarse ya**, sin intangibilidad ni
+  opciones: el atacante sigue el combo. Un golpe más fuerte lo lanza
+  normalmente.
 - **Multi-hit y drag-downs**: golpes con ángulo *autolink* arrastran al
   golpeado con la velocidad del atacante; el último lanza.
 - **Juggles**: salen solos del hitstun vs. la ventaja del atacante.

@@ -35,7 +35,10 @@ Para aprender a combear: cada personaje trae retos (`combo_trial.dart`),
 una lista de pasos con botón y dirección («↓ + Débil (A / J)») y un
 consejo de timing, arriba al centro. Como no hay cancels, los pasos
 también enseñan movimiento: **salto corto**, **caída rápida** (abajo en
-el aire), **correr** (stick al fondo) y esperar. Se marca ✓ cada paso que
+el aire), **correr** (stick al fondo) y esperar (un ritmo: la
+demostración espera hasta que el rival queda tirado, y después de una
+espera la cadena sigue aunque el contador de combo del juego vuelva a
+empezar, como en el jab reset). Se marca ✓ cada paso que
 **conecta** dentro del mismo combo (un multi-golpe cuenta una vez; los
 pasos de movimiento cuentan al hacerlos con el rival todavía en el
 combo); si el combo se corta, vuelve a

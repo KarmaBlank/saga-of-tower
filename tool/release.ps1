@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Arma y publica una versión de Saga of Tower para Windows (instalador +
   actualización desde el juego). Ver docs/specs/distribucion.md §7.

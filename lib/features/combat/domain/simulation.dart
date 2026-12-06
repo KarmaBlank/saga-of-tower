@@ -371,6 +371,10 @@ class Simulation {
       case Act.knockdown:
         f.vx = towardZero(f.vx, st.groundFriction);
         if (f.actFrame > 25) {
+          if (_pressed(f, Btn.weak | Btn.strong) || dx != 0 || dy > 0 ||
+              _pressed(f, Btn.jump | Btn.shield) || f.actFrame > 150) {
+            f.combo = 0;
+          }
           if (_pressed(f, Btn.weak | Btn.strong)) {
             _startMove(s, i, MoveSlot.getupAttack);
           } else if (dx != 0) {
@@ -896,7 +900,8 @@ class Simulation {
           _enter(f, Act.techRoll);
         }
       } else {
-        f.combo = 0;
+        // El combo sigue mientras está tirado (jab reset / OTG); se corta
+        // cuando se levanta por su cuenta.
         _enter(f, Act.knockdown);
       }
     }
@@ -969,6 +974,7 @@ class Simulation {
       case Act.techRoll:
         return t <= 20;
       case Act.getup:
+        return f.timer == 0 && t <= 22; // la forzada (jab reset) no
       case Act.getupRoll:
         return t <= 22;
       case Act.attack:
@@ -988,8 +994,10 @@ class Simulation {
     final st = charOf(s, i).stats;
     var h = st.height * fx;
     if (f.act == Act.crouch) h = h * 65 ~/ 100;
-    if (f.act == Act.knockdown) h = h * 30 ~/ 100;
-    final hw = st.width * fx ~/ 2;
+    // Tirado en el suelo: caja baja y ancha (el cuerpo acostado).
+    final down = f.act == Act.knockdown;
+    if (down) h = h * 45 ~/ 100;
+    final hw = down ? st.height * fx * 45 ~/ 100 : st.width * fx ~/ 2;
     return (f.x - hw, f.y, f.x + hw, f.y + h);
   }
 
@@ -1042,6 +1050,10 @@ class Simulation {
       _applyHit(s, h);
     }
   }
+
+  /// Empuje (milésimas de px/cuadro) por debajo del cual un golpe al que
+  /// está tirado es un jab reset en vez de lanzarlo.
+  static const int jabResetKb = 2600;
 
   static int hitlagFor(int damage) => clampInt(3 + damage ~/ 30, 3, 20);
 
@@ -1096,10 +1108,12 @@ class Simulation {
     }
 
     // --- Golpe.
+    final wasDown = d.act == Act.knockdown;
     final inCombo = d.act == Act.hitstun ||
         d.act == Act.tumble ||
-        d.act == Act.knockdown ||
-        d.act == Act.grabbed;
+        wasDown ||
+        d.act == Act.grabbed ||
+        (d.act == Act.getup && d.timer == 1); // tras un jab reset
     final weight = charOf(s, h.defender).stats.weight;
     d.combo = inCombo ? d.combo + 1 : 1;
     if (!inCombo) d.comboDamage = 0;
@@ -1147,6 +1161,18 @@ class Simulation {
         ..pendingAngle = h.dir > 0 ? 55 : 125
         ..hitstunLeft = 90
         ..tumble = true;
+    }
+    // Jab reset (como en Melee): un golpe flojo al que está tirado en el
+    // suelo (no tecneó) lo obliga a levantarse YA, sin intangibilidad ni
+    // opciones: el atacante sigue el combo.
+    if (wasDown && d.hp > 0 && !d.pendingAutolink &&
+        d.pendingKb < jabResetKb) {
+      _enter(d, Act.getup, 1); // timer 1 = levantada forzada
+      d.hitstunLeft = 0;
+      d.tumble = false;
+      d.hitlag = lag;
+      if (!h.projectile) a.hitlag = lag;
+      return;
     }
     _enter(d, Act.hitstun);
     d.hitlag = d.hp <= 0 ? 24 : lag;

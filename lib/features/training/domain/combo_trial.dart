@@ -3,8 +3,8 @@ import '../../combat/domain/input.dart';
 import '../../combat/domain/match_state.dart';
 import '../../combat/domain/move.dart';
 
-/// DirecciÃ³n de un paso, relativa a la mirada (docs/specs/entrenamiento.md
-/// Â§5).
+/// Dirección de un paso, relativa a la mirada (docs/specs/entrenamiento.md
+/// §5).
 enum StepDir {
   neutral(''),
   forward('â†’ + '),
@@ -24,18 +24,18 @@ enum StepDir {
       };
 }
 
-/// QuÃ© es un paso.
+/// Qué es un paso.
 enum StepKind {
-  /// Un ataque (botÃ³n + direcciÃ³n).
+  /// Un ataque (botón + dirección).
   attack,
 
-  /// Lanzamiento desde el agarre (solo direcciÃ³n).
+  /// Lanzamiento desde el agarre (solo dirección).
   throwDir,
 
   /// Salto corto (tocar salto): para seguir en el aire.
   shortHop,
 
-  /// CaÃ­da rÃ¡pida: tocar abajo en el aire (llega antes al suelo y
+  /// Caída rápida: tocar abajo en el aire (llega antes al suelo y
   /// aprovecha el autocancel).
   fastFall,
 
@@ -47,8 +47,8 @@ enum StepKind {
 }
 
 /// Un paso de un reto de combo. Los combos salen por posicionamiento:
-/// no hay cancels; se encadena con golpes rÃ¡pidos, salto corto, caÃ­da
-/// rÃ¡pida y autocancel (docs/specs/entrenamiento.md Â§5).
+/// no hay cancels; se encadena con golpes rápidos, salto corto, caída
+/// rápida y autocancel (docs/specs/entrenamiento.md §5).
 class ComboStep {
   const ComboStep(this.slot, this.button, [this.dir = StepDir.neutral])
       : kind = StepKind.attack,
@@ -88,27 +88,28 @@ class ComboStep {
   final int button;
   final StepDir dir;
 
-  /// Cuadros de espera (solo [StepKind.wait]).
+  /// Cuadros de espera como máximo (solo [StepKind.wait]); el bot corta
+  /// antes si el rival ya quedó tirado.
   final int frames;
 
   /// Paso de movimiento: no golpea.
   bool get isMovement => slot == null;
 
-  /// Texto para la lista: Â«â†‘ + Fuerte (Y / K)Â».
+  /// Texto para la lista: «↑ + Fuerte (Y / K)».
   String get label => switch (kind) {
         StepKind.attack => '${dir.prefix}${buttonName(button)}',
         StepKind.throwDir => '${dir.prefix.replaceAll(' + ', '')} lanzar',
-        StepKind.shortHop => 'Salto corto (tocÃ¡ X / Espacio)',
-        StepKind.fastFall => 'â†“ en el aire: caÃ­da rÃ¡pida',
+        StepKind.shortHop => 'Salto corto (tocá X / Espacio)',
+        StepKind.fastFall => '↓ en el aire: caída rápida',
         StepKind.dash => 'â†’ al fondo: correr',
-        StepKind.wait => 'EsperÃ¡ un instante',
+        StepKind.wait => 'Esperá un instante',
       };
 
   static String buttonName(int b) => switch (b) {
-        Btn.weak => 'DÃ©bil (A / J)',
+        Btn.weak => 'Débil (A / J)',
         Btn.strong => 'Fuerte (Y / K)',
         Btn.special => 'Especial (B / L)',
-        Btn.grab => 'Agarre (RBÂ·Z / O)',
+        Btn.grab => 'Agarre (RB·Z / O)',
         Btn.jump => 'Salto (X / Espacio)',
         _ => '?',
       };
@@ -123,7 +124,7 @@ class ComboTrial {
   final List<ComboStep> steps;
 }
 
-/// Retos por personaje (id del roster). Cada uno estÃ¡ probado en
+/// Retos por personaje (id del roster). Cada uno está probado en
 /// test/features/training/combo_trial_test.dart: el bot los completa.
 abstract final class ComboTrials {
   static const Map<String, List<ComboTrial>> byCharacter = {
@@ -164,6 +165,14 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
             ComboStep.dash(),
             ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
+          ]),
+      ComboTrial('Jab reset',
+          'Si no tecnea y queda tirado, un jab lo obliga a levantarse sin protección: seguí el combo.',
+          [
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep.wait(60),
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
           ]),
     ],
     'brisa': [
@@ -210,7 +219,7 @@ abstract final class ComboTrials {
 }
 
 /// Sigue el reto del P1 contra el P2: marca cada paso que CONECTA dentro
-/// del mismo combo (los de movimiento, al hacerlos con el rival todavÃ­a
+/// del mismo combo (los de movimiento, al hacerlos con el rival todavía
 /// en el combo); si el combo se corta, vuelve a empezar.
 class TrialTracker {
   TrialTracker(this.trial)
@@ -223,13 +232,11 @@ class TrialTracker {
   int done = 0;
   bool get complete => done >= trial.steps.length;
 
-  /// Cuadro en que se completÃ³ (para el cartel) o -1.
+  /// Cuadro en que se completó (para el cartel) o -1.
   int completedFrame = -1;
 
-  /// Mejor avance logrado (para mostrar Â«casiÂ»).
+  /// Mejor avance logrado (para mostrar «casi»).
   int best = 0;
-
-  int _waitLeft = -1;
 
   /// Último ataque contado (un multi-golpe cuenta una sola vez).
   MoveSlot? _countedSlot;
@@ -239,16 +246,16 @@ class TrialTracker {
       d.act == Act.hitstun ||
       d.act == Act.tumble ||
       d.act == Act.grabbed ||
+      (d.act == Act.getup && d.timer == 1) || // jab reset
       d.hitlag > 0;
 
   void reset() {
     done = 0;
     completedFrame = -1;
-    _waitLeft = -1;
     _countedSlot = null;
   }
 
-  /// Â¿El paso de movimiento `st` se estÃ¡ haciendo ahora?
+  /// ¿El paso de movimiento `st` se está haciendo ahora?
   static bool _moving(ComboStep st, FighterState a, int frame) =>
       switch (st.kind) {
         StepKind.shortHop => a.act == Act.jumpSquat ||
@@ -274,9 +281,8 @@ class TrialTracker {
       final st = steps[done];
       if (done >= _lead && !_inCombo(d) && d.act != Act.knockdown) break;
       if (st.kind == StepKind.wait) {
-        if (_waitLeft < 0) _waitLeft = st.frames;
-        if (_waitLeft-- > 0) break;
-        _waitLeft = -1;
+        // Esperar es solo el ritmo (lo marca el bot); al jugador le basta
+        // con que el combo siga vivo.
         done++;
         continue;
       }
@@ -290,7 +296,12 @@ class TrialTracker {
         d.lastHitDamage > 0) {
       final slot = a.moveSlot;
       final afterGrab = done > 0 && steps[done - 1].slot == MoveSlot.grab;
-      if (d.combo <= 1 && !afterGrab) done = done >= _lead ? _lead : 0;
+      // Tras una espera (p. ej. que no tecnee) la cadena sigue aunque el
+      // contador de combo del juego haya vuelto a empezar.
+      final afterWait = done > 0 && steps[done - 1].kind == StepKind.wait;
+      if (d.combo <= 1 && !afterGrab && !afterWait) {
+        done = done >= _lead ? _lead : 0;
+      }
       // ¿Es otra vez el mismo ataque (otro golpe de un multi-golpe)?
       final same = slot == _countedSlot && a.actFrame >= _countedFrame;
       if (done < steps.length && steps[done].slot == slot && !same) {
@@ -299,7 +310,7 @@ class TrialTracker {
         _countedFrame = a.actFrame;
       }
     }
-    // Se cortÃ³ el combo.
+    // Se cortó el combo.
     if (done > _lead && !complete && !_inCombo(d) &&
         d.act != Act.knockdown && a.act != Act.grabbing &&
         a.act != Act.attack && d.act != Act.grabbed) {
@@ -310,8 +321,8 @@ class TrialTracker {
   }
 }
 
-/// Hace el reto solo (demostraciÃ³n y CPU): hace cada paso apenas puede
-/// (mantiene la direcciÃ³n y aprieta el botÃ³n cada 2 cuadros).
+/// Hace el reto solo (demostración y CPU): hace cada paso apenas puede
+/// (mantiene la dirección y aprieta el botón cada 2 cuadros).
 class TrialBot {
   TrialBot(this.trial);
   final ComboTrial trial;
@@ -345,7 +356,9 @@ class TrialBot {
     if (finished) return 0;
     final f = s.fighters[me];
     final st = trial.steps[step];
-    if (_age > 0 && _started(st, f, s.frame)) {
+    final foeDown = s.fighters[1 - me].act == Act.knockdown;
+    if (_age > 0 && (_started(st, f, s.frame) ||
+        (st.kind == StepKind.wait && foeDown))) {
       step++;
       _age = 0;
       if (finished) return 0;
@@ -354,7 +367,7 @@ class TrialBot {
     if (_age == 0) _from = s.frame;
     _age++;
     if (_age > giveUp) {
-      step = trial.steps.length; // no saliÃ³: se rinde
+      step = trial.steps.length; // no salió: se rinde
       return 0;
     }
     final odd = (_age & 1) == 1;

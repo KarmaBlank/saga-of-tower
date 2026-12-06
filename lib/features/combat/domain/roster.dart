@@ -87,7 +87,7 @@ abstract final class Roster {
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 18,
           hitboxes: [
-            HitboxDef(start: 4, end: 6, x: 20, y: 36, r: 8, damage: 30,
+            HitboxDef(start: 4, end: 6, x: 20, y: 30, r: 9, damage: 30,
                 angle: 0, baseKb: 1600, growth: 8, hitstunBonus: 5),
           ]),
       MoveSlot.ftilt: const MoveDef(slot: MoveSlot.ftilt, name: 'Tilt lateral',
@@ -216,7 +216,7 @@ abstract final class Roster {
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 14,
           hitboxes: [
-            HitboxDef(start: 3, end: 4, x: 18, y: 32, r: 8, damage: 25,
+            HitboxDef(start: 3, end: 4, x: 18, y: 28, r: 8, damage: 25,
                 angle: 0, baseKb: 1500, growth: 6, hitstunBonus: 5),
           ]),
       MoveSlot.ftilt: const MoveDef(slot: MoveSlot.ftilt, name: 'Tilt lateral',
