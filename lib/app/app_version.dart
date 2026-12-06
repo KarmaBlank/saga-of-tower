@@ -2,4 +2,4 @@
 // Tiene que coincidir con `version:` de pubspec.yaml (lo revisa una prueba).
 
 /// VersiÃ³n instalada del juego (`X.Y.Z`).
-const String appVersion = '0.3.1';
+const String appVersion = '0.3.2';
