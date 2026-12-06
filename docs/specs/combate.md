@@ -56,6 +56,11 @@ un escenario de prueba.)
   afuera. Así nadie queda rebotando siempre hacia el mismo lado.
 - **Esquina**: el arrinconado no se mueve; el empuje entre luchadores
   mueve al otro.
+- **Rodar atraviesa**: mientras rueda (roll con escudo, tech rodando,
+  levantarse rodando) no hay empuje entre cuerpos: rodar hacia el rival
+  lo deja **a sus espaldas** (castiga al que tiró un golpe esperando que
+  te quedaras o rodaras hacia afuera). Al terminar, si quedaron
+  encimados, se separan hacia el lado al que llegó cada uno.
 - **Bordes de la cámara**: los luchadores no se separan más de **270 px**
   (`StageDef.maxSeparation`); el borde frena como una pared (sin rebote).
 - **Techo**: frena la subida y rebota la mitad del lanzamiento.
@@ -91,6 +96,11 @@ Cada dirección hace algo (`MoveSlot`):
 - **Especial**: neutral (proyectil), lateral (1 vez por salto), arriba,
   abajo. El especial abajo es aéreo: desde el suelo pasa por el **jump
   squat** y sale en un salto corto (no se puede tirar pegado al piso).
+  Los pisotones y picadas (especial abajo de Kael y Brisa) **se cortan
+  al tocar el piso**: pasan al lag de aterrizaje del movimiento, como los
+  aéreos (cerca del piso no hay lugar para la animación entera). El
+  especial lateral de Kael y Brisa **frena de a poco** y termina con
+  impulso (~3,2 px/cuadro): no se corta en seco.
 
 Cada ataque es datos (`roster.dart`): cuadros, cajas de golpe circulares
 (cuadros activos, daño, ángulo, empuje base y crecimiento), eventos

@@ -43,8 +43,9 @@ empezar, como en el jab reset). Se marca ✓ cada paso que
 pasos de movimiento cuentan al hacerlos con el rival todavía en el
 combo); si el combo se corta, vuelve a
 empezar. Al completarlo: «¡LOGRADO!» y se reinicia la posición.
-El entrenamiento abre en el reto 1; F11 / pausa cambia de reto.
-**Demostración** (F12 / pausa): la PC hace el reto con el P1 para ver el
+El entrenamiento abre en el reto 1; **1 / 2** (anterior / siguiente) o
+la pausa cambian de reto.
+**Demostración** (**3** / pausa): la PC hace el reto con el P1 para ver el
 timing; cualquier botón la corta. Cada reto tiene una prueba que lo
 completa contra los muñecos para los que fue pensado
 (`ComboTrials.designedAgainst`: los combos dependen del peso y el tamaño
@@ -61,5 +62,7 @@ aéreo): espera a estar cerca del piso.
 
 F1 cajas · F2 muñeco · F3 DI · F4 tech · F5 grabar · F6 congelar ·
 F7 avanzar un cuadro · F9 reiniciar · F10 tabla · RePág/AvPág vida del
-muñeco · F11 cambiar reto · F12 demostración. Todo también desde la pausa
-(para jugar con mando).
+muñeco · **1 / 2** cambiar reto · **3** demostración (F11 / F12 también,
+pero en muchas laptops son teclas de volumen o brillo). Todo también
+desde la pausa (para jugar con mando: «Reto de combo» con izquierda /
+derecha y «Ver demostración del reto»).

@@ -4,6 +4,7 @@ import 'package:saga_of_tower/features/combat/domain/fighter_state.dart';
 import 'package:saga_of_tower/features/combat/domain/input.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
 import 'package:saga_of_tower/features/combat/domain/move.dart';
+import 'package:saga_of_tower/features/combat/domain/roster.dart';
 import 'package:saga_of_tower/features/combat/domain/simulation.dart';
 import 'package:saga_of_tower/features/combat/domain/stage.dart';
 import 'package:saga_of_tower/features/training/domain/dummy.dart';
@@ -558,6 +559,38 @@ void main() {
     expect(maxY, greaterThan(10 * fx));
   });
 
+  test('pisotón que toca el piso se corta con lag de aterrizaje', () {
+    final (sim, s) = newMatch();
+    s.fighters[1].x = 200 * fx;
+    final f = s.fighters[0];
+    sim.step(s, Btn.special | Btn.down, 0);
+    var landed = -1;
+    for (var i = 0; i < 40 && landed < 0; i++) {
+      sim.step(s, 0, 0);
+      if (f.act == Act.land) landed = i;
+    }
+    expect(landed, greaterThan(0), reason: 'cae y pasa a aterrizaje');
+    expect(f.timer, Roster.all[0].move(MoveSlot.dspecial).landingLag);
+  });
+
+  test('especial lado en el aire: sale con impulso (no frena en seco)', () {
+    final (sim, s) = newMatch();
+    s.fighters[1].x = 300 * fx;
+    final f = s.fighters[0];
+    f.x = -200 * fx;
+    f.y = 120 * fx;
+    f.grounded = false;
+    sim.step(s, Btn.special | Btn.right, 0);
+    expect(f.moveSlot, MoveSlot.sspecial);
+    final total = Roster.all[0].move(MoveSlot.sspecial).total;
+    while (f.act == Act.attack) {
+      sim.step(s, Btn.right, 0);
+    }
+    expect(f.actFrame, lessThanOrEqualTo(2));
+    expect(total, greaterThan(20));
+    expect(f.vx, greaterThan(2400), reason: 'conserva el impulso al terminar');
+  });
+
   test('wavedash fácil: salto + escudo + lado a la vez desliza intangible', () {
     final (sim, s) = newMatch();
     s.fighters[1].x = 200 * fx;
@@ -701,6 +734,23 @@ void main() {
     expect(f.vx, lessThan(0));
     sim.step(s, Btn.right | Btn.run, 0);
     expect(f.vx, greaterThan(0));
+  });
+
+  test('roll hacia el rival: lo atraviesa y queda a sus espaldas', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0], foe = s.fighters[1];
+    f.x = 0;
+    foe.x = 24 * fx;
+    run(sim, s, 4, Btn.shield);
+    sim.step(s, Btn.shield | Btn.right, 0);
+    expect(f.act, Act.roll);
+    run(sim, s, 50, 0);
+    expect(f.x, greaterThan(foe.x), reason: 'pasó al otro lado');
+    expect(f.facing, -1, reason: 'al terminar mira al rival');
+    run(sim, s, 30, 0);
+    final minDist = (Roster.all[0].stats.width * 2) * fx ~/ 2;
+    expect(f.x - foe.x, greaterThanOrEqualTo(minDist - fx),
+        reason: 'no quedan encimados');
   });
 
   test('SDI: tocar el stick durante el congelamiento corre al golpeado', () {

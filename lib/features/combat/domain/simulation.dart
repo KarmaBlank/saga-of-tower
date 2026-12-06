@@ -1621,9 +1621,17 @@ class Simulation {
     f.pendingAutolink = false;
   }
 
+  static bool _rolling(FighterState f) =>
+      (f.act == Act.roll || f.act == Act.techRoll || f.act == Act.getupRoll) &&
+      f.vx != 0;
+
   void _push(MatchState s) {
     final a = s.fighters[0], b = s.fighters[1];
     if (!a.grounded || !b.grounded || a.y != b.y) return;
+    // Rodando (roll, tech rodando, levantarse rodando) se pasa a través
+    // del rival: rodar hacia él lo deja a sus espaldas. Al terminar, si
+    // quedaron encimados, se separan hacia el lado al que llegó cada uno.
+    if (_rolling(a) || _rolling(b)) return;
     final wa = charOf(s, 0).stats.width, wb = charOf(s, 1).stats.width;
     final minDist = (wa + wb) * fx ~/ 2;
     final dist = b.x - a.x;

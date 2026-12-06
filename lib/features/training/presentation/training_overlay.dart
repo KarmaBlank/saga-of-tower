@@ -142,7 +142,7 @@ class TrainingOverlay extends StatelessWidget {
           Text('F1 cajas  F2 muñeco  F3 DI  F4 tech  F5 grabar', style: Px.t(7, Px.dim)),
           Text('F6 congelar  F7 cuadro  F9 reiniciar  F10 tabla  RePág/AvPág vida',
               style: Px.t(7, Px.dim)),
-          Text('F11 RETOS DE COMBO  F12 DEMOSTRACIÓN', style: Px.t(7, Px.gold)),
+          Text('1 / 2 RETOS DE COMBO  3 DEMOSTRACIÓN', style: Px.t(7, Px.gold)),
         ]),
       ),
       if (driver.trial != null)
@@ -197,7 +197,7 @@ class TrainingOverlay extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 8),
-        Text('F11 otro reto · F12 ver demostración · mejor: /',
+        Text('1 / 2 cambiar reto · 3 ver demostración · mando: pausa · mejor: /',
             style: Px.t(7, Px.dim)),
       ]),
     );

@@ -230,8 +230,11 @@ abstract final class Roster {
       MoveSlot.sspecial: const MoveDef(slot: MoveSlot.sspecial,
           name: 'Embestida', total: 40, landingLag: 12, oncePerAir: true,
           gravityScale: 30, events: [
+            // Frena de a poco y sale con impulso (no se corta en seco).
             MoveEvent(10, MoveEventKind.setVelocity, vx: 6000, vy: 800),
-            MoveEvent(20, MoveEventKind.setVelocity, vx: 1500),
+            MoveEvent(19, MoveEventKind.setVelocity, vx: 4800),
+            MoveEvent(22, MoveEventKind.setVelocity, vx: 3900),
+            MoveEvent(26, MoveEventKind.setVelocity, vx: 3200),
           ], hitboxes: [
             HitboxDef(start: 11, end: 18, x: 20, y: 30, r: 11, damage: 100,
                 angle: 40, baseKb: 2600, growth: 35),
@@ -249,7 +252,7 @@ abstract final class Roster {
                   group: 2))),
       MoveSlot.dspecial: const MoveDef(slot: MoveSlot.dspecial,
           name: 'Pisotón (meteoro)', total: 40, landingLag: 18,
-          keepOnLand: true, hopFromGround: true,
+          hopFromGround: true,
           events: [
             MoveEvent(8, MoveEventKind.setVelocity, vx: 0, vy: -9000),
           ], hitboxes: [
@@ -368,7 +371,9 @@ abstract final class Roster {
           name: 'Patada ráfaga', total: 36, landingLag: 10, oncePerAir: true,
           gravityScale: 20, events: [
             MoveEvent(8, MoveEventKind.setVelocity, vx: 6400, vy: 600),
-            MoveEvent(18, MoveEventKind.setVelocity, vx: 1800),
+            MoveEvent(17, MoveEventKind.setVelocity, vx: 5000),
+            MoveEvent(20, MoveEventKind.setVelocity, vx: 4000),
+            MoveEvent(24, MoveEventKind.setVelocity, vx: 3300),
           ], hitboxes: [
             HitboxDef(start: 9, end: 16, x: 18, y: 20, r: 10, damage: 85,
                 angle: 45, baseKb: 2400, growth: 32),
@@ -385,7 +390,7 @@ abstract final class Roster {
                   damage: 40, angle: 88, baseKb: 2500, growth: 36,
                   group: 3))),
       MoveSlot.dspecial: const MoveDef(slot: MoveSlot.dspecial,
-          name: 'Picada', total: 34, landingLag: 14, keepOnLand: true,
+          name: 'Picada', total: 34, landingLag: 14,
           hopFromGround: true, events: [
             MoveEvent(7, MoveEventKind.setVelocity, vx: 4500, vy: -6500),
           ], hitboxes: [

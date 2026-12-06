@@ -98,8 +98,11 @@ class _MatchScreenState extends State<MatchScreen> {
     if (k(0x00070040)) t.stepOnce();
     if (k(0x00070042)) t.restart();
     if (k(0x00070043)) _showFrameTable = !_showFrameTable;
-    if (k(0x00070044)) t.cycleTrial(1); // F11
-    if (k(0x00070045)) t.playDemo(); // F12
+    // Retos: 1 / 2 anterior / siguiente, 3 demostración (las F11/F12 de
+    // muchas laptops son teclas de volumen o brillo y no llegan).
+    if (k(0x0007001e)) t.cycleTrial(-1); // 1
+    if (k(0x0007001f) || k(0x00070044)) t.cycleTrial(1); // 2 o F11
+    if (k(0x00070020) || k(0x00070045)) t.playDemo(); // 3 o F12
     if (k(0x0007004b)) _dummyHp(t, 100);
     if (k(0x0007004e)) _dummyHp(t, -100);
   }
