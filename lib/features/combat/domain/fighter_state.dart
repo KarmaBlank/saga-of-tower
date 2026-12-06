@@ -30,6 +30,10 @@ enum Act {
   getupRoll,
   /// Sin vida: queda tirado hasta el siguiente round.
   ko,
+  /// Sujeta al rival (elige lanzamiento con la dirección).
+  grabbing,
+  /// Agarrado: sin control hasta el lanzamiento.
+  grabbed,
 }
 
 /// Estado completo de un luchador. Solo `int`/`bool`/enums: se copia
@@ -50,6 +54,10 @@ class FighterState {
   /// Ataque en curso (`MoveSlot.index`) o -1.
   int move = -1;
   int hitMask = 0;
+
+  /// Ataques ya usados en la cadena de cancels actual (bits de
+  /// MoveSlot.index): no se repiten.
+  int chainMask = 0;
 
   /// Vida en décimas (la barra). Llega a 0 = KO.
   int hp = maxHp;
@@ -131,6 +139,7 @@ class FighterState {
     timer = o.timer;
     move = o.move;
     hitMask = o.hitMask;
+    chainMask = o.chainMask;
     hp = o.hp;
     comboDamage = o.comboDamage;
     rounds = o.rounds;
@@ -172,7 +181,7 @@ class FighterState {
   /// Todos los campos que afectan la simulación, para el checksum.
   List<int> get hashFields => [
         x, y, vx, vy, lvx, lvy, facing, act.index, actFrame, timer, move,
-        hitMask, hp, comboDamage, rounds, shieldHp, jumpsLeft, grounded ? 1 : 0,
+        hitMask, chainMask, hp, comboDamage, rounds, shieldHp, jumpsLeft, grounded ? 1 : 0,
         airDashUsed ? 1 : 0, airDodgeUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,

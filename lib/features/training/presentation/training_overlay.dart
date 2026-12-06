@@ -142,10 +142,65 @@ class TrainingOverlay extends StatelessWidget {
           Text('F1 cajas  F2 muñeco  F3 DI  F4 tech  F5 grabar', style: Px.t(7, Px.dim)),
           Text('F6 congelar  F7 cuadro  F9 reiniciar  F10 tabla  RePág/AvPág vida',
               style: Px.t(7, Px.dim)),
+          Text('F11 RETOS DE COMBO  F12 DEMOSTRACIÓN', style: Px.t(7, Px.gold)),
         ]),
       ),
+      if (driver.trial != null)
+        Positioned(
+          top: 64,
+          left: 0,
+          right: 0,
+          child: Center(child: _trialPanel()),
+        ),
+      if (driver.tracker?.complete ?? false)
+        Center(
+          child: Text('¡LOGRADO!', style: Px.t(48, Px.green).copyWith(
+              shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(4, 4))])),
+        ),
       if (showTable) Center(child: _FrameTable(characterIndex: s.characters[0])),
     ]);
+  }
+
+  /// Reto de combo: nombre, consejo y pasos (hechos en verde, el actual
+  /// resaltado).
+  Widget _trialPanel() {
+    final trial = driver.trial!;
+    final tr = driver.tracker!;
+    final demo = driver.demo != null;
+    return Container(
+      width: 430,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xDD140C1C),
+        border: Border.all(color: demo ? Px.red : Px.gold, width: 2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Text('RETO /  ',
+              style: Px.t(9, Px.dim)),
+          Expanded(child: Text(trial.name, style: Px.t(10, Px.gold))),
+          if (demo) Text('DEMOSTRACIÓN', style: Px.t(8, Px.red)),
+        ]),
+        const SizedBox(height: 6),
+        Text(trial.tip, style: Px.t(8, Px.text)),
+        const SizedBox(height: 8),
+        for (var i = 0; i < trial.steps.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              ' '
+              '. ',
+              style: Px.t(9, i < tr.done
+                  ? Px.green
+                  : (i == tr.done ? Px.text : Px.dim)),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Text('F11 otro reto · F12 ver demostración · mejor: /',
+            style: Px.t(7, Px.dim)),
+      ]),
+    );
   }
 
   static String _signed(int v) => v > 0 ? '+$v' : '$v';

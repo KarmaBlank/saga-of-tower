@@ -174,10 +174,29 @@ class InputHub {
         break;
       }
     }
+    // Stick al fondo en horizontal = correr (a medias = caminar).
+    final p = pads.pad(dev);
+    if (p != null) {
+      for (final a in const [GameAction.left, GameAction.right]) {
+        for (final s in set.of(a)) {
+          if (s is PadAxis &&
+              s.axis < p.axes.length &&
+              p.axes[s.axis] * s.sign > runThreshold) {
+            bits |= Btn.run;
+          }
+        }
+      }
+    }
     return bits;
   }
 
   static const double deadzone = 0.5;
+
+  /// El eje X del stick camina desde aquí (más sensible que los demás).
+  static const double walkDeadzone = 0.28;
+
+  /// Inclinación desde la que el stick corre.
+  static const double runThreshold = 0.82;
 
   bool _active(String dev, InputSource s) {
     if (dev == 'kb1' || dev == 'kb2') {
@@ -189,7 +208,8 @@ class InputHub {
       KeySource() => false,
       PadButton(:final index) => (p.buttons >> index) & 1 == 1,
       PadAxis(:final axis, :final sign) =>
-        axis < p.axes.length && p.axes[axis] * sign > deadzone,
+        axis < p.axes.length &&
+            p.axes[axis] * sign > (axis == 0 ? walkDeadzone : deadzone),
       PadPov(:final dir) => _povHas(p.pov, dir),
     };
   }
@@ -270,6 +290,9 @@ class InputHub {
   // Guardado
   // ------------------------------------------------------------------
 
+  /// Sube cuando cambian los controles por defecto.
+  static const int layoutVersion = 2;
+
   void _load() {
     final f = _file;
     if (f == null || !f.existsSync()) return;
@@ -281,7 +304,10 @@ class InputHub {
         device[0] = '${dev[0]}';
         device[1] = '${dev[1]}';
       }
-      final prof = json['profiles'];
+      // Perfiles de una distribución vieja: se descartan (layout nuevo
+      // por defecto: X salto, A débil, Y fuerte, B especial, RT escudo,
+      // RB/Z agarre).
+      final prof = json['layout'] == layoutVersion ? json['profiles'] : null;
       if (prof is Map) {
         for (final e in prof.entries) {
           final key = '${e.key}';
@@ -303,6 +329,7 @@ class InputHub {
     try {
       f.parent.createSync(recursive: true);
       f.writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
+        'layout': layoutVersion,
         'device': device,
         'profiles': {for (final e in profiles.entries) e.key: e.value.toJson()},
       }));

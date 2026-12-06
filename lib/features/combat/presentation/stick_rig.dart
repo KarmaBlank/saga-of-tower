@@ -163,6 +163,25 @@ const Map<MoveSlot, MovePose> defaultPoses = {
       Pose(hipY: 6, lean: 1.4, footF: Offset(10, 4)),
       Pose(hipY: 8, lean: 1.2, footF: Offset(22, 4), footB: Offset(-22, 4)),
       spinTurns: 1),
+  MoveSlot.grab: MovePose(
+      Pose(lean: -0.1, handF: Offset(2, -4), handB: Offset(-2, -6)),
+      Pose(lean: 0.45, handF: Offset(20, 0), handB: Offset(18, 2),
+          footF: Offset(10, 0), footB: Offset(-10, 0))),
+  MoveSlot.fthrow: MovePose(
+      Pose(lean: -0.2, handF: Offset(14, 2), handB: Offset(12, 0)),
+      Pose(lean: 0.6, handF: Offset(22, 8), handB: Offset(18, 6),
+          footF: Offset(12, 0), footB: Offset(-10, 0))),
+  MoveSlot.bthrow: MovePose(
+      Pose(lean: 0.1, handF: Offset(14, 2), handB: Offset(12, 0)),
+      Pose(lean: -0.5, handF: Offset(-20, 10), handB: Offset(-16, 8),
+          footF: Offset(8, 0), footB: Offset(-12, 0)),
+      spinTurns: 0.5),
+  MoveSlot.uthrow: MovePose(
+      Pose(hipY: 18, handF: Offset(10, -2), handB: Offset(8, -2)),
+      Pose(hipY: 26, lean: -0.2, handF: Offset(4, 26), handB: Offset(-2, 26))),
+  MoveSlot.dthrow: MovePose(
+      Pose(hipY: 26, handF: Offset(12, 6), handB: Offset(10, 6)),
+      Pose(hipY: 16, lean: 0.6, handF: Offset(16, -16), handB: Offset(12, -16))),
 };
 
 /// Poses propias por personaje (Brisa gira en sus multi-hits).
@@ -306,6 +325,14 @@ class StickAnimator {
       case Act.tech:
         return Pose(hipY: 14, lean: 0.5, spin: f.actFrame * 0.25,
             handF: const Offset(6, -4), footF: const Offset(6, 4));
+      case Act.grabbing:
+        return Pose.stance.copyWith(
+            handF: const Offset(14, 2), handB: const Offset(12, 0));
+      case Act.grabbed:
+        final w = math.sin(t * 0.5);
+        return Pose(hipY: 24, lean: -0.35 + w * 0.08, headTilt: 0.3,
+            handF: Offset(-4, -12 + w), handB: Offset(-8, -10 - w),
+            footF: const Offset(4, 0), footB: const Offset(-6, 0));
       case Act.knockdown:
       case Act.ko:
         return const Pose(hipY: 4, lean: -1.5, handF: Offset(-8, 8),

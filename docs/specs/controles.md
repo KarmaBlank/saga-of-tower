@@ -7,8 +7,9 @@ Cualquier control funciona de una, y todo se puede reasignar.
 ## 2. Acciones
 
 Arriba, abajo, izquierda, derecha, débil, fuerte, especial, salto,
-escudo (también parry y tech), dash, fuerte en 4 direcciones (stick C) y
-pausa.
+escudo (también parry y tech), dash (y dash aéreo), agarre, fuerte en 4
+direcciones (stick C) y pausa. Correr no es una acción: es el stick
+horizontal pasado el **82 %** (zona muerta para caminar: 28 %).
 
 ## 3. Dispositivos
 
@@ -34,7 +35,20 @@ teclado 2, XInput, y uno por nombre de mando genérico). Se guarda en
 
 ## 5. Por defecto
 
-Teclado 1: WASD, J débil, K fuerte, L especial, Espacio salto, I escudo,
-U dash, Esc pausa. XInput: stick/cruceta, A débil, B especial, X/Y salto,
-RB/RT escudo, LT dash, LB fuerte, stick derecho = fuerte direccional.
-Genérico: un punto de partida (cada marca numera distinto).
+| Acción | Xbox (XInput) | GameCube (Mayflash) | Teclado 1 | Teclado 2 |
+|---|---|---|---|---|
+| Salto | X | X | Espacio | Num 0 |
+| Débil | A | A | J | Num 1 |
+| Fuerte | Y | Y | K | Num 2 |
+| Especial | B | B | L | Num 3 |
+| Escudo | RT | R | I | — |
+| Agarre | RB | Z | O | Num 6 |
+| Dash / dash aéreo | LT, LB | L | U | — |
+| Mover | stick / cruceta | stick | WASD | flechas |
+
+Stick derecho / stick C = fuerte direccional. El GameCube por Mayflash
+es un punto de partida (cada marca numera distinto).
+
+Los perfiles guardados llevan `layout` (versión de la distribución por
+defecto, hoy **2**): si no coincide se descartan y vuelven los de
+fábrica.

@@ -8,3 +8,4 @@
 | [controles.md](controles.md) | Borrador |
 | [animacion.md](animacion.md) | Borrador |
 | [distribucion.md](distribucion.md) | Borrador |
+| [cpu.md](cpu.md) | Borrador |

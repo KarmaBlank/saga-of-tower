@@ -27,6 +27,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     final items = [
       MenuItem('Entrenamiento',
           onSelect: () => _go(const CharacterSelectScreen(mode: PlayMode.training))),
+      MenuItem('Versus CPU',
+          onSelect: () => _go(const CharacterSelectScreen(mode: PlayMode.versusCpu))),
       MenuItem('Versus local',
           onSelect: () => _go(const CharacterSelectScreen(mode: PlayMode.versus))),
       MenuItem('En línea', onSelect: () => _go(const OnlineLobbyScreen())),

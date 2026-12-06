@@ -97,6 +97,8 @@ class _MatchScreenState extends State<MatchScreen> {
     if (k(0x00070040)) t.stepOnce();
     if (k(0x00070042)) t.restart();
     if (k(0x00070043)) _showFrameTable = !_showFrameTable;
+    if (k(0x00070044)) t.cycleTrial(1); // F11
+    if (k(0x00070045)) t.playDemo(); // F12
     if (k(0x0007004b)) _dummyHp(t, 100);
     if (k(0x0007004e)) _dummyHp(t, -100);
   }
@@ -218,6 +220,16 @@ class _MatchScreenState extends State<MatchScreen> {
         MenuItem(t.recording ? 'Detener grabación' : 'Grabar al muñeco',
             onSelect: () {
           t.toggleRecording();
+          setState(() => _paused = false);
+        }),
+        MenuItem('Reto de combo',
+            value: t.trial == null
+                ? 'Ninguno'
+                : '${t.trialIndex + 1}/${t.trials.length} ${t.trial!.name}',
+            onLeft: () => t.cycleTrial(-1),
+            onRight: () => t.cycleTrial(1)),
+        MenuItem('Ver demostración del reto', onSelect: () {
+          t.playDemo();
           setState(() => _paused = false);
         }),
         MenuItem('Tabla de frames', value: _showFrameTable ? 'Sí' : 'No',

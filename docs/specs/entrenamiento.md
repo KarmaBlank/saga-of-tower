@@ -29,8 +29,22 @@ DI: ninguno, adentro, afuera, arriba, abajo. Tech: ninguno, en el sitio,
 izquierda, derecha, al azar. Vida a la que vuelve tras cada combo (100 a 1600).
 Grabar: el control del P1 maneja al muñeco; al detener, lo repite.
 
-## 5. Teclas
+## 5. Retos de combo
+
+Para aprender a combear: cada personaje trae retos (`combo_trial.dart`),
+una lista de pasos con botón y dirección («↓ + Débil (A / J)») y un
+consejo de timing, arriba al centro. Se marca ✓ cada paso que
+**conecta** dentro del mismo combo; si el combo se corta, vuelve a
+empezar. Al completarlo: «¡LOGRADO!» y se reinicia la posición.
+El entrenamiento abre en el reto 1; F11 / pausa cambia de reto.
+**Demostración** (F12 / pausa): la PC hace el reto con el P1 para ver el
+timing; cualquier botón la corta. Cada reto tiene una prueba que lo
+completa contra ambos personajes (`combo_trial_test.dart`). El muñeco
+no actúa durante un reto.
+
+## 6. Teclas
 
 F1 cajas · F2 muñeco · F3 DI · F4 tech · F5 grabar · F6 congelar ·
 F7 avanzar un cuadro · F9 reiniciar · F10 tabla · RePág/AvPág vida del
-muñeco. Todo también desde la pausa (para jugar con mando).
+muñeco · F11 cambiar reto · F12 demostración. Todo también desde la pausa
+(para jugar con mando).

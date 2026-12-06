@@ -146,8 +146,20 @@ class Simulation {
     if (presses != 0) {
       f.buffer |= presses;
       f.bufferAge = 0;
-    } else if (f.buffer != 0 && ++f.bufferAge > FighterState.bufferFrames) {
+    } else if (f.buffer != 0 &&
+        f.hitlag == 0 && // durante el impacto el búfer no envejece
+        ++f.bufferAge > FighterState.bufferFrames) {
       f.buffer = 0;
+    }
+  }
+
+  /// Siempre de frente al rival (como en los juegos de pelea clásicos).
+  void _faceFoe(MatchState s, int i) {
+    final f = s.fighters[i], foe = s.fighters[1 - i];
+    if (foe.x > f.x) {
+      f.facing = 1;
+    } else if (foe.x < f.x) {
+      f.facing = -1;
     }
   }
 
@@ -177,6 +189,11 @@ class Simulation {
       f.move = -1;
       f.hitMask = 0;
     }
+    // La cadena de cancels sigue solo dentro de un combo (ataque → salto
+    // cancelado → aéreos).
+    if (act != Act.attack && act != Act.jumpSquat && act != Act.air) {
+      f.chainMask = 0;
+    }
   }
 
   void _startMove(MatchState s, int i, MoveSlot slot) {
@@ -187,6 +204,7 @@ class Simulation {
     f.actFrame = 1;
     f.move = slot.index;
     f.hitMask = 0;
+    f.chainMask |= 1 << slot.index;
     if (m.oncePerAir && !f.grounded) f.sideSpecialUsed = true;
     _moveEvents(s, i, m);
   }
@@ -227,8 +245,10 @@ class Simulation {
       case Act.dash:
         // El primer cuadro de un estado nuevo ya puede actuar.
         if (f.act == Act.dash && f.actFrame > st.dashFrames) {
-          _enter(f, dx == f.facing ? Act.run : Act.idle);
+          final forward = f.timer == 0;
+          _enter(f, forward && dx == f.facing ? Act.run : Act.idle);
         }
+        if (f.act != Act.dash) _faceFoe(s, i);
         _groundActions(s, i, input, doubleTap);
       case Act.jumpSquat:
         if (f.actFrame > st.jumpSquat) {
@@ -260,6 +280,9 @@ class Simulation {
           _startMove(s, i, MoveSlot.jab);
           return;
         }
+        // Cancels de combo: al conectar (golpe o escudo).
+        if (f.hitMask != 0 && _chainCancel(s, i, input, m)) return;
+        if (m.slot.isThrow) _throwHits(s, i, m);
         if (f.grounded) {
           f.vx = towardZero(f.vx, st.groundFriction);
         } else if (m.allowDrift) {
@@ -276,7 +299,16 @@ class Simulation {
             _enter(f, f.tumble ? Act.tumble : Act.air);
           }
         }
+      case Act.grabbing:
+        f.vx = towardZero(f.vx, st.groundFriction);
+        _grabOptions(s, i, input);
+      case Act.grabbed:
+        final g = s.fighters[1 - i];
+        final held = g.act == Act.grabbing ||
+            (g.act == Act.attack && (g.moveSlot?.isThrow ?? false));
+        if (!held) _enter(f, Act.idle);
       case Act.shield:
+        _faceFoe(s, i);
         f.vx = towardZero(f.vx, st.groundFriction);
         if (!_held(input, Btn.shield)) {
           _enter(f, Act.shieldDrop, 7);
@@ -363,16 +395,22 @@ class Simulation {
     }
   }
 
-  /// Acciones desde el suelo. `true` si empezó algo nuevo.
+  /// Acciones desde el suelo. `true` si empezó algo nuevo. El luchador
+  /// mira siempre al rival: ninguna dirección lo da vuelta.
   bool _groundActions(MatchState s, int i, int input, bool doubleTap) {
     final f = s.fighters[i];
     final st = charOf(s, i).stats;
     final dx = Btn.dx(input), dy = Btn.dy(input);
-    final wasDash = f.act == Act.dash || f.act == Act.run;
+    final wasDash = (f.act == Act.dash && f.timer == 0) || f.act == Act.run;
 
     if (_pressed(f, Btn.jump)) {
       f.buffer = 0;
       _enter(f, Act.jumpSquat);
+      return true;
+    }
+    if (_pressed(f, Btn.grab)) {
+      f.buffer = 0;
+      _startMove(s, i, MoveSlot.grab);
       return true;
     }
     if (_pressed(f, Btn.shield) || _held(input, Btn.shield)) {
@@ -386,57 +424,38 @@ class Simulation {
       return true;
     }
     if (_pressed(f, Btn.special)) {
-      if (dy > 0) {
-        _startMove(s, i, MoveSlot.uspecial);
-      } else if (dy < 0) {
-        _startMove(s, i, MoveSlot.dspecial);
-      } else if (dx != 0) {
-        f.facing = dx;
-        _startMove(s, i, MoveSlot.sspecial);
-      } else {
-        _startMove(s, i, MoveSlot.nspecial);
-      }
+      _startMove(s, i, _specialSlot(input));
       return true;
     }
     if (_pressed(f, Btn.strong)) {
-      if (dy > 0) {
-        _startMove(s, i, MoveSlot.ustrong);
-      } else if (dy < 0) {
-        _startMove(s, i, MoveSlot.dstrong);
-      } else {
-        if (dx != 0) f.facing = dx;
-        _startMove(s, i, MoveSlot.fstrong);
-      }
+      _startMove(s, i, _strongSlot(input));
       return true;
     }
     if (_pressed(f, Btn.weak)) {
-      if (wasDash) {
-        _startMove(s, i, MoveSlot.dashAttack);
-      } else if (dy > 0) {
-        _startMove(s, i, MoveSlot.utilt);
-      } else if (dy < 0) {
-        _startMove(s, i, MoveSlot.dtilt);
-      } else if (dx != 0) {
-        f.facing = dx;
-        _startMove(s, i, MoveSlot.ftilt);
-      } else {
-        _startMove(s, i, MoveSlot.jab);
-      }
-      return true;
-    }
-    // Dash: botón de dash, doble toque o dash dance (invertir un dash).
-    final dashDance = f.act == Act.dash && dx == -f.facing &&
-        Btn.dx(f.prevInput) != dx;
-    if ((_pressed(f, Btn.dash) && dy >= 0) || doubleTap || dashDance) {
-      f.buffer &= ~Btn.dash;
-      if (dx != 0) f.facing = dx;
-      f.vx = f.facing * st.dash;
-      _enter(f, Act.dash);
+      _startMove(s, i, _weakSlot(input, wasDash));
       return true;
     }
     if (f.act == Act.dash) {
-      f.vx = f.facing * st.dash;
+      f.vx = f.timer == 0 ? f.facing * st.dash : -f.facing * st.dash * 85 ~/ 100;
       return false;
+    }
+    // Dash: stick al fondo (adelante corre, atrás es un paso atrás), botón
+    // de dash o doble toque.
+    final stickDash = dx != 0 &&
+        _held(input, Btn.run) &&
+        (f.act == Act.idle || f.act == Act.walk) &&
+        (_edge(f, input, Btn.run) || dx == f.facing);
+    if ((_pressed(f, Btn.dash) && dy >= 0) || doubleTap || stickDash) {
+      f.buffer &= ~Btn.dash;
+      final dir = dx == 0 ? f.facing : dx;
+      if (dir == f.facing) {
+        _enter(f, Act.dash);
+        f.vx = f.facing * st.dash;
+      } else {
+        _enter(f, Act.dash, 1); // timer 1 = paso atrás
+        f.vx = -f.facing * st.dash * 85 ~/ 100;
+      }
+      return true;
     }
     if (dy < 0) {
       if (f.act != Act.crouch) _enter(f, Act.crouch);
@@ -448,8 +467,8 @@ class Simulation {
         f.vx = f.facing * st.run;
       } else {
         if (f.act != Act.walk) _enter(f, Act.walk);
-        f.facing = dx;
-        f.vx = dx * st.walk;
+        // Caminar hacia atrás es un poco más lento.
+        f.vx = dx * st.walk * (dx == f.facing ? 100 : 80) ~/ 100;
       }
       return false;
     }
@@ -458,6 +477,94 @@ class Simulation {
     return false;
   }
 
+  static MoveSlot _weakSlot(int input, bool wasDash) {
+    final dx = Btn.dx(input), dy = Btn.dy(input);
+    if (wasDash) return MoveSlot.dashAttack;
+    if (dy > 0) return MoveSlot.utilt;
+    if (dy < 0) return MoveSlot.dtilt;
+    if (dx != 0) return MoveSlot.ftilt;
+    return MoveSlot.jab;
+  }
+
+  static MoveSlot _strongSlot(int input) {
+    final dy = Btn.dy(input);
+    if (dy > 0) return MoveSlot.ustrong;
+    if (dy < 0) return MoveSlot.dstrong;
+    return MoveSlot.fstrong;
+  }
+
+  static MoveSlot _specialSlot(int input) {
+    final dx = Btn.dx(input), dy = Btn.dy(input);
+    if (dy > 0) return MoveSlot.uspecial;
+    if (dy < 0) return MoveSlot.dspecial;
+    if (dx != 0) return MoveSlot.sspecial;
+    return MoveSlot.nspecial;
+  }
+
+  static MoveSlot _aerialSlot(FighterState f, int input) {
+    final dx = Btn.dx(input), dy = Btn.dy(input);
+    if (dy > 0) return MoveSlot.uair;
+    if (dy < 0) return MoveSlot.dair;
+    if (dx == f.facing) return MoveSlot.fair;
+    if (dx == -f.facing) return MoveSlot.bair;
+    return MoveSlot.nair;
+  }
+
+  void _doubleJump(MatchState s, int i, int input) {
+    final f = s.fighters[i];
+    final st = charOf(s, i).stats;
+    f.buffer = 0;
+    f.jumpsLeft--;
+    f.vy = st.doubleJump;
+    f.vx = Btn.dx(input) * st.airMax;
+    f.fastFall = false;
+    f.tumble = false;
+    f.doubleJumpFrame = s.frame;
+    _enter(f, Act.air);
+  }
+
+  /// Cancels de combo (docs/specs/combate.md §7.1). Al conectar:
+  /// - en el suelo: débil → fuerte → especial (sube de escalón; cada
+  ///   ataque una vez por cadena); los lanzadores se cancelan en salto;
+  /// - en el aire: un aéreo en otro aéreo distinto, en especial o en el
+  ///   segundo salto.
+  bool _chainCancel(MatchState s, int i, int input, MoveDef m) {
+    final f = s.fighters[i];
+    final rank = m.slot.chainRank;
+    bool start(MoveSlot slot) {
+      if (f.chainMask & (1 << slot.index) != 0) return false;
+      if (slot == MoveSlot.sspecial && f.sideSpecialUsed && !f.grounded) {
+        return false;
+      }
+      _startMove(s, i, slot);
+      return true;
+    }
+
+    if (f.grounded) {
+      if (m.slot.isLauncher && _pressed(f, Btn.jump)) {
+        f.buffer = 0;
+        _enter(f, Act.jumpSquat);
+        return true;
+      }
+      if (rank > 3) return false;
+      if (rank < 3 && _pressed(f, Btn.special)) return start(_specialSlot(input));
+      if (rank < 2 && _pressed(f, Btn.strong)) return start(_strongSlot(input));
+      if (rank == 1 && _pressed(f, Btn.weak)) {
+        return start(_weakSlot(input, false));
+      }
+      return false;
+    }
+    if (rank > 3) return false;
+    if (_pressed(f, Btn.jump) && f.jumpsLeft > 0) {
+      _doubleJump(s, i, input);
+      return true;
+    }
+    if (rank < 3 && _pressed(f, Btn.special)) return start(_specialSlot(input));
+    if (m.slot.isAerial && _pressed(f, Btn.weak | Btn.strong)) {
+      return start(_aerialSlot(f, input));
+    }
+    return false;
+  }
   /// Acciones en el aire. `true` si empezó algo nuevo.
   bool _airActions(MatchState s, int i, int input) {
     final f = s.fighters[i];
@@ -466,49 +573,23 @@ class Simulation {
     final dx = Btn.dx(input), dy = Btn.dy(input);
 
     if (_pressed(f, Btn.jump) && f.jumpsLeft > 0) {
-      f.buffer = 0;
-      f.jumpsLeft--;
-      f.vy = st.doubleJump;
-      f.vx = dx * st.airMax;
-      f.fastFall = false;
-      f.tumble = false;
-      f.doubleJumpFrame = s.frame;
-      _enter(f, Act.air);
+      _doubleJump(s, i, input);
       return true;
     }
+    if (_pressed(f, Btn.grab)) f.buffer &= ~Btn.grab; // sin agarre aéreo
     if (_pressed(f, Btn.special)) {
-      if (dy > 0) {
-        _startMove(s, i, MoveSlot.uspecial);
-      } else if (dy < 0) {
-        _startMove(s, i, MoveSlot.dspecial);
-      } else if (dx != 0 || f.sideSpecialUsed) {
-        if (f.sideSpecialUsed) {
-          f.buffer = 0;
-          return false;
-        }
-        f.facing = dx;
-        _startMove(s, i, MoveSlot.sspecial);
-      } else {
-        _startMove(s, i, MoveSlot.nspecial);
-      }
-      f.tumble = false;
-      return true;
-    }
-    if (_pressed(f, Btn.weak | Btn.strong)) {
-      final MoveSlot slot;
-      if (dy > 0) {
-        slot = MoveSlot.uair;
-      } else if (dy < 0) {
-        slot = MoveSlot.dair;
-      } else if (dx == f.facing) {
-        slot = MoveSlot.fair;
-      } else if (dx == -f.facing) {
-        slot = MoveSlot.bair;
-      } else {
-        slot = MoveSlot.nair;
+      final slot = _specialSlot(input);
+      if (slot == MoveSlot.sspecial && f.sideSpecialUsed) {
+        f.buffer = 0;
+        return false;
       }
       f.tumble = false;
       _startMove(s, i, slot);
+      return true;
+    }
+    if (_pressed(f, Btn.weak | Btn.strong)) {
+      f.tumble = false;
+      _startMove(s, i, _aerialSlot(f, input));
       return true;
     }
     // En tumble el escudo es para tecnear, no para esquivar.
@@ -532,7 +613,6 @@ class Simulation {
       f.fastFall = false;
       f.tumble = false;
       final a = dirAngle(dx, dy) ?? (f.facing > 0 ? 0 : 180);
-      if (dx != 0) f.facing = dx;
       f.vx = st.airDash * icos(a) ~/ trigOne;
       f.vy = st.airDash * isin(a) ~/ trigOne;
       _enter(f, Act.airDash);
@@ -601,6 +681,77 @@ class Simulation {
     }
   }
 
+  // ==================================================================
+  // Agarre y lanzamientos
+  // ==================================================================
+
+  /// Cuadros mínimos sujetando antes de poder lanzar, y máximo (luego
+  /// lanza solo hacia adelante).
+  static const int grabMinFrames = 6;
+  static const int grabMaxFrames = 50;
+
+  void _grab(MatchState s, _Hit h) {
+    final a = s.fighters[h.attacker];
+    final d = s.fighters[h.defender];
+    final wa = charOf(s, h.attacker).stats.width;
+    final wd = charOf(s, h.defender).stats.width;
+    a.vx = 0;
+    _enter(a, Act.grabbing);
+    d
+      ..x = a.x + a.facing * ((wa + wd) ~/ 2 + 2) * fx
+      ..y = 0
+      ..vx = 0
+      ..vy = 0
+      ..lvx = 0
+      ..lvy = 0
+      ..grounded = true
+      ..fastFall = false
+      ..parryWindow = 0;
+    _enter(d, Act.grabbed);
+    _walls(s, h.defender);
+  }
+
+  void _grabOptions(MatchState s, int i, int input) {
+    final f = s.fighters[i];
+    if (f.actFrame < grabMinFrames) return;
+    final dx = Btn.dx(input), dy = Btn.dy(input);
+    MoveSlot? slot;
+    if (dy > 0) {
+      slot = MoveSlot.uthrow;
+    } else if (dy < 0) {
+      slot = MoveSlot.dthrow;
+    } else if (dx == -f.facing) {
+      slot = MoveSlot.bthrow;
+    } else if (dx == f.facing ||
+        _pressed(f, Btn.weak | Btn.strong | Btn.grab) ||
+        f.actFrame >= grabMaxFrames) {
+      slot = MoveSlot.fthrow;
+    }
+    if (slot == null) return;
+    if (slot == MoveSlot.bthrow) {
+      // Lo pasa por detrás.
+      final d = s.fighters[1 - i];
+      d.x = f.x - (d.x - f.x);
+      _walls(s, 1 - i);
+    }
+    f.buffer = 0;
+    _startMove(s, i, slot);
+  }
+
+  /// Los lanzamientos no chocan: golpean al agarrado en su cuadro.
+  void _throwHits(MatchState s, int i, MoveDef m) {
+    final f = s.fighters[i];
+    final d = s.fighters[1 - i];
+    if (d.act != Act.grabbed) return;
+    for (final hb in m.hitboxes) {
+      if (hb.start != f.actFrame) continue;
+      // Ángulos > 90 mandan hacia atrás (el lanzamiento atrás).
+      _applyHit(s, _Hit(i, 1 - i, hb, f.facing, d.x, d.y + 20 * fx));
+      f.hitMask |= 1 << hb.group;
+      return;
+    }
+  }
+
   void _shieldBreak(FighterState f) {
     f.shieldHp = 0;
     f.vy = f.grounded ? 3000 : f.vy;
@@ -622,6 +773,7 @@ class Simulation {
 
   void _physics(MatchState s, int i, int input) {
     final f = s.fighters[i];
+    if (f.act == Act.grabbed) return;
     final c = charOf(s, i);
     final st = c.stats;
 
@@ -638,7 +790,7 @@ class Simulation {
     // El lanzamiento se frena solo (proporcional en x/y).
     if (f.lvx != 0 || f.lvy != 0) {
       final ax = f.lvx.abs(), ay = f.lvy.abs();
-      final decay = f.grounded ? 220 : 100;
+      final decay = f.grounded ? 300 : 100;
       f.lvx = towardZero(f.lvx, decay * ax ~/ (ax + ay));
       f.lvy = towardZero(f.lvy, decay * ay ~/ (ax + ay));
     }
@@ -844,9 +996,12 @@ class Simulation {
       if (frozen[a] || f.act != Act.attack) continue;
       if (intangible(s, d)) continue;
       final m = charOf(s, a).move(f.moveSlot!);
+      if (m.slot.isThrow) continue;
       final rect = hurtbox(s, d);
+      final def = s.fighters[d];
       for (final hb in m.hitboxes) {
         if (!hb.activeAt(f.actFrame)) continue;
+        if (hb.grab && !_grabbable(def)) continue;
         if (f.hitMask & (1 << hb.group) != 0) continue;
         final cx = f.x + hb.x * f.facing * fx;
         final cy = f.y + hb.y * fx;
@@ -876,11 +1031,26 @@ class Simulation {
 
   static int hitlagFor(int damage) => clampInt(3 + damage ~/ 30, 3, 20);
 
+  /// Se agarra a quien está de pie (también con escudo), no en hitstun.
+  static bool _grabbable(FighterState d) =>
+      d.grounded &&
+      d.act != Act.hitstun &&
+      d.act != Act.tumble &&
+      d.act != Act.knockdown &&
+      d.act != Act.ko &&
+      d.act != Act.grabbed;
+
   void _applyHit(MatchState s, _Hit h) {
     final a = s.fighters[h.attacker];
     final d = s.fighters[h.defender];
     final hb = h.hb;
     final lag = hitlagFor(hb.damage);
+
+    // --- Agarre: el escudo no lo para.
+    if (hb.grab) {
+      _grab(s, h);
+      return;
+    }
 
     // --- Escudo y parry.
     if (d.act == Act.shield || d.act == Act.shieldStun) {

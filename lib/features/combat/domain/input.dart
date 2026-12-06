@@ -13,12 +13,18 @@ abstract final class Btn {
   static const int jump = 1 << 7;
   static const int shield = 1 << 8;
   static const int dash = 1 << 9;
+  static const int grab = 1 << 10;
+
+  /// Stick inclinado al fondo en horizontal (correr). No es un botón: el
+  /// stick a medias camina, al fondo corre (como en los juegos de
+  /// plataformas).
+  static const int run = 1 << 11;
 
   /// Todos los bits válidos (lo que venga de la red se enmascara con esto).
-  static const int all = (1 << 10) - 1;
+  static const int all = (1 << 12) - 1;
 
   static const int dirs = left | right | up | down;
-  static const int buttons = all & ~dirs;
+  static const int buttons = all & ~dirs & ~run;
 
   /// Dirección horizontal (-1, 0, 1). Izquierda+derecha = 0.
   static int dx(int input) =>
@@ -41,6 +47,8 @@ abstract final class Btn {
     if (input & jump != 0) b.write(' S');
     if (input & shield != 0) b.write(' Es');
     if (input & dash != 0) b.write(' Da');
+    if (input & grab != 0) b.write(' Ag');
+    if (input & run != 0) b.write(' »');
     return b.toString();
   }
 }

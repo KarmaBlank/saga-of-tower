@@ -322,4 +322,64 @@ void main() {
     expect(Simulation.scaledDamage(100, 5), 80);
     expect(Simulation.scaledDamage(100, 20), 30);
   });
+
+  test('siempre de frente: caminar atrás no lo da vuelta', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0];
+    s.fighters[1].x = 80 * fx;
+    run(sim, s, 20, Btn.left);
+    expect(a.facing, 1);
+    expect(a.x, lessThan(-sim.stage.spawnX * fx));
+    // Al cruzar al otro lado mira para el otro lado.
+    s.fighters[1].x = -200 * fx;
+    run(sim, s, 2);
+    expect(a.facing, -1);
+  });
+
+  test('stick: inclinar camina, al fondo corre; atrás al fondo es paso atrás', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0];
+    s.fighters[1].x = 200 * fx;
+    run(sim, s, 6, Btn.right);
+    expect(a.act, Act.walk);
+    run(sim, s, 30, Btn.right | Btn.run);
+    expect(a.act, Act.run);
+    run(sim, s, 30);
+    sim.step(s, Btn.left | Btn.run, 0);
+    expect(a.act, Act.dash);
+    expect(a.vx, lessThan(0));
+    expect(a.facing, 1);
+  });
+
+  test('agarre: pasa el escudo y el lanzamiento arriba lanza', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    a.x = 0;
+    d.x = 24 * fx;
+    run(sim, s, 10, 0, Btn.shield);
+    sim.step(s, Btn.grab, Btn.shield);
+    var grabbed = false;
+    for (var i = 0; i < 12; i++) {
+      sim.step(s, 0, Btn.shield);
+      if (d.act == Act.grabbed) grabbed = true;
+    }
+    expect(grabbed, isTrue);
+    run(sim, s, 2, Btn.up);
+    run(sim, s, 20);
+    expect(d.hp, lessThan(FighterState.maxHp));
+    expect(d.y, greaterThan(0));
+  });
+
+  test('cancel de cadena: débil conectado se cancela en fuerte', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    a.x = 0;
+    d.x = 26 * fx;
+    sim.step(s, Btn.weak, 0);
+    run(sim, s, 4);
+    expect(a.hitMask, isNot(0));
+    sim.step(s, Btn.strong | Btn.right, 0);
+    run(sim, s, 8);
+    expect(a.moveSlot, MoveSlot.fstrong);
+  });
 }

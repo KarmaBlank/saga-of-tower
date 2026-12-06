@@ -11,7 +11,8 @@ enum GameAction {
   special('Especial'),
   jump('Salto'),
   shield('Escudo / parry / tech'),
-  dash('Dash'),
+  dash('Dash (y dash aéreo)'),
+  grab('Agarre'),
   strongUp('Fuerte ↑ (stick C)'),
   strongDown('Fuerte ↓ (stick C)'),
   strongLeft('Fuerte ← (stick C)'),
@@ -32,6 +33,7 @@ enum GameAction {
         GameAction.jump => Btn.jump,
         GameAction.shield => Btn.shield,
         GameAction.dash => Btn.dash,
+        GameAction.grab => Btn.grab,
         _ => 0,
       };
 }
@@ -162,6 +164,7 @@ abstract final class Usb {
   static const numpad1 = 0x00070059, numpad2 = 0x0007005a;
   static const numpad3 = 0x0007005b, numpad4 = 0x0007005c;
   static const numpad5 = 0x0007005d, numpad0 = 0x00070062;
+  static const numpad6 = 0x0007005e;
   static const numpadEnter = 0x00070058;
   static const backspace = 0x0007002a;
   static const f1 = 0x0007003a;
@@ -179,6 +182,7 @@ abstract final class DefaultBindings {
         GameAction.jump: [const KeySource(Usb.space, 'Espacio')],
         GameAction.shield: [const KeySource(Usb.i, 'I')],
         GameAction.dash: [const KeySource(Usb.u, 'U')],
+        GameAction.grab: [const KeySource(Usb.o, 'O')],
         GameAction.pause: [const KeySource(Usb.escape, 'Esc')],
       });
 
@@ -193,6 +197,7 @@ abstract final class DefaultBindings {
         GameAction.jump: [const KeySource(Usb.numpad0, 'Num 0')],
         GameAction.shield: [const KeySource(Usb.numpad5, 'Num 5')],
         GameAction.dash: [const KeySource(Usb.numpad4, 'Num 4')],
+        GameAction.grab: [const KeySource(Usb.numpad6, 'Num 6')],
         GameAction.pause: [const KeySource(Usb.numpadEnter, 'Num Intro')],
       });
 
@@ -203,12 +208,13 @@ abstract final class DefaultBindings {
         GameAction.down: [const PadAxis(1, 1), const PadButton(1)],
         GameAction.left: [const PadAxis(0, -1), const PadButton(2)],
         GameAction.right: [const PadAxis(0, 1), const PadButton(3)],
-        GameAction.weak: [const PadButton(12)],
-        GameAction.special: [const PadButton(13)],
-        GameAction.jump: [const PadButton(14), const PadButton(15)],
-        GameAction.shield: [const PadButton(9), const PadAxis(5, 1)],
-        GameAction.dash: [const PadAxis(4, 1)],
-        GameAction.strong: [const PadButton(8)],
+        GameAction.weak: [const PadButton(12)], // A
+        GameAction.special: [const PadButton(13)], // B
+        GameAction.jump: [const PadButton(14)], // X
+        GameAction.strong: [const PadButton(15)], // Y
+        GameAction.shield: [const PadAxis(5, 1)], // RT
+        GameAction.grab: [const PadButton(9)], // RB
+        GameAction.dash: [const PadAxis(4, 1), const PadButton(8)], // LT / LB
         GameAction.strongUp: [const PadAxis(3, -1)],
         GameAction.strongDown: [const PadAxis(3, 1)],
         GameAction.strongLeft: [const PadAxis(2, -1)],
@@ -224,12 +230,14 @@ abstract final class DefaultBindings {
         GameAction.down: [const PadAxis(1, 1), const PadPov(18000)],
         GameAction.left: [const PadAxis(0, -1), const PadPov(27000)],
         GameAction.right: [const PadAxis(0, 1), const PadPov(9000)],
-        GameAction.weak: [const PadButton(1)],
-        GameAction.special: [const PadButton(2)],
-        GameAction.jump: [const PadButton(0), const PadButton(3)],
-        GameAction.shield: [const PadButton(4), const PadButton(5)],
-        GameAction.strong: [const PadButton(7)],
-        GameAction.dash: [const PadButton(6)],
+        // GameCube (Mayflash en modo PC): X=0, A=1, B=2, Y=3, L=4, R=5, Z=7.
+        GameAction.jump: [const PadButton(0)], // X
+        GameAction.weak: [const PadButton(1)], // A
+        GameAction.special: [const PadButton(2)], // B
+        GameAction.strong: [const PadButton(3)], // Y
+        GameAction.dash: [const PadButton(4)], // L
+        GameAction.shield: [const PadButton(5)], // R
+        GameAction.grab: [const PadButton(7), const PadButton(6)], // Z
         GameAction.strongUp: [const PadAxis(5, -1)],
         GameAction.strongDown: [const PadAxis(5, 1)],
         GameAction.strongLeft: [const PadAxis(2, -1)],

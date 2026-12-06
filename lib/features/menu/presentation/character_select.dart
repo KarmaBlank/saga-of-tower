@@ -13,7 +13,7 @@ import '../../combat/presentation/stick_rig.dart';
 import '../../input/data/input_hub.dart';
 import '../../online/application/rollback_drivers.dart';
 
-enum PlayMode { training, versus, netSim }
+enum PlayMode { training, versusCpu, versus, netSim }
 
 /// Elegir personajes (y, en el simulador de red, las condiciones).
 class CharacterSelectScreen extends StatefulWidget {
@@ -28,11 +28,14 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
   static int _c0 = 0, _c1 = 1;
   static int _net = 2;
   static int _delay = 2;
+  static int _level = 2;
+  static const _levels = ['', 'Fácil', 'Normal', 'Difícil'];
   final _menu = GlobalKey<MenuListState>();
   int _frame = 0;
 
   String get _title => switch (widget.mode) {
         PlayMode.training => 'ENTRENAMIENTO',
+        PlayMode.versusCpu => 'VERSUS CPU',
         PlayMode.versus => 'VERSUS LOCAL',
         PlayMode.netSim => 'SIMULADOR DE RED',
       };
@@ -40,6 +43,9 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
   void _start() {
     final MatchDriver driver = switch (widget.mode) {
       PlayMode.training => LocalDriver(training: true, c0: _c0, c1: _c1),
+      PlayMode.versusCpu =>
+        LocalDriver(training: false, c0: _c0, c1: _c1, cpu: true)
+          ..cpuPlayer.level = _level,
       PlayMode.versus => LocalDriver(training: false, c0: _c0, c1: _c1),
       PlayMode.netSim => NetSimDriver(
           c0: _c0,
@@ -60,10 +66,18 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
       MenuItem('P1', value: Roster.all[_c0].name,
           onLeft: () => setState(() => _c0 = _cycle(_c0, -1)),
           onRight: () => setState(() => _c0 = _cycle(_c0, 1))),
-      MenuItem(widget.mode == PlayMode.versus ? 'P2' : 'Rival',
+      MenuItem(switch (widget.mode) {
+        PlayMode.versus => 'P2',
+        PlayMode.versusCpu => 'CPU',
+        _ => 'Rival',
+      },
           value: Roster.all[_c1].name,
           onLeft: () => setState(() => _c1 = _cycle(_c1, -1)),
           onRight: () => setState(() => _c1 = _cycle(_c1, 1))),
+      if (widget.mode == PlayMode.versusCpu)
+        MenuItem('Dificultad', value: _levels[_level],
+            onLeft: () => setState(() => _level = math.max(1, _level - 1)),
+            onRight: () => setState(() => _level = math.min(3, _level + 1))),
       if (widget.mode == PlayMode.netSim) ...[
         MenuItem('Red', value: presets[_net],
             onLeft: () => setState(() => _net = (_net - 1 + presets.length) % presets.length),

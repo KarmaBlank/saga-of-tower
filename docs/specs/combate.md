@@ -28,8 +28,11 @@ milésimas de px por cuadro. Daño y vida en décimas (vida máxima 1600).
 
 ## 3. Entrada
 
-10 bits por cuadro (`Btn`): ←→↑↓, débil, fuerte, especial, salto,
-escudo, dash. Las pulsaciones se guardan en un **búfer de 5 cuadros**.
+12 bits por cuadro (`Btn`): ←→↑↓, débil, fuerte, especial, salto,
+escudo, dash, agarre y **carrera** (no es botón: el stick inclinado al
+fondo en horizontal). Las pulsaciones se guardan en un **búfer de 5
+cuadros**, que no envejece durante el hitlag (se puede apretar el
+siguiente golpe en el congelamiento).
 
 ## 4. Escenario
 
@@ -50,7 +53,9 @@ sin zonas de KO.**
 |---|---|
 | Saltos | **2** (suelo + 1 en el aire). |
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
-| Dash en el suelo | botón dash, doble toque o dash dance; luego carrera |
+| Mirada | en el suelo **siempre mira al rival** (como un juego de pelea clásico); en el aire mantiene la del despegue |
+| Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque |
+| Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
 | Dash aéreo | **1 por salto**, 8 direcciones; se recupera al tocar suelo o recibir golpe |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
 | Esquiva aérea | escudo en el aire, 1 por salto, intangible 3-18 |
@@ -72,6 +77,24 @@ Cada dirección hace algo (`MoveSlot`):
 Cada ataque es datos (`roster.dart`): cuadros, cajas de golpe circulares
 (cuadros activos, daño, ángulo, empuje base y crecimiento), eventos
 (impulsos, proyectiles), lag de aterrizaje y ventanas de autocancel.
+
+### 6.1 Agarre y lanzamientos
+
+Botón agarre (RB / Z / O). **Pasa el escudo**; solo agarra a un rival en
+el suelo que no esté en hitstun. Sujeto (`grabbing` / `grabbed`): desde
+el cuadro 6 se lanza con una dirección (adelante, atrás, arriba, abajo);
+a los 50 cuadros lanza adelante solo. El lanzamiento golpea directo al
+sujetado; atrás lo pasa del otro lado. Arriba y abajo dejan seguir el
+combo (arriba lanza al aire, abajo lo deja cerca para un débil).
+
+### 6.2 Cadena de cancelaciones
+
+Al conectar (golpe o bloqueo), el ataque se cancela en uno de **rango
+mayor**: débil (1) → fuerte (2) → especial (3). En el suelo, un débil
+también cancela en **otro** débil distinto. Cada ataque una vez por
+cadena. Los lanzadores (fuerte arriba, débil arriba, lanzamiento arriba)
+se cancelan en **salto** al conectar. En el aire: aéreo → otro aéreo,
+especial o doble salto. El lanzamiento abajo cuenta como débil.
 
 ## 7. Golpes
 

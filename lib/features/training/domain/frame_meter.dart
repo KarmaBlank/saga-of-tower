@@ -127,7 +127,10 @@ class FrameMeter {
         return c(FrameKind.knockdown);
       case Act.parried:
       case Act.shieldBreak:
+      case Act.grabbed:
         return c(FrameKind.stunned);
+      case Act.grabbing:
+        return c(FrameKind.active);
     }
   }
 

@@ -45,6 +45,37 @@ abstract final class Roster {
         last,
       ];
 
+  /// Agarre y los 4 lanzamientos (los lanzamientos no chocan: su caja
+  /// golpea al agarrado en el cuadro start). [power] escala el empuje.
+  static Map<MoveSlot, MoveDef> grabSet({required int grabRange, int power = 100}) => {
+        MoveSlot.grab: MoveDef(slot: MoveSlot.grab, name: 'Agarre', total: 30,
+            hitboxes: [
+              HitboxDef(start: 6, end: 8, x: grabRange, y: 26, r: 10,
+                  damage: 0, grab: true),
+            ]),
+        MoveSlot.fthrow: MoveDef(slot: MoveSlot.fthrow,
+            name: 'Lanzamiento adelante', total: 26, hitboxes: [
+              HitboxDef(start: 10, end: 10, x: 0, y: 0, r: 1, damage: 80,
+                  angle: 35, baseKb: 3000 * power ~/ 100, growth: 30),
+            ]),
+        MoveSlot.bthrow: MoveDef(slot: MoveSlot.bthrow,
+            name: 'Lanzamiento atrás', total: 28, hitboxes: [
+              HitboxDef(start: 12, end: 12, x: 0, y: 0, r: 1, damage: 100,
+                  angle: 145, baseKb: 3300 * power ~/ 100, growth: 32),
+            ]),
+        MoveSlot.uthrow: MoveDef(slot: MoveSlot.uthrow,
+            name: 'Lanzamiento arriba (a combo aéreo)', total: 26, hitboxes: [
+              HitboxDef(start: 10, end: 10, x: 0, y: 0, r: 1, damage: 60,
+                  angle: 90, baseKb: 4300 * power ~/ 100, growth: 0,
+                  hitstunBonus: 8),
+            ]),
+        MoveSlot.dthrow: MoveDef(slot: MoveSlot.dthrow,
+            name: 'Lanzamiento abajo (a combo)', total: 24, hitboxes: [
+              HitboxDef(start: 10, end: 10, x: 0, y: 0, r: 1, damage: 60,
+                  angle: 80, baseKb: 1900 * power ~/ 100, growth: 6),
+            ]),
+      };
+
   // ------------------------------------------------------------------
   // KAEL — equilibrado, puños y patadas pesadas.
   // ------------------------------------------------------------------
@@ -57,17 +88,17 @@ abstract final class Roster {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 18,
           hitboxes: [
             HitboxDef(start: 4, end: 6, x: 20, y: 36, r: 8, damage: 30,
-                angle: 70, baseKb: 1400, growth: 10),
+                angle: 0, baseKb: 1600, growth: 8, hitstunBonus: 5),
           ]),
       MoveSlot.ftilt: const MoveDef(slot: MoveSlot.ftilt, name: 'Tilt lateral',
           total: 26, hitboxes: [
-            HitboxDef(start: 7, end: 9, x: 24, y: 24, r: 9, damage: 80,
-                angle: 35, baseKb: 2200, growth: 32),
+            HitboxDef(start: 7, end: 9, x: 26, y: 24, r: 9, damage: 70,
+                angle: 0, baseKb: 1900, growth: 10, hitstunBonus: 7),
           ]),
       MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
           total: 28, hitboxes: [
-            HitboxDef(start: 6, end: 10, x: 6, y: 52, r: 11, damage: 70,
-                angle: 92, baseKb: 2400, growth: 24),
+            HitboxDef(start: 6, end: 10, x: 12, y: 44, r: 12, damage: 60,
+                angle: 90, baseKb: 2400, growth: 20),
           ]),
       MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Tilt abajo',
           total: 20, hitboxes: [
@@ -82,14 +113,14 @@ abstract final class Roster {
                 angle: 60, baseKb: 2600, growth: 28),
           ]),
       MoveSlot.fstrong: const MoveDef(slot: MoveSlot.fstrong,
-          name: 'Fuerte lateral', total: 50, hitboxes: [
-            HitboxDef(start: 16, end: 18, x: 28, y: 30, r: 11, damage: 160,
-                angle: 38, baseKb: 3200, growth: 62),
+          name: 'Fuerte lateral', total: 44, hitboxes: [
+            HitboxDef(start: 12, end: 14, x: 28, y: 30, r: 12, damage: 150,
+                angle: 30, baseKb: 3000, growth: 50, hitstunBonus: 6),
           ]),
       MoveSlot.ustrong: const MoveDef(slot: MoveSlot.ustrong,
           name: 'Fuerte arriba', total: 48, hitboxes: [
-            HitboxDef(start: 13, end: 17, x: 4, y: 58, r: 13, damage: 150,
-                angle: 88, baseKb: 3000, growth: 60),
+            HitboxDef(start: 10, end: 14, x: 15, y: 44, r: 14, damage: 130,
+                angle: 88, baseKb: 2800, growth: 40),
           ]),
       MoveSlot.dstrong: const MoveDef(slot: MoveSlot.dstrong,
           name: 'Fuerte abajo', total: 46, hitboxes: [
@@ -101,10 +132,10 @@ abstract final class Roster {
       MoveSlot.nair: const MoveDef(slot: MoveSlot.nair, name: 'Aéreo neutral',
           total: 34, landingLag: 8, autoCancelEarly: 3, autoCancelLate: 26,
           hitboxes: [
-            HitboxDef(start: 4, end: 7, x: 12, y: 26, r: 13, damage: 90,
-                angle: 45, baseKb: 2400, growth: 30),
-            HitboxDef(start: 8, end: 20, x: 12, y: 26, r: 11, damage: 50,
-                angle: 45, baseKb: 1800, growth: 18),
+            HitboxDef(start: 4, end: 7, x: 12, y: 26, r: 13, damage: 70,
+                angle: 75, baseKb: 2000, growth: 14, hitstunBonus: 6),
+            HitboxDef(start: 8, end: 20, x: 12, y: 26, r: 11, damage: 40,
+                angle: 75, baseKb: 1600, growth: 10, hitstunBonus: 4),
           ]),
       MoveSlot.fair: const MoveDef(slot: MoveSlot.fair, name: 'Aéreo adelante',
           total: 36, landingLag: 14, autoCancelEarly: 2, autoCancelLate: 30,
@@ -172,6 +203,7 @@ abstract final class Roster {
             HitboxDef(start: 12, end: 14, x: -20, y: 8, r: 10, damage: 60,
                 angle: 150, baseKb: 2200, growth: 20),
           ]),
+      ...grabSet(grabRange: 18),
     },
   );
 
@@ -190,17 +222,17 @@ abstract final class Roster {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 14,
           hitboxes: [
             HitboxDef(start: 3, end: 4, x: 18, y: 32, r: 8, damage: 25,
-                angle: 70, baseKb: 1300, growth: 8),
+                angle: 0, baseKb: 1500, growth: 6, hitstunBonus: 5),
           ]),
       MoveSlot.ftilt: const MoveDef(slot: MoveSlot.ftilt, name: 'Tilt lateral',
           total: 22, hitboxes: [
-            HitboxDef(start: 5, end: 7, x: 24, y: 20, r: 8, damage: 65,
-                angle: 40, baseKb: 2000, growth: 28),
+            HitboxDef(start: 5, end: 7, x: 24, y: 20, r: 8, damage: 60,
+                angle: 0, baseKb: 1500, growth: 8, hitstunBonus: 7),
           ]),
       MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
           total: 24, hitboxes: [
-            HitboxDef(start: 5, end: 9, x: 2, y: 50, r: 11, damage: 55,
-                angle: 95, baseKb: 2300, growth: 20),
+            HitboxDef(start: 5, end: 9, x: 16, y: 40, r: 13, damage: 50,
+                angle: 90, baseKb: 2300, growth: 18),
           ]),
       MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Tilt abajo',
           total: 16, hitboxes: [
@@ -222,8 +254,8 @@ abstract final class Roster {
           ]),
       MoveSlot.ustrong: const MoveDef(slot: MoveSlot.ustrong,
           name: 'Fuerte arriba', total: 42, hitboxes: [
-            HitboxDef(start: 11, end: 15, x: 0, y: 56, r: 12, damage: 135,
-                angle: 90, baseKb: 2900, growth: 56),
+            HitboxDef(start: 9, end: 13, x: 14, y: 42, r: 13, damage: 120,
+                angle: 90, baseKb: 2700, growth: 40),
           ]),
       MoveSlot.dstrong: const MoveDef(slot: MoveSlot.dstrong,
           name: 'Fuerte abajo', total: 40, hitboxes: [
@@ -306,6 +338,7 @@ abstract final class Roster {
             HitboxDef(start: 10, end: 12, x: -18, y: 8, r: 10, damage: 50,
                 angle: 150, baseKb: 2100, growth: 18),
           ]),
+      ...grabSet(grabRange: 16, power: 95),
     },
   );
 }

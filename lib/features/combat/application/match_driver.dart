@@ -1,8 +1,13 @@
+import '../../../core/fixed/fx.dart';
+import '../../cpu/domain/cpu_player.dart';
 import '../../input/data/input_hub.dart';
+import '../../training/domain/combo_trial.dart';
 import '../../training/domain/dummy.dart';
 import '../../training/domain/frame_meter.dart';
 import '../domain/fighter_state.dart';
+import '../domain/input.dart';
 import '../domain/match_state.dart';
+import '../domain/roster.dart';
 import '../domain/simulation.dart';
 
 /// Lo que la pantalla de partida necesita: un estado para dibujar y un
@@ -39,14 +44,67 @@ class InputHistoryEntry {
 
 /// Partida local: versus en la misma PC o entrenamiento.
 class LocalDriver extends MatchDriver {
-  LocalDriver({required this.training, required int c0, required int c1})
-      : sim = Simulation(
+  LocalDriver({
+    required this.training,
+    required int c0,
+    required int c1,
+    this.cpu = false,
+  }) : sim = Simulation(
             rules: training ? MatchRules.practice : MatchRules.versus) {
     meter = FrameMeter(sim);
     sim.reset(state, c0, c1);
+    // El entrenamiento arranca con el primer reto de combo a la vista.
+    if (training) cycleTrial(1);
   }
 
   final bool training;
+
+  /// Versus contra la PC: el P2 lo maneja [cpuPlayer].
+  final bool cpu;
+  final CpuPlayer cpuPlayer = CpuPlayer(1);
+
+  // --- Retos de combo (entrenamiento) -------------------------------
+
+  /// Reto elegido (índice en [trials]) o -1 = ninguno.
+  int trialIndex = -1;
+  TrialTracker? tracker;
+
+  /// Demostración en curso: el bot maneja al P1.
+  TrialBot? demo;
+  int _trialIdle = 0;
+
+  List<ComboTrial> get trials =>
+      ComboTrials.of(Roster.all[state.characters[0]].id);
+  ComboTrial? get trial =>
+      trialIndex < 0 || trialIndex >= trials.length ? null : trials[trialIndex];
+
+  /// -1 / +1 entre «ninguno» y los retos del personaje.
+  void cycleTrial(int delta) {
+    final n = trials.length + 1;
+    trialIndex = (trialIndex + 1 + delta) % n;
+    if (trialIndex < 0) trialIndex += n;
+    trialIndex -= 1;
+    demo = null;
+    final t = trial;
+    tracker = t == null ? null : TrialTracker(t);
+    if (t != null) _placeForTrial();
+  }
+
+  /// La PC hace el reto para mostrar cómo sale.
+  void playDemo() {
+    if (trial == null) cycleTrial(1);
+    final t = trial;
+    if (t == null) return;
+    tracker?.reset();
+    _placeForTrial();
+    demo = TrialBot(t);
+  }
+
+  void _placeForTrial() {
+    restart();
+    state.fighters[0].x = -13 * fx;
+    state.fighters[1].x = 13 * fx;
+  }
   @override
   final Simulation sim;
   @override
@@ -63,7 +121,8 @@ class LocalDriver extends MatchDriver {
   int dummyHp = FighterState.maxHp;
 
   @override
-  String get modeName => training ? 'ENTRENAMIENTO' : 'VERSUS';
+  String get modeName =>
+      training ? 'ENTRENAMIENTO' : (cpu ? 'VERSUS CPU' : 'VERSUS');
 
   void stepOnce() => _steps++;
 
@@ -83,8 +142,21 @@ class LocalDriver extends MatchDriver {
     if (frozen && _steps == 0) return;
     if (_steps > 0) _steps--;
     var p1 = hub.read(0);
+    final bot = demo;
+    if (bot != null) {
+      // Cualquier botón del jugador corta la demostración.
+      if (p1 & Btn.buttons != 0 && !bot.finished) {
+        demo = null;
+      } else {
+        p1 = bot.input(state, 0);
+      }
+    }
     int p2;
-    if (training) {
+    if (cpu) {
+      p2 = cpuPlayer.input(state);
+    } else if (training && trial != null && !recording) {
+      p2 = 0; // en los retos el muñeco se queda quieto
+    } else if (training) {
       if (recording) {
         // El control del P1 maneja al muñeco mientras se graba.
         dummy.recording.add(p1);
@@ -100,6 +172,7 @@ class LocalDriver extends MatchDriver {
     sim.step(state, p1, p2);
     if (training) {
       meter.record(state);
+      _trialTick();
       // Al terminar un combo la vida se rellena: el muñeco a la elegida,
       // el jugador al máximo.
       for (var i = 0; i < 2; i++) {
@@ -110,6 +183,37 @@ class LocalDriver extends MatchDriver {
           f.hp = target;
         }
       }
+    }
+  }
+
+  void _trialTick() {
+    final t = tracker;
+    if (t == null) return;
+    t.record(state);
+    final a = state.fighters[0], d = state.fighters[1];
+    if (t.complete) {
+      // Cartel de «¡LOGRADO!» y vuelta a empezar.
+      if (state.frame - t.completedFrame > 120) {
+        demo = null;
+        t.reset();
+        _placeForTrial();
+      }
+      return;
+    }
+    final settled = a.act == Act.idle && d.act == Act.idle;
+    if (demo != null && demo!.finished && settled) {
+      demo = null;
+      _placeForTrial();
+      return;
+    }
+    // Tras un intento fallido, vuelve a ponerlos cerca.
+    if (t.done == 0 && settled && (a.x - d.x).abs() > 60 * fx) {
+      if (++_trialIdle > 45) {
+        _trialIdle = 0;
+        _placeForTrial();
+      }
+    } else {
+      _trialIdle = 0;
     }
   }
 
