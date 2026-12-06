@@ -31,7 +31,17 @@ Nada de clips: todo sale del estado de la simulación.
   que bombean opuestos a las piernas.
 - Aire: piernas recogidas al subir, estiradas al caer; voltereta en el
   doble salto; fast fall con brazos arriba.
-- Golpes recibidos: retroceso y brazos sueltos; tumble gira.
+- Golpes recibidos: golpe flojo = el cuerpo se dobla hacia atrás desde la
+  cadera, brazos colgando que se recuperan de a poco (sin sacudirse).
+- **Lanzado / tumble**: sale **estirado y arqueado** (brazos atrás,
+  piernas adelante, como un muñeco de trapo) y gira hacia atrás con una
+  velocidad que **se frena sola** (0,03 + 0,12·e^(−τ/20) rad/cuadro, ~2/3
+  de vuelta por segundo); en ~30 cuadros se va **recogiendo**. El ángulo
+  sale del tiempo de vuelo desde que terminó el congelamiento del impacto,
+  así es continuo entre el hitstun y el tumble.
+- **Giros suavizados**: cuando termina un giro (tumble, voltereta) el
+  cuerpo se endereza por el camino más corto en unos cuadros, sin saltar
+  ni desenrollar vueltas. Los ataques con vueltas no se suavizan.
 - **Ataques**: cada uno define 2 poses clave (`MovePose`: preparación y
   golpe, y vueltas opcionales). Estilo exagerado: la preparación tira el
   cuerpo hacia atrás y el golpe extiende el miembro del todo con el

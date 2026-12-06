@@ -14,8 +14,13 @@ import 'package:saga_of_tower/features/combat/presentation/match_renderer.dart';
 /// del luchador → `build/shots/tira_<personaje>_<hoja>.png`.
 /// `flutter test tool/render_strips_test.dart`
 class _Row {
-  const _Row(this.name, this.input, {this.air = false, this.hold = 0, this.frames = 30});
+  const _Row(this.name, this.input,
+      {this.air = false, this.hold = 0, this.frames = 30, this.launch = 0});
   final String name;
+
+  /// Si no es 0: arranca lanzado (tumble) con esta velocidad vertical,
+  /// para ver el hitstun / tumble.
+  final int launch;
   final int input;
   final bool air;
 
@@ -50,14 +55,19 @@ const _air = [
   _Row('dspecial', Btn.special | Btn.down, frames: 64),
 ];
 
-const int every = 2, cols = 16, cell = 64, zoom = 3;
+const _hit = [
+  _Row('lanzado fuerte', 0, launch: 7500, frames: 64),
+  _Row('lanzado medio', 0, launch: 5000, frames: 64),
+];
+
+const int _every = 2, cols = 16, cell = 64, zoom = 3;
 
 void main() {
   testWidgets('tiras', (tester) async {
     await tester.runAsync(() async {
       final out = Directory('build/shots')..createSync(recursive: true);
       for (var ch = 0; ch < 3; ch++) {
-        for (final (sheet, rows) in [('suelo', _ground), ('aire', _air)]) {
+        for (final (sheet, rows) in [('suelo', _ground), ('aire', _air), ('golpes', _hit)]) {
           final rec = ui.PictureRecorder();
           final c = ui.Canvas(rec);
           final w = cols * cell * zoom, h = rows.length * cell * zoom;
@@ -82,7 +92,21 @@ void main() {
                 r.render(s, sim).dispose();
               }
             }
+            if (row.launch != 0) {
+              final f = s.fighters[0];
+              f
+                ..act = Act.hitstun
+                ..actFrame = 0
+                ..tumble = true
+                ..grounded = false
+                ..y = 4 * fx
+                ..vx = -row.launch ~/ 2
+                ..vy = row.launch
+                ..hitstunLeft = row.launch * 6 ~/ fx + 4
+                ..lastHitFrame = s.frame;
+            }
             var dashAtk = row.name == 'dash ataque';
+            final every = row.launch != 0 ? 4 : _every;
             for (var k = 0; k < cols * every; k++) {
               var input = k == 0 ? row.input : row.hold;
               if (dashAtk && k == 14) input |= Btn.weak;

@@ -259,6 +259,13 @@ class Skeleton {
   static const footB = 10, shoulder = 11;
 }
 
+/// Ángulo equivalente en (−π, π].
+double _wrap(double a) {
+  var x = a % (2 * math.pi);
+  if (x > math.pi) x -= 2 * math.pi;
+  return x;
+}
+
 double _ease(double t) => 1 - math.pow(1 - t.clamp(0, 1), 3).toDouble();
 double _easeInOut(double t) {
   final x = t.clamp(0.0, 1.0);
@@ -270,6 +277,11 @@ double _easeInOut(double t) {
 /// con un resorte solo para la vista.
 class StickAnimator {
   Pose? _smoothed;
+
+  /// Cuadro en que el golpeado empezó a volar (terminó el congelamiento
+  /// del impacto): de ahí sale el giro del tumble, continuo entre el
+  /// hitstun y el tumble. Solo vista.
+  int _flyStart = 0;
 
   /// Esqueletos de los últimos cuadros (el 0 es el anterior): para las
   /// estelas de los golpes. Solo vista.
@@ -285,6 +297,7 @@ class StickAnimator {
 
   Pose target(FighterState f, CharacterDef c, int frame) {
     final t = frame.toDouble();
+    if (f.hitlag > 0 || _flyStart < f.lastHitFrame) _flyStart = frame + 1;
     switch (f.act) {
       case Act.idle:
       case Act.land:
@@ -339,9 +352,7 @@ class StickAnimator {
       case Act.air:
         return _airPose(f, t);
       case Act.tumble:
-        return Pose(hipY: 26, lean: -0.3, spin: t * 0.25,
-            handF: const Offset(10, 6), handB: const Offset(-8, 8),
-            footF: const Offset(8, 8), footB: const Offset(-6, 4));
+        return _tumblePose(f, frame);
       case Act.airDash:
         return Pose(lean: 0.9, hipY: 26, handF: const Offset(-6, 2),
             handB: const Offset(-10, 0), footF: const Offset(-8, 6),
@@ -358,16 +369,20 @@ class StickAnimator {
       case Act.attack:
         return _attackPose(f, c);
       case Act.hitstun:
-        final recoil = math.min(1.0, f.hitstunLeft / 12);
+        if (f.tumble && !f.grounded) return _tumblePose(f, frame);
+        // Golpe flojo: el cuerpo se dobla hacia atrás desde la cadera y los
+        // brazos quedan colgando, sin sacudirse (recuperan de a poco).
+        final recoil = math.min(1.0, f.hitstunLeft / 14);
+        final sway = math.sin(t * 0.25) * (1 - recoil);
         return Pose(
-          hipY: 25,
-          lean: -0.6 * recoil - 0.1,
-          headTilt: 0.5 * recoil,
-          handF: Offset(-6 + math.sin(t * 0.9) * 4, 10),
-          handB: Offset(-10, 6 + math.cos(t * 0.9) * 4),
+          hipY: f.grounded ? 22 - 2 * recoil : 25,
+          hipX: -2 * recoil,
+          lean: -0.55 * recoil + 0.05 + sway * 0.05,
+          headTilt: 0.45 * recoil,
+          handF: Offset(-4 - 6 * recoil, 6 - 8 * recoil),
+          handB: Offset(-8 - 4 * recoil, 4 - 6 * recoil),
           footF: Offset(8, f.grounded ? 0 : 8),
-          footB: Offset(-6, f.grounded ? 0 : 4),
-          spin: f.tumble && !f.grounded ? -t * 0.2 : 0,
+          footB: Offset(-7, f.grounded ? 0 : 4),
         );
       case Act.shield:
       case Act.shieldStun:
@@ -412,6 +427,38 @@ class StickAnimator {
             Pose.stance,
             _ease(f.actFrame / 30));
     }
+  }
+
+  /// Lanzado: primero sale disparado estirado, con brazos y piernas
+  /// arrastrados por la velocidad, y gira hacia atrás rápido; el giro se
+  /// frena solo y el cuerpo se va recogiendo en una bola floja (tumble).
+  /// El ángulo sale del tiempo de vuelo, así es continuo de hitstun a
+  /// tumble.
+  Pose _tumblePose(FighterState f, int frame) {
+    final tau = math.max(0, frame - _flyStart).toDouble();
+    final speed = math.sqrt(f.vx.toDouble() * f.vx + f.vy.toDouble() * f.vy) / fx;
+    // Velocidad angular que decae (rad/cuadro): 0,03 + 0,12·e^(−τ/20):
+    // en un segundo da ~2/3 de vuelta, calmo como en Smash.
+    final spin = 0.03 * tau + 0.12 * 20 * (1 - math.exp(-tau / 20));
+    // Cuánto se recoge: 0 = estirado al salir, 1 = bola.
+    final tuck = (tau / 30).clamp(0.0, 1.0) * (speed > 6 ? 0.6 : 1.0);
+    final flail = math.sin(tau * 0.18);
+    // Estirado: el golpe se llevó el pecho; brazos atrás y arriba,
+    // piernas adelante (el cuerpo arqueado, como un muñeco de trapo).
+    final stretched = Pose(
+      hipY: 26, lean: -0.4,
+      headTilt: 0.35,
+      handF: Offset(-7 + flail, 9), handB: Offset(-11, 5 - flail),
+      footF: const Offset(10, 5), footB: const Offset(5, 1),
+    );
+    // Recogido: rodillas al pecho y brazos sueltos adelante.
+    final ball = Pose(
+      hipY: 26, lean: 0.3,
+      headTilt: 0.3,
+      handF: Offset(7 + flail * 1.5, 1), handB: Offset(-4, -3 - flail * 1.5),
+      footF: Offset(8, 7 + flail), footB: Offset(-3, 4 - flail),
+    );
+    return Pose.lerp(stretched, ball, _easeInOut(tuck)).copyWith(spin: spin);
   }
 
   Pose _airPose(FighterState f, double t) {
@@ -511,8 +558,17 @@ class StickAnimator {
     final prev = _smoothed;
     final next =
         prev == null ? target : Pose.lerp(prev, target, snappy ? 0.92 : 0.6);
-    // Los giros no se suavizan (se verían saltar al cerrar la vuelta).
-    return _smoothed = next.copyWith(spin: target.spin);
+    // Giros: se siguen tal cual mientras giran (el resto de la pose sí se
+    // suaviza); si el ángulo salta (termina un tumble y vuelve a 0) se
+    // endereza por el camino más corto en unos cuadros, sin desenrollar
+    // vueltas. Los ataques (snappy) giran hasta 4 vueltas en pocos cuadros:
+    // ahí no se suaviza nada.
+    var spin = target.spin;
+    if (prev != null && !snappy) {
+      spin = target.spin + _wrap(prev.spin - target.spin) * 0.7;
+      if ((spin - target.spin).abs() < 0.02) spin = target.spin;
+    }
+    return _smoothed = next.copyWith(spin: spin);
   }
 
   /// Resuelve las articulaciones en pantalla. [feet] = punto de apoyo en
