@@ -47,8 +47,14 @@ Nada de clips: todo sale del estado de la simulación.
 **Peso de los golpes**: el golpeado tiembla durante el congelamiento del impacto, y los golpes fuertes (8+ de daño) sacuden la cámara unos cuadros. **Estela** de los golpes: en los cuadros activos, el miembro que más se
 movió deja un barrido del color claro del jugador (hasta 3 cuadros
 atrás, cada vez más transparente); no en los giros ni en saltos
-bruscos. Chispas de golpe según el daño, destello de parry, polvo de dash,
-aterrizaje, tech y knockdown, indicador de luchador fuera de pantalla.
+bruscos. Chispas de golpe según el daño, destello de parry, tech,
+knockdown, indicador de luchador fuera de pantalla. **Polvo** en nubes
+redondas que crecen y se desvanecen (dash, carrera, frenada, wavedash,
+salto y aterrizaje; el aterrizaje con más lag levanta más). **Esquiva /
+intangible**: cuerpo translúcido y estela de fantasmas del color claro
+(no un anillo: no se confunde con el parry). **Caída rápida**: destello
+en el cuerpo al empezar y rayas de velocidad mientras dura. **Candado**
+sobre la cabeza con protección de re-agarre.
 Todo derivado del estado (no hay partículas que guardar).
 
 ## 5. Cámara

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../../core/fixed/fx.dart';
 import 'character.dart';
 import 'fighter_state.dart';
@@ -83,6 +84,7 @@ class Simulation {
 
   void step(MatchState s, int in0, int in1) {
     s.frame++;
+    _frame = s.frame;
     s.phaseFrame++;
     if (s.phase == MatchPhase.gameOver) return;
     final inputs = [in0 & Btn.all, in1 & Btn.all];
@@ -246,6 +248,20 @@ class Simulation {
         if (f.act != Act.dash) _faceFoe(s, i);
         _groundActions(s, i, input, doubleTap);
       case Act.jumpSquat:
+        if (f.timer == 0 && _pressed(f, Btn.shield)) {
+          f.buffer &= ~Btn.shield;
+          f.timer = wavedashSquat;
+        }
+        if (f.actFrame > st.jumpSquat && f.timer == wavedashSquat) {
+          // Wavedash: el dash aéreo hacia el piso, resuelto en el suelo.
+          // Desliza hacia el lado que apuntás (sin dirección: en el
+          // sitio) y es intangible mientras dura el dash.
+          f.vx = dx * st.airDash * 80 ~/ 100;
+          f.vy = 0;
+          _enter(f, Act.land, 10);
+          f.invuln = 8;
+          break;
+        }
         if (f.actFrame > st.jumpSquat) {
           final stomp = f.timer == autoStompSquat;
           f.vy = _held(input, Btn.jump) && !stomp ? st.fullJump : st.shortHop;
@@ -259,7 +275,9 @@ class Simulation {
         }
       case Act.air:
       case Act.tumble:
-        _faceFoe(s, i); // siempre de frente, también en el aire
+        // En el aire se mantiene la orientación del salto (como en un
+        // juego de pelea clásico): pasar por encima es un cross-up y el
+        // aéreo pega por detrás. Se da vuelta al caer o con el doble salto.
         if (!_airActions(s, i, input)) _drift(f, st, input);
       case Act.attack:
         final m = c.move(f.moveSlot!);
@@ -406,8 +424,11 @@ class Simulation {
     final wasDash = (f.act == Act.dash && f.timer == 0) || f.act == Act.run;
 
     if (_pressed(f, Btn.jump)) {
+      // Salto + escudo a la vez = wavedash directo (no hace falta el
+      // cuadro exacto: el escudo durante el jump squat también vale).
+      final wave = _pressed(f, Btn.shield);
       f.buffer = 0;
-      _enter(f, Act.jumpSquat);
+      _enter(f, Act.jumpSquat, wave ? wavedashSquat : 0);
       return true;
     }
     if (_pressed(f, Btn.grab)) {
@@ -474,12 +495,17 @@ class Simulation {
       return false;
     }
     if (dx != 0) {
+      // Inercia: la velocidad se acerca de a poco a la de destino (y al
+      // revertir corriendo, patina antes de cambiar de lado).
       if (f.act == Act.run && dx == f.facing) {
-        f.vx = f.facing * st.run;
+        f.vx = approach(f.vx, f.facing * st.run, groundAccel);
       } else {
         if (f.act != Act.walk) _enter(f, Act.walk);
         // Caminar hacia atrás es un poco más lento.
-        f.vx = dx * st.walk * (dx == f.facing ? 100 : 80) ~/ 100;
+        final target = dx * st.walk * (dx == f.facing ? 100 : 80) ~/ 100;
+        final reversing = f.vx * dx < 0;
+        f.vx = approach(f.vx, target,
+            reversing ? st.groundFriction : groundAccel);
       }
       return false;
     }
@@ -524,6 +550,7 @@ class Simulation {
   void _doubleJump(MatchState s, int i, int input) {
     final f = s.fighters[i];
     final st = charOf(s, i).stats;
+    _faceFoe(s, i);
     f.buffer = 0;
     f.jumpsLeft--;
     f.vy = st.doubleJump;
@@ -607,6 +634,7 @@ class Simulation {
     // Fast fall: tocar abajo en el ápice o cayendo.
     if (!f.fastFall && f.vy <= 0 && _edge(f, input, Btn.down)) {
       f.fastFall = true;
+      f.fastFallFrame = _frame;
       f.vy = -st.fastFall;
     }
   }
@@ -934,7 +962,10 @@ class Simulation {
         _enter(f, Act.land, 12);
       case Act.airDodge:
       case Act.airDash:
+        // Lo que quedaba del dash intangible sigue en el deslizamiento.
+        final left = f.act == Act.airDash ? 10 - f.actFrame : 0;
         _enter(f, Act.land, 10);
+        if (left > 0) f.invuln = left;
       case Act.air:
         _enter(f, Act.land, normalLandingLag);
       case Act.shieldBreak:
@@ -1062,8 +1093,27 @@ class Simulation {
   /// está tirado es un jab reset en vez de lanzarlo.
   static const int jabResetKb = 2600;
 
+  /// Cuadro que se está simulando (lo fija [step]; para marcas de tiempo
+  /// en funciones que no reciben el estado).
+  int _frame = 0;
+
   /// Marca del jump squat que termina en el especial abajo.
   static const int autoStompSquat = 7;
+
+  /// Aceleración al caminar/correr (milésimas de px por cuadro²).
+  static const int groundAccel = 260;
+
+  /// Acerca [v] a [target] como mucho [step].
+  static int approach(int v, int target, int step) => v < target
+      ? (v + step > target ? target : v + step)
+      : (v - step < target ? target : v - step);
+
+  /// Marca del jump squat que termina en wavedash (salto + escudo).
+  static const int wavedashSquat = 8;
+
+  /// Cuadros extra de hitstun de un counter (golpear en el arranque de
+  /// un ataque del rival).
+  static const int counterHitstun = 10;
 
   static int hitlagFor(int damage) => clampInt(3 + damage ~/ 30, 3, 20);
 
@@ -1125,6 +1175,17 @@ class Simulation {
         d.act == Act.grabbed ||
         (d.act == Act.getup && d.timer == 1); // tras un jab reset
     final weight = charOf(s, h.defender).stats.weight;
+    // Counter: le pegás mientras arranca su ataque (antes de que pegue).
+    var counter = false;
+    if (!inCombo && d.act == Act.attack && d.moveSlot != null) {
+      final m = charOf(s, h.defender).move(d.moveSlot!);
+      var first = 1 << 30;
+      for (final b in m.hitboxes) {
+        if (b.start < first) first = b.start;
+      }
+      counter = d.actFrame < first;
+    }
+    if (counter) d.counterFrame = s.frame;
     d.combo = inCombo ? d.combo + 1 : 1;
     if (!inCombo) d.comboDamage = 0;
     final dmg = scaledDamage(hb.damage, d.combo);
@@ -1159,7 +1220,8 @@ class Simulation {
       d.pendingAutolink = false;
       d.pendingKb = kb;
       d.pendingAngle = normDeg(angle);
-      d.hitstunLeft = kb * 6 ~/ fx + 4 + hb.hitstunBonus;
+      d.hitstunLeft = kb * 6 ~/ fx + 4 + hb.hitstunBonus +
+          (counter ? counterHitstun : 0);
       if (d.hitstunLeft < 4) d.hitstunLeft = 4;
       d.tumble = kb >= tumbleKb;
     }
@@ -1231,8 +1293,10 @@ class Simulation {
     final dist = b.x - a.x;
     if (dist.abs() >= minDist) return;
     final dir = dist >= 0 ? 1 : -1;
-    a.x -= dir * 600;
-    b.x += dir * 600;
+    // Cuanto más encimados (al caer uno sobre otro), más rápido se separan.
+    final step = math.max(600, (minDist - dist.abs()) ~/ 3);
+    a.x -= dir * step;
+    b.x += dir * step;
     // Contra la pared: el arrinconado no se mueve; empuja al otro.
     _walls(s, 0);
     _walls(s, 1);

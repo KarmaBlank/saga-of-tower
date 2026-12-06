@@ -59,13 +59,13 @@ sin zonas de KO.**
 |---|---|
 | Saltos | **2** (suelo + 1 en el aire). |
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
-| Mirada | **siempre mira al rival** (como un juego de pelea clásico), en el suelo y en el aire. No hay aéreo atrás: atrás + ataque en el aire es el neutral |
-| Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque |
+| Mirada | **mira al rival** en el suelo (como un juego de pelea clásico). En el aire **mantiene la orientación del salto** y se da vuelta al caer o con el doble salto: pasar por encima es un **cross-up** (el aéreo pega por detrás). No hay aéreo atrás: atrás + ataque en el aire es el neutral |
+| Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque. **Inercia**: caminar y correr aceleran (0,26 px/cuadro²) y al revertir patina con la fricción del piso |
 | Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
 | Esquiva / dash aéreo | **escudo + dirección** en el aire: dash intangible (cuadros 2-10) en esa de las 8 direcciones, sin gravedad. **Escudo solo**: esquiva en el sitio (intangible 3-18). **1 por salto** (entre las dos); se recupera al tocar suelo o recibir golpe. El botón de dash en el aire hace lo mismo (sin dirección: adelante) |
 | Control aéreo | acelera rápido (máximo en ~9 cuadros) y frena al soltar el stick (~20 cuadros); cambiar de dirección acelera el doble. Los aéreos se pueden mover mientras salen |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
-| Wavedash | saltar y escudo + diagonal abajo apenas despega: el dash aéreo toca el piso y desliza (10 cuadros de lag de aterrizaje) |
+| Wavedash | **salto + escudo + lado a la vez** (o escudo durante el jump squat): desliza por el piso hacia ese lado, intangible 8 cuadros, 10 de lag de aterrizaje. También a mano: saltar y escudo + diagonal abajo apenas despega (el resto del dash intangible sigue en el deslizamiento) |
 | Especial arriba | sube (antiaéreo / escape) y queda en **caída indefensa** hasta tocar suelo |
 | Recuperarse | salir del hitstun/tumble actuando en el aire, tech al caer o levantarse del suelo |
 
@@ -123,7 +123,8 @@ sobre el rival en el aire.
 - **Hitstun** = empuje × 6 + 4 cuadros (pensado para que los tilts y
   aéreos rápidos combeen sin cancels).
 - **DI**: al terminar el hitlag, la dirección mantenida desvía el ángulo
-  hasta **15°** (seno de la diferencia).
+  hasta **15°** (seno de la diferencia). En el entrenamiento se dibuja la
+  trayectoria del lanzado (puntos amarillos), ya con el DI aplicado.
 - **Tumble**: empuje ≥ 4 px/cuadro. Al terminar el hitstun en el aire se
   puede actuar (saltar, atacar, dash); el escudo NO esquiva: sirve para
   tecnear.
@@ -139,7 +140,19 @@ sobre el rival en el aire.
   opciones: el atacante sigue el combo. Un golpe más fuerte lo lanza
   normalmente.
 - **Multi-hit y drag-downs**: golpes con ángulo *autolink* arrastran al
-  golpeado con la velocidad del atacante; el último lanza.
+  golpeado con la velocidad del atacante; el último lanza. **Drag-down**:
+  los golpes de arrastre dan hitstun extra (Kael: aéreo abajo, 20; Brisa:
+  aéreo neutral, 16): si caés con el rival enganchado queda aturdido a tu
+  lado → agarre, fuerte o jab reset.
+- **Counter**: golpear al rival mientras arranca su ataque (antes de su
+  primera caja de golpe) da **10 cuadros más de hitstun** y el cartel
+  COUNTER.
+- **Contador de combo**: del lado de quien pega, «N HITS» y el daño del
+  combo.
+- **Lanzamiento abajo**: arrastra al rival por el piso hacia adelante
+  (sigue en el suelo): correr y re-agarrar (si hubo pummel) o seguir con
+  un tilt.
+- **Protección de re-agarre**: se ve un candado sobre la cabeza.
 - **Juggles**: salen solos del hitstun vs. la ventaja del atacante.
 - **Meteoros** en el suelo rebotan hacia arriba.
 

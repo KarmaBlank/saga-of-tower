@@ -25,6 +25,7 @@ abstract final class Roster {
     required int r,
     required int damageEach,
     required HitboxDef last,
+    int linkHitstun = 0,
   }) =>
       [
         for (var i = 0; i < hits; i++)
@@ -40,7 +41,9 @@ abstract final class Roster {
             growth: 0,
             fixedKb: true,
             group: i,
-            hitstunBonus: 0,
+            // Drag-down: si caés con el rival enganchado, queda aturdido
+            // a tu lado (agarre, fuerte o jab reset).
+            hitstunBonus: linkHitstun,
           ),
         last,
       ];
@@ -72,7 +75,9 @@ abstract final class Roster {
         MoveSlot.dthrow: MoveDef(slot: MoveSlot.dthrow,
             name: 'Lanzamiento abajo (a combo)', total: 18, hitboxes: [
               HitboxDef(start: 10, end: 10, x: 0, y: 0, r: 1, damage: 60,
-                  angle: 80, baseKb: 1900 * power ~/ 100, growth: 6),
+                  // Lo arrastra por el piso hacia adelante (sigue en el suelo:
+              // dash y re-agarre si hiciste pummel, o tilt).
+              angle: 0, baseKb: 2600 * power ~/ 100, growth: 8),
             ]),
       };
 
@@ -97,7 +102,11 @@ abstract final class Roster {
           ]),
       MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
           total: 22, hitboxes: [
-            HitboxDef(start: 6, end: 10, x: 12, y: 44, r: 12, damage: 60,
+            // Arco: primero barre adelante (pega al que está al lado) y
+            // después arriba de la cabeza.
+            HitboxDef(start: 5, end: 6, x: 20, y: 24, r: 11, damage: 60,
+                angle: 90, baseKb: 4200, growth: 10),
+            HitboxDef(start: 7, end: 10, x: 12, y: 44, r: 12, damage: 60,
                 angle: 90, baseKb: 4200, growth: 10),
           ]),
       MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Tilt abajo',
@@ -149,10 +158,10 @@ abstract final class Roster {
                 angle: 85, baseKb: 2200, growth: 30),
           ]),
       MoveSlot.dair: MoveDef(slot: MoveSlot.dair,
-          name: 'Aéreo abajo (arrastre)', total: 40, landingLag: 16,
+          name: 'Aéreo abajo (drag-down)', total: 40, landingLag: 10,
           autoCancelEarly: 3, autoCancelLate: 34,
           hitboxes: multiHit(firstFrame: 8, hits: 4, every: 3, x: 2, y: -2,
-              r: 11, damageEach: 20,
+              r: 11, damageEach: 20, linkHitstun: 20,
               last: const HitboxDef(start: 20, end: 22, x: 2, y: -2, r: 12,
                   damage: 50, angle: 70, baseKb: 2400, growth: 24, group: 4))),
       MoveSlot.nspecial: const MoveDef(slot: MoveSlot.nspecial,
@@ -226,7 +235,9 @@ abstract final class Roster {
           ]),
       MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
           total: 20, hitboxes: [
-            HitboxDef(start: 5, end: 9, x: 16, y: 40, r: 13, damage: 50,
+            HitboxDef(start: 4, end: 5, x: 21, y: 22, r: 11, damage: 50,
+                angle: 90, baseKb: 4000, growth: 10),
+            HitboxDef(start: 6, end: 9, x: 16, y: 40, r: 13, damage: 50,
                 angle: 90, baseKb: 4000, growth: 10),
           ]),
       MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Tilt abajo',
@@ -263,7 +274,7 @@ abstract final class Roster {
           name: 'Aéreo neutral (giro)', total: 32, landingLag: 5,
           autoCancelEarly: 3, autoCancelLate: 21,
           hitboxes: multiHit(firstFrame: 5, hits: 4, every: 3, x: 0, y: 24,
-              r: 14, damageEach: 15,
+              r: 14, damageEach: 15, linkHitstun: 16,
               last: const HitboxDef(start: 17, end: 19, x: 0, y: 24, r: 15,
                   damage: 40, angle: 50, baseKb: 2300, growth: 26,
                   group: 4))),

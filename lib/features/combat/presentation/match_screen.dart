@@ -128,6 +128,7 @@ class _MatchScreenState extends State<MatchScreen> {
     if (_dirty) {
       _dirty = false;
       _image?.dispose();
+      renderer.options.showTrajectory = training != null;
       _image = renderer.render(driver.state, driver.sim);
     }
     _fpsFrames++;
@@ -396,6 +397,19 @@ class _Hud extends StatelessWidget {
         ),
     ];
     final name = Text(right ? '${ch.name} P2' : 'P1 ${ch.name}', style: Px.t(10, pal.main));
+    // Contador de combo (del lado de quien pega) y aviso de counter.
+    final foe = s.fighters[1 - i];
+    final sinceHit = s.frame - foe.lastHitFrame;
+    final combo = foe.combo >= 2 && sinceHit < 70 && foe.lastHitDamage > 0;
+    final counter = s.frame - foe.counterFrame < 45;
+    final callouts = <Widget>[
+      if (combo)
+        Text('${foe.combo} HITS',
+            style: Px.t(sinceHit < 4 ? 22 : 18, Px.gold)),
+      if (combo)
+        Text('${foe.comboDamage ~/ 10} de daño', style: Px.t(9, Px.text)),
+      if (counter) Text('COUNTER', style: Px.t(16, Px.red)),
+    ];
     return Transform.translate(
       offset: Offset(shake, 0),
       child: Column(
@@ -421,6 +435,8 @@ class _Hud extends StatelessWidget {
                 ? [if (!training) ...pips, const SizedBox(width: 8), name]
                 : [name, const SizedBox(width: 8), if (!training) ...pips],
           ),
+          if (callouts.isNotEmpty) const SizedBox(height: 10),
+          ...callouts,
         ],
       ),
     );

@@ -530,4 +530,46 @@ void main() {
     }
     expect(maxY, greaterThan(10 * fx));
   });
+
+  test('wavedash fácil: salto + escudo + lado a la vez desliza intangible', () {
+    final (sim, s) = newMatch();
+    s.fighters[1].x = 200 * fx;
+    final f = s.fighters[0];
+    final x0 = f.x;
+    sim.step(s, Btn.jump | Btn.shield | Btn.right, 0);
+    var slid = false, intang = false;
+    for (var i = 0; i < 20; i++) {
+      sim.step(s, Btn.right, 0);
+      if (f.act == Act.land && f.vx > 0) {
+        slid = true;
+        intang = intang || sim.intangible(s, 0);
+      }
+    }
+    expect(slid, isTrue);
+    expect(intang, isTrue);
+    expect(f.grounded, isTrue);
+    expect(f.x - x0, greaterThan(25 * fx));
+  });
+
+  test('counter: pegarle mientras arranca su ataque da más hitstun', () {
+    int stunWith(bool counter) {
+      final (sim, s) = newMatch();
+      s.fighters[0].x = 0;
+      s.fighters[1].x = 24 * fx;
+      s.fighters[1].facing = -1;
+      if (counter) {
+        // El P2 arranca un fuerte (lento) y el P1 lo interrumpe con jab.
+        sim.step(s, Btn.weak, Btn.strong | Btn.left);
+      } else {
+        sim.step(s, Btn.weak, 0);
+      }
+      for (var i = 0; i < 12; i++) {
+        sim.step(s, 0, 0);
+        if (s.fighters[1].act == Act.hitstun) break;
+      }
+      if (counter) expect(s.fighters[1].counterFrame, greaterThan(0));
+      return s.fighters[1].hitstunLeft;
+    }
+    expect(stunWith(true), greaterThan(stunWith(false)));
+  });
 }

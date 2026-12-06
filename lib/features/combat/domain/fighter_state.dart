@@ -115,10 +115,16 @@ class FighterState {
   /// Para el entrenamiento y los efectos.
   int combo = 0;
   int lastHitFrame = -1000;
+
+  /// Cuadro del último counter recibido (golpe en el arranque).
+  int counterFrame = -1000;
   int lastHitX = 0, lastHitY = 0;
   int lastHitDamage = 0;
   int parryFrame = -1000;
   int techFrame = -1000;
+
+  /// Cuadro en que empezó la caída rápida (para la chispa).
+  int fastFallFrame = -1000;
   int doubleJumpFrame = -1000;
 
   static const int shieldMax = 500;
@@ -173,11 +179,13 @@ class FighterState {
     tapAge = o.tapAge;
     combo = o.combo;
     lastHitFrame = o.lastHitFrame;
+    counterFrame = o.counterFrame;
     lastHitX = o.lastHitX;
     lastHitY = o.lastHitY;
     lastHitDamage = o.lastHitDamage;
     parryFrame = o.parryFrame;
     techFrame = o.techFrame;
+    fastFallFrame = o.fastFallFrame;
     doubleJumpFrame = o.doubleJumpFrame;
   }
 
@@ -188,7 +196,7 @@ class FighterState {
         airDashUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,
-        invuln, parryWindow, parryLock, techWindow, techLock,
+        invuln, counterFrame, fastFallFrame, parryWindow, parryLock, techWindow, techLock,
         prevInput, buffer, bufferAge, tapDir, tapAge,
       ];
 }

@@ -35,6 +35,9 @@ class RenderOptions {
 
   /// Fondo liso (para revisar animaciones en las tiras).
   bool plain = false;
+
+  /// Trayectoria de lanzamiento (entrenamiento): se ve el efecto del DI.
+  bool showTrajectory = false;
 }
 
 /// Dibuja la partida en una imagen chica (pixel art real: 320×180, sin
@@ -62,6 +65,12 @@ class MatchRenderer {
   int _viewFrame = 0;
 
   double _camX = 0, _camY = 0;
+
+  /// Trayectoria prevista de cada luchador lanzado (solo vista): se
+  /// calcula una vez por golpe, al terminar el hitlag (con el DI ya
+  /// aplicado), simulando una copia del estado sin botones.
+  final List<List<Offset>> _path = [[], []];
+  final List<int> _pathHit = [-1, -1];
 
   /// Temblor de cámara de este cuadro (px).
   double _jolt = 0;
@@ -170,6 +179,7 @@ class MatchRenderer {
     }
     _projectiles(c, s);
     _effects(c, s, sim);
+    if (options.showTrajectory) _trajectories(c, s, sim);
     if (options.showBoxes) _boxes(c, s, sim);
     _offscreen(c, s);
     final pic = rec.endRecording();
@@ -356,13 +366,29 @@ class MatchRenderer {
         _smear(c, sk, anim.history, pal);
       }
     }
+    final intang = sim.intangible(s, i) && f.act != Act.ko;
+    // Esquiva / intangible: estela de fantasmas del color claro y el
+    // cuerpo translúcido (se lee «no me pegan», distinto del parry).
+    if (intang) {
+      for (var k = anim.history.length - 1; k >= 0; k--) {
+        final g = anim.history[k].points;
+        final ghost = _limb(
+            pal.light.withValues(alpha: 0.38 - k * 0.1), 5 * scale);
+        for (final (a, b) in _bones) {
+          c.drawLine(g[a], g[b], ghost);
+        }
+        c.drawCircle(g[Skeleton.head], 7 * scale,
+            _px(pal.light.withValues(alpha: 0.38 - k * 0.1)));
+      }
+    }
     anim.remember(sk, _viewFrame);
 
-    final intang = sim.intangible(s, i) && f.act != Act.ko;
-    final blink = intang && (s.frame ~/ 3).isEven;
     final hitFlash = s.frame - f.lastHitFrame < 3 && f.lastHitDamage > 0;
-    final main = hitFlash ? const Color(0xFFFFFFFF) : pal.main;
-    final dark = hitFlash ? const Color(0xFFDDDDDD) : pal.dark;
+    final alpha = intang ? 0.6 : 1.0;
+    final main = (hitFlash ? const Color(0xFFFFFFFF) : pal.main)
+        .withValues(alpha: alpha);
+    final dark = (hitFlash ? const Color(0xFFDDDDDD) : pal.dark)
+        .withValues(alpha: alpha);
     // Cuerpo de tubos gruesos de un solo color (lo de atrás apenas más
     // oscuro, para leer las piernas cruzadas).
     final limbW = 5 * scale;
@@ -412,8 +438,15 @@ class MatchRenderer {
     );
     // Puños: apenas más grandes que el tubo.
     c.drawCircle(p[Skeleton.handF], 3.2 * scale, _px(main));
-    if (blink) {
-      c.drawCircle(head, hr + 2, _line(const Color(0xCCFFFFFF), 1));
+    // Candado: tiene protección de re-agarre (no se lo puede agarrar).
+    if (f.regrabGuard > 0 && (f.regrabGuard > 20 || (s.frame ~/ 3).isEven)) {
+      final q = head + Offset(0, -hr - 9);
+      final lock = _px(const Color(0xFFFFFFFF));
+      c.drawRect(Rect.fromCenter(center: q + const Offset(0, 2), width: 7, height: 5), lock);
+      c.drawRect(Rect.fromLTWH(q.dx - 3, q.dy - 3, 1, 3), lock);
+      c.drawRect(Rect.fromLTWH(q.dx + 2, q.dy - 3, 1, 3), lock);
+      c.drawRect(Rect.fromLTWH(q.dx - 3, q.dy - 4, 6, 1), lock);
+      c.drawRect(Rect.fromLTWH(q.dx - 0.5, q.dy + 1, 1, 2), _px(const Color(0xFF1A1020)));
     }
 
     // Escudo.
@@ -565,34 +598,64 @@ class MatchRenderer {
           );
         }
       }
-      // Polvo: al hacer dash, aterrizar y saltar (sale del estado: sin
-      // partículas que guardar).
+      // Polvo: nubes redondas que crecen y se desvanecen al hacer dash,
+      // aterrizar, frenar, saltar y deslizar (sale del estado: sin
+      // partículas que guardar; el rollback no las rompe).
       final base = toScreen(f.x, f.y);
-      final dust = _px(const Color(0xAAE8D9C0));
-      if (f.act == Act.dash && f.actFrame < 10) {
-        final k = f.actFrame.toDouble();
-        c.drawRect(
-          Rect.fromCenter(
-            center: base + Offset(-f.facing * (6 + k), -2 - k / 3),
-            width: 5 - k / 3,
-            height: 4 - k / 4,
-          ),
-          dust,
-        );
+      void puff(Offset at, double age, double life, double size) {
+        if (age < 0 || age >= life) return;
+        final k = age / life;
+        c.drawCircle(at + Offset(0, -size * k * 0.8), size * (0.5 + k * 0.7),
+            _px(Color.fromRGBO(196, 200, 228, 0.75 * (1 - k))));
       }
-      if (f.act == Act.land && f.actFrame < 8) {
+      if (f.act == Act.dash) {
         final k = f.actFrame.toDouble();
+        puff(base + Offset(-f.facing * (5 + k * 0.6), -2), k, 14, 5);
+        puff(base + Offset(-f.facing * (10 + k * 0.9), -3), k - 2, 14, 4);
+      }
+      if (f.act == Act.run && f.actFrame % 8 < 6) {
+        final k = (f.actFrame % 8).toDouble();
+        puff(base + Offset(-f.facing * (4 + k), -1), k, 6, 3);
+      }
+      final speed = f.vx.abs() / fx;
+      if (f.grounded && speed > 1.4 &&
+          (f.act == Act.idle || f.act == Act.land || f.act == Act.walk)) {
+        // Frenada o deslizamiento (wavedash): estela de polvo en los pies.
+        final k = (s.frame % 4).toDouble();
+        final back = f.vx > 0 ? -1.0 : 1.0;
+        puff(base + Offset(back * (3 + k * 2), -1), k, 4, 3 + speed * 0.6);
+      }
+      if (f.act == Act.land) {
+        final k = f.actFrame.toDouble();
+        final big = 4 + f.timer * 0.35;
         for (final d in [-1.0, 1.0]) {
-          c.drawRect(
-            Rect.fromCenter(
-              center: base + Offset(d * (8 + k * 1.5), -1),
-              width: 4,
-              height: 3,
-            ),
-            dust,
-          );
+          puff(base + Offset(d * (6 + k * 1.6), -1), k, 14, big);
         }
       }
+      if (f.act == Act.air && f.actFrame < 12 && f.y < 30 * fx && f.vy > 0) {
+        puff(base + const Offset(0, -1), f.actFrame.toDouble(), 12, 5);
+      }
+      // Caída rápida: destello en el cuerpo (como en Melee).
+      final ffAge = s.frame - f.fastFallFrame;
+      if (ffAge >= 0 && ffAge < 8 && !f.grounded) {
+        final q = toScreen(f.x, f.y + 30 * fx);
+        final r = 3 + ffAge * 1.5;
+        final col = _line(Color.fromRGBO(255, 255, 255, 1 - ffAge / 8), 1);
+        c.drawLine(q + Offset(-r, 0), q + Offset(r, 0), col);
+        c.drawLine(q + Offset(0, -r * 1.4), q + Offset(0, r * 1.4), col);
+        c.drawLine(q + Offset(-r * 0.5, -r * 0.5), q + Offset(r * 0.5, r * 0.5), col);
+        c.drawLine(q + Offset(-r * 0.5, r * 0.5), q + Offset(r * 0.5, -r * 0.5), col);
+      }
+      if (f.fastFall && !f.grounded) {
+        // Rayas de velocidad arriba del cuerpo mientras cae rápido.
+        final q = toScreen(f.x, f.y + 56 * fx);
+        for (final dx in [-5.0, 0.0, 5.0]) {
+          final len = 6 + ((s.frame + dx.toInt()) % 3) * 2.0;
+          c.drawLine(q + Offset(dx, 0), q + Offset(dx, -len),
+              _line(const Color(0x88FFFFFF), 1));
+        }
+      }
+      final dust = _px(const Color(0xAAC4C8E4));
       // Rebote contra la pared: polvo y grietas de luz en la pared.
       final wAge = s.frame - f.wallFrame;
       if (wAge >= 0 && wAge < 14) {
@@ -619,6 +682,46 @@ class MatchRenderer {
           ),
           dust,
         );
+      }
+    }
+  }
+
+  /// Pares de huesos del esqueleto (para dibujar fantasmas).
+  static const List<(int, int)> _bones = [
+    (Skeleton.hip, Skeleton.neck),
+    (Skeleton.shoulder, Skeleton.elbowF), (Skeleton.elbowF, Skeleton.handF),
+    (Skeleton.shoulder, Skeleton.elbowB), (Skeleton.elbowB, Skeleton.handB),
+    (Skeleton.hip, Skeleton.kneeF), (Skeleton.kneeF, Skeleton.footF),
+    (Skeleton.hip, Skeleton.kneeB), (Skeleton.kneeB, Skeleton.footB),
+  ];
+
+  /// Trayectoria del lanzado (entrenamiento, como en *A Few Quick
+  /// Matches*): puntos amarillos de por dónde va a volar, ya con el DI.
+  void _trajectories(Canvas c, MatchState s, Simulation sim) {
+    for (var i = 0; i < 2; i++) {
+      final f = s.fighters[i];
+      final flying = f.act == Act.hitstun || f.act == Act.tumble;
+      if (!flying) {
+        _path[i].clear();
+        continue;
+      }
+      if (f.hitlag == 0 && _pathHit[i] != f.lastHitFrame) {
+        _pathHit[i] = f.lastHitFrame;
+        _path[i].clear();
+        final copy = s.copy();
+        for (var k = 0; k < 70; k++) {
+          sim.step(copy, 0, 0);
+          final g = copy.fighters[i];
+          _path[i].add(Offset(g.x.toDouble(), g.y.toDouble()));
+          if (g.grounded && k > 2) break;
+          if (g.act != Act.hitstun && g.act != Act.tumble) break;
+        }
+      }
+      final hdef = Roster.all[s.characters[i]].stats.height * fx ~/ 2;
+      for (var k = 1; k < _path[i].length; k += 2) {
+        final q = toScreen(_path[i][k].dx.round(), _path[i][k].dy.round() + hdef);
+        c.drawRect(Rect.fromCenter(center: q, width: 2, height: 2),
+            _px(const Color(0xDDFFE14D)));
       }
     }
   }
