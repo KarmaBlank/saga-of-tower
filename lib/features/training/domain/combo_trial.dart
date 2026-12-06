@@ -177,14 +177,12 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
           ]),
       ComboTrial('Chaingrab',
-          'Lanzá abajo y volvé a agarrarlo mientras sigue aturdido (hasta 3 agarres por combo; después aparece el candado).',
+          'Lanzá abajo y apenas te puedas mover, agarrá de nuevo sin moverte (queda aturdido ~11 cuadros). Hasta 3 agarres por combo; después aparece el candado. Contra rivales livianos: dash y agarre.',
           [
             ComboStep(MoveSlot.grab, Btn.grab),
             ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
-            ComboStep.dash(),
             ComboStep(MoveSlot.grab, Btn.grab),
             ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
-            ComboStep.dash(),
             ComboStep(MoveSlot.grab, Btn.grab),
             ComboStep.pummel(),
             ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
@@ -217,7 +215,7 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
           ]),
       ComboTrial('Agarre al aire',
-          'Lanzá arriba, débil arriba para levantarlo más, salto corto y aéreo arriba (juggle).',
+          'Lanzá arriba, débil arriba para levantarlo más, salto corto y aéreo neutral (juggle).',
           [
             ComboStep(MoveSlot.grab, Btn.grab),
             ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
@@ -238,10 +236,11 @@ abstract final class ComboTrials {
     ],
     'pompa': [
       ComboTrial('Arriba al aire',
-          'Agarre, lanzamiento arriba y, con salto corto, aéreo arriba.',
+          'Agarre, lanzamiento arriba, débil arriba y, con salto corto, aéreo arriba (juggle de abajo hacia arriba).',
           [
             ComboStep(MoveSlot.grab, Btn.grab),
             ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
             ComboStep.shortHop(),
             ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
           ]),
@@ -263,7 +262,7 @@ abstract final class ComboTrials {
   static const Map<String, List<String>> designedAgainst = {
     'kael': ['kael', 'brisa'],
     'brisa': ['kael', 'brisa'],
-    'pompa': ['brisa', 'pompa'],
+    'pompa': ['kael', 'brisa'],
   };
 }
 

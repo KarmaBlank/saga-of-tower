@@ -5,11 +5,31 @@ import 'package:saga_of_tower/features/combat/domain/input.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
 import 'package:saga_of_tower/features/combat/domain/move.dart';
 import 'package:saga_of_tower/features/combat/domain/simulation.dart';
+import 'package:saga_of_tower/features/combat/domain/stage.dart';
 import 'package:saga_of_tower/features/training/domain/dummy.dart';
 
 /// Arma una partida de entrenamiento (sin cuenta regresiva).
 (Simulation, MatchState) newMatch({MatchRules rules = MatchRules.practice}) {
   final sim = Simulation(rules: rules);
+  final s = MatchState();
+  sim.reset(s, 0, 0);
+  return (sim, s);
+}
+
+/// Escenario de prueba con plataformas (la Torre no tiene, pero el motor
+/// las admite).
+(Simulation, MatchState) platformMatch() {
+  final sim = Simulation(
+    rules: MatchRules.practice,
+    stage: const StageDef(
+      name: 'prueba',
+      wallLeft: -300,
+      wallRight: 300,
+      ceiling: 240,
+      spawnX: 80,
+      platforms: [PlatformDef(-170, -75, 56), PlatformDef(75, 170, 56)],
+    ),
+  );
   final s = MatchState();
   sim.reset(s, 0, 0);
   return (sim, s);
@@ -598,7 +618,7 @@ void main() {
   });
 
   test('plataformas: se atraviesan subiendo, se aterriza arriba y abajo baja', () {
-    final (sim, s) = newMatch();
+    final (sim, s) = platformMatch();
     final f = s.fighters[0];
     final p = sim.stage.platforms[0];
     f.x = (p.left + p.right) ~/ 2 * fx;
@@ -617,7 +637,7 @@ void main() {
   });
 
   test('plataformas: caminando por el borde se cae', () {
-    final (sim, s) = newMatch();
+    final (sim, s) = platformMatch();
     final f = s.fighters[0];
     final p = sim.stage.platforms[1];
     s.fighters[1].x = 60 * fx;
@@ -666,5 +686,45 @@ void main() {
     final n = restFrames(sim, s);
     expect(s.fighters[1].hp, hp0);
     expect(n, greaterThanOrEqualTo(195));
+  });
+
+  test('dash dance: el stick al otro lado durante el dash lo da vuelta ya', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    s.fighters[1].x = 200 * fx;
+    sim.step(s, Btn.right | Btn.run, 0);
+    run(sim, s, 3, Btn.right | Btn.run);
+    expect(f.act, Act.dash);
+    expect(f.vx, greaterThan(0));
+    sim.step(s, Btn.left | Btn.run, 0);
+    expect(f.act, Act.dash);
+    expect(f.vx, lessThan(0));
+    sim.step(s, Btn.right | Btn.run, 0);
+    expect(f.vx, greaterThan(0));
+  });
+
+  test('SDI: tocar el stick durante el congelamiento corre al golpeado', () {
+    double moved(List<int> taps) {
+      final (sim, s) = newMatch();
+      s.fighters[0].x = 0;
+      s.fighters[1].x = 24 * fx;
+      final d = s.fighters[1];
+      sim.step(s, Btn.strong | Btn.right, 0);
+      var guard = 0;
+      while (d.hitlag == 0 && guard++ < 40) {
+        sim.step(s, 0, 0);
+      }
+      final x0 = d.x;
+      for (final tap in taps) {
+        sim.step(s, 0, tap);
+      }
+      return (d.x - x0) / fx;
+    }
+
+    // Sin tocar: no se mueve durante el congelamiento.
+    final still = moved([0, 0, 0, 0]);
+    // Tres toques nuevos hacia arriba-izquierda alternando con neutro.
+    final sdi = moved([Btn.left, 0, Btn.left, 0]);
+    expect(sdi, lessThan(still - 5));
   });
 }

@@ -9,3 +9,4 @@
 | [animacion.md](animacion.md) | Borrador |
 | [distribucion.md](distribucion.md) | Borrador |
 | [cpu.md](cpu.md) | Borrador |
+| [audio.md](audio.md) | Borrador |

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/ui/pixel_ui.dart';
+import '../../audio/data/hit_sfx.dart';
 import '../../input/data/input_hub.dart';
 import '../../online/application/rollback_drivers.dart';
 import '../../training/domain/dummy.dart';
@@ -130,6 +131,7 @@ class _MatchScreenState extends State<MatchScreen> {
       _image?.dispose();
       renderer.options.showTrajectory = training != null;
       _image = renderer.render(driver.state, driver.sim);
+      HitSfx.instance.watch(driver.state);
     }
     _fpsFrames++;
     if (_fpsClock.elapsedMilliseconds >= 1000) {
@@ -355,17 +357,18 @@ class _Hud extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: _side(s, 0, training)),
           const SizedBox(width: 10),
+          // Alto fijo: dentro de la fila el Center se estiraba hasta el
+          // fondo de la pantalla y el reloj tapaba el medio.
           Container(
             width: 74,
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            height: 40,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: const Color(0xCC140C1C),
               border: Border.all(color: Px.gold, width: 3),
             ),
-            child: Center(
-              child: Text(training ? '∞' : '$secs',
-                  style: Px.t(24, secs <= 10 && !training ? Px.red : Px.gold)),
-            ),
+            child: Text(training ? '∞' : '$secs',
+                style: Px.t(24, secs <= 10 && !training ? Px.red : Px.gold)),
           ),
           const SizedBox(width: 10),
           Expanded(child: _side(s, 1, training)),

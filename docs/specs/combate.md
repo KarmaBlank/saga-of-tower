@@ -41,26 +41,18 @@ siguiente golpe en el congelamiento).
 ## 4. Escenario
 
 `StageDef.tower`: arena de 600 px (paredes en x = ±300), piso plano en
-y = 0 de pared a pared y techo a 240 px. **Sin orillas ni zonas de KO**;
-sí hay **plataformas** (`PlatformDef`, atravesables desde abajo):
-
-| Plataforma | De x | A x | Altura |
-|---|---|---|---|
-| Izquierda | −170 | −75 | 56 |
-| Derecha | 75 | 170 | 56 |
-| Arriba | −50 | 50 | 108 |
-
-- Se aterriza en una plataforma solo **cayendo desde arriba**.
-- **Bajar**: mantener abajo **5 cuadros** parado, caminando, corriendo,
-  agachado o aterrizando (abajo tocado una vez = agacharse; el fast fall
-  sigue en el aire).
-- **Borde**: caminando, corriendo o en dash se cae de la plataforma; con
-  ataques, rodadas, escudo o en el suelo tirado se queda en el borde.
-- Agarres y lanzamientos ocurren en la plataforma del que agarra.
+y = 0 de pared a pared y techo a 240 px. **Sin plataformas, sin orillas y
+sin zonas de KO.** (El motor admite plataformas atravesables, `PlatformDef`,
+con bajada manteniendo abajo 5 cuadros; la Torre no tiene y solo las usa
+un escenario de prueba.)
 
 - **Paredes**: nadie las atraviesa. Quien va en tumble y llega a la pared
   a más de 2,5 px/cuadro **rebota** (55 % de la velocidad, 4 cuadros de
-  impacto): extiende combos en la esquina.
+  impacto): extiende combos en la esquina. **Tech en pared**: si el
+  lanzado apretó escudo a tiempo (la misma ventana de 20 cuadros del tech
+  de piso), en vez de rebotar se pega a la pared y queda en el aire,
+  **intangible 20 cuadros**; con salto mantenido sale impulsado hacia
+  afuera. Así nadie queda rebotando siempre hacia el mismo lado.
 - **Esquina**: el arrinconado no se mueve; el empuje entre luchadores
   mueve al otro.
 - **Bordes de la cámara**: los luchadores no se separan más de **270 px**
@@ -73,9 +65,11 @@ sí hay **plataformas** (`PlatformDef`, atravesables desde abajo):
 |---|---|
 | Saltos | **2** (suelo + 1 en el aire; Pompa tiene 5 en el aire, `airJumps`). |
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
-| Mirada | **mira al rival** en el suelo (como un juego de pelea clásico). En el aire **mantiene la orientación del salto** y se da vuelta al caer o con el doble salto: pasar por encima es un **cross-up** (el aéreo pega por detrás). No hay aéreo atrás: atrás + ataque en el aire es el neutral |
+| Mirada | **mira al rival** en el suelo (como un juego de pelea clásico). En el aire **mantiene la orientación del salto**: pasar por encima es un **cross-up** (el aéreo pega por detrás). **Al tocar el suelo se da vuelta al instante** hacia el rival (también durante el lag de aterrizaje), igual que en los juegos de pelea 2D; también con el doble salto, al levantarse y en el tech en el sitio. No hay aéreo atrás: atrás + ataque en el aire es el neutral |
 | Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque. **Inercia**: caminar y correr aceleran (0,26 px/cuadro²) y al revertir patina con la fricción del piso |
 | Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
+| Dash dance | durante el dash, el stick al fondo hacia el otro lado arranca **al instante** un dash nuevo para ese lado (adelante / paso atrás), como en Melee |
+| Peso (Kael) | gravedad 0,42 px/cuadro², caída máx. 6,0 (rápida 8,4), salto 8,2 / corto 5,2 / doble 7,6. Salto completo ≈ 40 cuadros, corto ≈ 25. **Se cae más rápido de lo que se sube** (como en Melee y Rivals); antes caía a 4,2 y se sentía «globo» |
 | Esquiva / dash aéreo | **escudo + dirección** en el aire: dash intangible (cuadros 2-10) en esa de las 8 direcciones, sin gravedad. **Escudo solo**: esquiva en el sitio (intangible 3-18). **1 por salto** (entre las dos); se recupera al tocar suelo o recibir golpe. El botón de dash en el aire hace lo mismo (sin dirección: adelante) |
 | Control aéreo | **con peso**: acelera 0,21 px/cuadro² (máximo en ~14 cuadros) y frena 0,07 al soltar el stick (~40 cuadros); cambiar de dirección acelera ×1,5. Los aéreos se pueden mover mientras salen |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
@@ -112,18 +106,25 @@ un juggle; abajo lo deja cerca para seguir en el suelo.
 
 - **Pummel**: débil o fuerte sujetando = golpe de 2 de daño (16 cuadros;
   vuelve a contar el tiempo de sujetar).
+- **Lanzamiento abajo**: deja al rival a ~28 px, en el suelo, con **10
+  cuadros extra de hitstun**: contra pesos medios hay ~11 cuadros para
+  volver a agarrar **sin moverse**; contra livianos (Pompa) se desliza más
+  lejos pero queda más aturdido: dash y agarre.
 - **Chaingrab**: agarrar a alguien que sigue en hitstun (p. ej. tras un
-  lanzamiento abajo + dash) cuenta como re-agarre del mismo combo
+  lanzamiento abajo) cuenta como re-agarre del mismo combo
   (`grabChain`). Se puede encadenar hasta **3 agarres por combo**
   (`maxChainGrabs`).
 - **Protección de re-agarre** (como en *Rivals of Aether 2*): al ser
   lanzado o soltarse **del tercer agarre** queda **75 cuadros** sin poder
   ser agarrado (`regrabGuard`, candado sobre la cabeza).
 
-### 6.2 Sin cancels
+### 6.2 Cancels
 
 Un ataque no se cancela en otro (solo el jab se repite desde el cuadro
-10). Para encadenar, el siguiente golpe tiene que salir **antes de que
+10). **Excepción, combos aéreos** (como en los juegos de pelea 2D): un
+aéreo, tilt arriba o fuerte arriba que **conectó** (el rival está en
+hitstun) se cancela con **salto**: en el suelo pasa al jump squat; en el
+aire gasta el salto doble. Sirve para perseguir hacia arriba. Para el resto, el siguiente golpe tiene que salir **antes de que
 termine el hitstun**: ataques rápidos, acercarse corriendo, salto corto +
 aéreo + caída rápida para aterrizar dentro del autocancel, y juggles
 sobre el rival en el aire.
@@ -142,6 +143,14 @@ sobre el rival en el aire.
 - **DI**: al terminar el hitlag, la dirección mantenida desvía el ángulo
   hasta **15°** (seno de la diferencia). En el entrenamiento se dibuja la
   trayectoria del lanzado (puntos amarillos), ya con el DI aplicado.
+- **SDI** (como en Melee): durante el congelamiento del impacto, cada
+  toque **nuevo** del stick (dirección distinta a la del cuadro anterior)
+  corre al golpeado **3 px** en esa dirección. Mantener no hace nada.
+  Sirve para salirse de los multi-golpes y escapar de combos.
+- **Gravedad de juggle**: el golpeado en el aire, mientras dura el
+  hitstun, cae con el **75 %** de su gravedad y el **80 %** de su caída
+  máxima: los juggles de abajo hacia arriba salen aunque el movimiento
+  normal pese.
 - **Tumble**: empuje ≥ 4 px/cuadro. Al terminar el hitstun en el aire se
   puede actuar (saltar, atacar, dash); el escudo NO esquiva: sirve para
   tecnear.
@@ -167,7 +176,7 @@ sobre el rival en el aire.
 - **Contador de combo**: del lado de quien pega, «N HITS» y el daño del
   combo.
 - **Lanzamiento abajo**: arrastra al rival por el piso hacia adelante
-  (sigue en el suelo): dash y re-agarrar (chaingrab) o seguir con un tilt.
+  (sigue en el suelo): re-agarrar (chaingrab) o seguir con un tilt.
 - **Daño fijo** (`fixedDamage`): el golpe ignora el escalado de combo
   (Descanso de Pompa).
 - **Protección de re-agarre**: se ve un candado sobre la cabeza.
@@ -211,6 +220,7 @@ puede hacer otra cosa.
 | Dash aéreo (escudo + dir) | `airDashFrames` | 2-10 | al terminar |
 | Tech en el sitio | 26 | 1-20 | 27 |
 | Tech rodando | 40 | 1-20 | 41 |
+| Tech en pared | — | 20 | ya (en el aire) |
 | Levantarse | 30 | 1-22 | 31 (escudo ya en el 31: parry posible) |
 | Levantarse rodando | 36 | 1-22 | 37 |
 | Levantada forzada (jab reset) | 30 | **no** | 31 |
@@ -225,7 +235,7 @@ salto, fuerte arriba, especial arriba): esa es la ventaja de defender.
 
 ### 10.1 Pompa (la que canta y duerme)
 
-Liviana (peso 65), flotante (gravedad 0,2 px/cuadro², caída máx. 2,8 px/cuadro), **5 saltos en el
+Liviana (peso 65), flotante a propósito (gravedad 0,24 px/cuadro², caída máx. 3,2 px/cuadro), **5 saltos en el
 aire** y el mejor control aéreo (0,30). Muy buena para presionar por aire,
 mala para aguantar golpes.
 

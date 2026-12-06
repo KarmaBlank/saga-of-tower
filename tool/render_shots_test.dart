@@ -49,6 +49,29 @@ void main() {
       }
       await shot('03_impacto_cajas');
       r.options.showBoxes = false;
+      // Feedback de golpe: impacto (congelamiento) y estela del lanzado.
+      sim.reset(s, 0, 1);
+      for (var i = 0; i < 40; i++) {
+        sim.step(s, Btn.right, Btn.left);
+        r.render(s, sim).dispose();
+      }
+      sim.step(s, Btn.strong | Btn.right, 0);
+      var guard = 0;
+      while (s.fighters[1].lastHitFrame != s.frame && guard++ < 40) {
+        sim.step(s, 0, 0);
+        r.render(s, sim).dispose();
+      }
+      await shot('05_impacto');
+      for (var i = 0; i < 4; i++) {
+        sim.step(s, 0, 0);
+        r.render(s, sim).dispose();
+      }
+      await shot('06_impacto_4');
+      for (var i = 0; i < 16; i++) {
+        sim.step(s, 0, 0);
+        r.render(s, sim).dispose();
+      }
+      await shot('07_lanzado');
       for (var t = 0; t < 400; t++) {
         sim.step(s, cpuA.cpuInput(s, 0), cpuB.cpuInput(s, 1));
         if (t % 100 == 99) await shot('04_cpu_$t');

@@ -114,6 +114,7 @@ class Simulation {
       final f = s.fighters[i];
       _buffer(f, inputs[i]);
       if (f.hitlag > 0) {
+        _sdi(s, i, inputs[i]);
         f.hitlag--;
         if (f.hitlag == 0 && (f.pendingKb != 0 || f.pendingAutolink)) {
           _launch(f, inputs[i]);
@@ -298,6 +299,22 @@ class Simulation {
           return;
         }
         if (m.slot.isThrow) _throwHits(s, i, m);
+        // Combo aéreo (como en los juegos de pelea 2D): un aéreo o un
+        // launcher (tilt / fuerte arriba) que CONECTÓ se cancela en salto
+        // para perseguir hacia arriba. En el aire gasta el salto doble.
+        if (f.hitMask != 0 && _pressed(f, Btn.jump) && _jumpCancels(m)) {
+          final foe = s.fighters[1 - i];
+          final hit = foe.act == Act.hitstun || foe.act == Act.tumble;
+          if (hit && f.grounded) {
+            f.buffer = 0;
+            _enter(f, Act.jumpSquat);
+            return;
+          }
+          if (hit && !f.grounded && f.jumpsLeft > 0) {
+            _doubleJump(s, i, input);
+            return;
+          }
+        }
         if (f.grounded) {
           f.vx = towardZero(f.vx, st.groundFriction);
         } else if (m.allowDrift) {
@@ -366,6 +383,7 @@ class Simulation {
       case Act.shieldDrop:
       case Act.land:
       case Act.parried:
+        if (f.act == Act.land && f.grounded) _faceFoe(s, i);
         f.vx = towardZero(f.vx, st.groundFriction);
         if (!f.grounded) _drift(f, st, input);
         if (f.actFrame > f.timer) {
@@ -416,6 +434,7 @@ class Simulation {
           } else if (dy > 0 || _pressed(f, Btn.jump | Btn.shield) ||
               f.actFrame > 150) {
             f.buffer = 0;
+            _faceFoe(s, i);
             _enter(f, Act.getup);
           }
         }
@@ -483,6 +502,13 @@ class Simulation {
       return true;
     }
     if (f.act == Act.dash) {
+      // Dash dance (como en Melee): durante el dash, el stick al fondo
+      // hacia el otro lado arranca al instante un dash nuevo para ese lado
+      // (hacia el rival corre, hacia atrás es el paso atrás).
+      final cur = f.timer == 0 ? f.facing : -f.facing;
+      if (dx == -cur && (_held(input, Btn.run) || doubleTap)) {
+        _enter(f, Act.dash, dx == f.facing ? 0 : 1);
+      }
       f.vx = f.timer == 0 ? f.facing * st.dash : -f.facing * st.dash * 85 ~/ 100;
       return false;
     }
@@ -561,6 +587,9 @@ class Simulation {
     if (dx == f.facing) return MoveSlot.fair;
     return MoveSlot.nair;
   }
+
+  static bool _jumpCancels(MoveDef m) =>
+      m.isAerial || m.slot == MoveSlot.utilt || m.slot == MoveSlot.ustrong;
 
   void _doubleJump(MatchState s, int i, int input) {
     final f = s.fighters[i];
@@ -845,8 +874,14 @@ class Simulation {
       if (f.act == Act.attack) {
         g = g * c.move(f.moveSlot!).gravityScale ~/ 100;
       }
+      // Gravedad de juggle: el golpeado en el aire cae más lento mientras
+      // dura el hitstun (como en los juegos de pelea 2D), así los combos
+      // de abajo hacia arriba salen aunque el movimiento normal pese.
+      final juggled = f.act == Act.hitstun;
+      if (juggled) g = g * juggleGravityPct ~/ 100;
       f.vy -= g;
-      final maxFall = f.fastFall ? st.fastFall : st.maxFall;
+      var maxFall = f.fastFall ? st.fastFall : st.maxFall;
+      if (juggled) maxFall = maxFall * juggleFallPct ~/ 100;
       if (f.vy < -maxFall) f.vy = -maxFall;
     }
 
@@ -954,7 +989,28 @@ class Simulation {
       f.x = side < 0 ? minX : maxX;
       final launched = f.act == Act.tumble ||
           (f.act == Act.hitstun && f.tumble);
-      if (launched && !f.grounded && side * f.lvx > wallBounceSpeed) {
+      if (launched && !f.grounded && f.techWindow > 0 && f.hp > 0) {
+        // Tech en pared (como en Melee): con el escudo a tiempo se pega a
+        // la pared intangible en vez de rebotar; con salto mantenido sale
+        // impulsado hacia afuera (wall-jump tech).
+        f
+          ..techWindow = 0
+          ..techFrame = s.frame
+          ..wallFrame = s.frame
+          ..hitstunLeft = 0
+          ..tumble = false
+          ..lvx = 0
+          ..lvy = 0
+          ..vx = 0
+          ..vy = 0
+          ..invuln = wallTechInvuln;
+        _enter(f, Act.air);
+        if (f.prevInput & Btn.jump != 0) {
+          f
+            ..vx = -side * 2600
+            ..vy = st.doubleJump * 3 ~/ 4;
+        }
+      } else if (launched && !f.grounded && side * f.lvx > wallBounceSpeed) {
         f
           ..lvx = -f.lvx * 55 ~/ 100
           ..vx = 0
@@ -1011,6 +1067,7 @@ class Simulation {
         f.techWindow = 0;
         f.techFrame = s.frame;
         if (dx == 0) {
+          _faceFoe(s, i);
           _enter(f, Act.tech);
         } else {
           f.facing = -dx;
@@ -1023,6 +1080,7 @@ class Simulation {
       }
     }
 
+    final wasAir = f.act;
     switch (f.act) {
       case Act.hitstun:
         if (f.tumble) {
@@ -1059,6 +1117,9 @@ class Simulation {
       default:
         break;
     }
+    // Cross-up como en los juegos de pelea 2D: en el aire se mantiene la
+    // orientación, pero al tocar el suelo se da vuelta hacia el rival.
+    if (f.act == Act.land && wasAir != Act.hitstun) _faceFoe(s, i);
   }
 
   // ==================================================================
@@ -1202,6 +1263,32 @@ class Simulation {
   /// Cuadros extra de hitstun de un counter (golpear en el arranque de
   /// un ataque del rival).
   static const int counterHitstun = 10;
+
+  /// SDI (Smash DI, como en Melee): durante el congelamiento del golpe,
+  /// cada toque NUEVO del stick (dirección distinta a la del cuadro
+  /// anterior) corre al golpeado unos píxeles en esa dirección: sirve para
+  /// salirse de los multi-golpes o de un combo. Mantener no hace nada.
+  static const int sdiDist = 3 * fx;
+
+  void _sdi(MatchState s, int i, int input) {
+    final f = s.fighters[i];
+    if (f.act != Act.hitstun || f.hp <= 0) return;
+    final dx = Btn.dx(input), dy = Btn.dy(input);
+    if (dx == 0 && dy == 0) return;
+    if (dx == Btn.dx(f.prevInput) && dy == Btn.dy(f.prevInput)) return;
+    f.x += dx * sdiDist;
+    if (!f.grounded || dy > 0) {
+      f.y = math.max(0, f.y + dy * sdiDist);
+      if (f.y > 0) f.grounded = false;
+    }
+    _walls(s, i);
+  }
+
+  /// Gravedad y caída máxima del golpeado en hitstun (porcentaje).
+  static const int juggleGravityPct = 75, juggleFallPct = 80;
+
+  /// Intangibilidad del tech en pared.
+  static const int wallTechInvuln = 20;
 
   static int hitlagFor(int damage) => clampInt(3 + damage ~/ 30, 3, 20);
 

@@ -60,6 +60,11 @@ class MatchRenderer {
   static const double maxRise = 110;
 
   final List<StickAnimator> _anim = [StickAnimator(), StickAnimator()];
+
+  /// Estela de humo del lanzado (posiciones de pantalla del mundo y cuadro
+  /// en que se dejó cada nube). Solo vista: si el rollback salta, se
+  /// borra sola al envejecer.
+  final List<List<(int, int, int)>> _trail = [[], []];
   ui.Image? _far, _near;
   final RenderOptions options = RenderOptions();
   int _viewFrame = 0;
@@ -130,17 +135,24 @@ class MatchRenderer {
       rec,
       Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
     );
-    // Temblor de cámara en los golpes fuertes (solo vista).
-    var shake = 0.0;
+    // Temblor de cámara según el golpe (solo vista): desde los medianos,
+    // dura el congelamiento del impacto y unos cuadros más, y en los
+    // fuertes también sacude en vertical.
+    var shake = 0.0, shakeY = 0.0;
     for (final f in s.fighters) {
       final age = s.frame - f.lastHitFrame;
-      if (age >= 0 && age < 10 && f.lastHitDamage >= 80) {
-        shake = math.max(shake, f.lastHitDamage / 40 * (1 - age / 10));
+      final life = Simulation.hitlagFor(f.lastHitDamage) + 6;
+      if (age >= 0 && age < life && f.lastHitDamage >= 40) {
+        final a = f.lastHitDamage / 28 * (1 - age / life);
+        shake = math.max(shake, a);
+        if (f.lastHitDamage >= 100) shakeY = math.max(shakeY, a * 0.6);
       }
     }
-    final jolt = shake == 0 ? 0.0 : ((s.frame & 1) == 0 ? shake : -shake);
-    _jolt = jolt.roundToDouble();
-    final cx = (_camX + _jolt).roundToDouble(), cy = _camY.roundToDouble();
+    final odd = (s.frame & 1) == 0;
+    _jolt = (odd ? shake : -shake).roundToDouble();
+    final joltY = ((s.frame & 2) == 0 ? shakeY : -shakeY).roundToDouble();
+    final cx = (_camX + _jolt).roundToDouble(),
+        cy = (_camY + joltY).roundToDouble();
     if (options.plain) {
       c.drawRect(
         Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
@@ -180,6 +192,14 @@ class MatchRenderer {
     }
     _projectiles(c, s);
     _effects(c, s, sim);
+    // Golpe fuerte: destello blanco de pantalla en el primer cuadro.
+    for (final f in s.fighters) {
+      final age = s.frame - f.lastHitFrame;
+      if (age >= 0 && age < 2 && f.lastHitDamage >= 120) {
+        c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+            _px(Color.fromRGBO(255, 255, 255, age == 0 ? 0.35 : 0.15)));
+      }
+    }
     if (options.showTrajectory) _trajectories(c, s, sim);
     if (options.showBoxes) _boxes(c, s, sim);
     _offscreen(c, s);
@@ -594,6 +614,23 @@ class MatchRenderer {
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
       final age = s.frame - f.lastHitFrame;
+      final lag = Simulation.hitlagFor(f.lastHitDamage);
+      if (age >= 0 && age < lag + 1 && f.lastHitDamage > 0) {
+        // Impacto: durante el congelamiento, una estrella maciza blanca
+        // (contorno dorado) del tamaño del golpe; es lo que «se siente».
+        final center = toScreen(f.lastHitX, f.lastHitY);
+        final r = (5 + f.lastHitDamage / 15) * (age < 2 ? 1.15 : 1.0);
+        final star = Path();
+        for (var k = 0; k < 16; k++) {
+          final a = k * math.pi / 8 + 0.2;
+          final rr = k.isEven ? r : r * 0.42;
+          final pt = center + Offset(math.cos(a), math.sin(a)) * rr;
+          k == 0 ? star.moveTo(pt.dx, pt.dy) : star.lineTo(pt.dx, pt.dy);
+        }
+        star.close();
+        c.drawPath(star, _px(const Color(0xFFFFD34D)));
+        c.drawCircle(center, r * 0.42, _px(const Color(0xFFFFFFFF)));
+      }
       if (age >= 0 && age < 12) {
         // Chispa de golpe: rayos que crecen según el daño.
         final center = toScreen(f.lastHitX, f.lastHitY);
@@ -612,6 +649,23 @@ class MatchRenderer {
             _line(col, age < 4 ? 2 : 1),
           );
         }
+      }
+      // Estela de humo del lanzado: una nube cada 3 cuadros mientras vuela
+      // rápido después de un golpe; se desvanecen en 24 cuadros.
+      final trail = _trail[i];
+      trail.removeWhere((e) => s.frame - e.$3 >= 24 || s.frame < e.$3);
+      final fly = math.sqrt(f.vx.toDouble() * f.vx + f.vy.toDouble() * f.vy);
+      if ((f.act == Act.hitstun || f.act == Act.tumble) &&
+          f.hitlag == 0 &&
+          fly > 3800 &&
+          s.frame % 3 == 0 &&
+          (trail.isEmpty || trail.last.$3 != s.frame)) {
+        trail.add((f.x, f.y + 22 * fx, s.frame));
+      }
+      for (final (x, y, born) in trail) {
+        final k = (s.frame - born) / 24;
+        c.drawCircle(toScreen(x, y) + Offset(0, -k * 4), 3 + k * 5,
+            _px(Color.fromRGBO(220, 220, 236, 0.55 * (1 - k))));
       }
       final pAge = s.frame - f.parryFrame;
       if (pAge >= 0 && pAge < 16) {

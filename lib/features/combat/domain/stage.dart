@@ -7,7 +7,8 @@ class PlatformDef {
 
 /// El escenario (docs/specs/combate.md §4): una arena cerrada, como en los
 /// juegos de pelea clásicos. Piso en y = 0, una pared a cada lado, un
-/// techo y plataformas que se atraviesan. Sin orillas: nadie sale de la
+/// techo (el motor admite plataformas que se atraviesan, pero la Torre no
+/// tiene). Sin orillas: nadie sale de la
 /// arena, se gana bajando la barra de vida. Coordenadas en píxeles del
 /// mundo, y hacia arriba.
 class StageDef {
@@ -46,12 +47,6 @@ class StageDef {
     wallRight: 300,
     ceiling: 240,
     spawnX: 80,
-    // Dos a los lados (salto completo) y una arriba al centro (doble
-    // salto), como un campo de batalla.
-    platforms: [
-      PlatformDef(-170, -75, 56),
-      PlatformDef(75, 170, 56),
-      PlatformDef(-50, 50, 108),
-    ],
+    // Sin plataformas (decisión de diseño): solo piso, paredes y techo.
   );
 }

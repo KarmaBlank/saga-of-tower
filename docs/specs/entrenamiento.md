@@ -48,9 +48,9 @@ El entrenamiento abre en el reto 1; F11 / pausa cambia de reto.
 timing; cualquier botón la corta. Cada reto tiene una prueba que lo
 completa contra los muñecos para los que fue pensado
 (`ComboTrials.designedAgainst`: los combos dependen del peso y el tamaño
-del rival; Kael y Brisa contra Kael y Brisa, Pompa contra Brisa y Pompa)
+del rival; los tres contra Kael y Brisa)
 (`combo_trial_test.dart`). Retos destacados: **Chaingrab** de Kael
-(agarre, abajo, dash, agarre… tres veces, pummel y arriba) y **Nana y
+(agarre, abajo, agarre sin moverse… tres veces, pummel y arriba) y **Nana y
 Descanso** de Pompa (Nana aturde, dash, Descanso). El muñeco
 no actúa durante un reto.
 

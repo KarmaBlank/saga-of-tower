@@ -77,7 +77,9 @@ abstract final class Roster {
               HitboxDef(start: 10, end: 10, x: 0, y: 0, r: 1, damage: 60,
                   // Lo arrastra por el piso hacia adelante (sigue en el suelo:
               // dash y re-agarre si hiciste pummel, o tilt).
-              angle: 0, baseKb: 2600 * power ~/ 100, growth: 8),
+              angle: 0, baseKb: 2200 * power ~/ 100, growth: 6,
+              // Margen para re-agarrar a mano (chaingrab): ~20 cuadros.
+              hitstunBonus: 10),
             ]),
       };
 
@@ -220,9 +222,9 @@ abstract final class Roster {
     name: 'BRISA',
     title: 'La que no toca el suelo',
     stats: const FighterStats(walk: 1900, dash: 4000, run: 3600,
-        dashFrames: 10, gravity: 300, fullJump: 7000, shortHop: 4400,
-        doubleJump: 7000, airMax: 2800, airAccel: 250, weight: 85,
-        airDash: 5600, height: 48, width: 16, maxFall: 3900, fastFall: 6000),
+        dashFrames: 10, gravity: 400, fullJump: 8000, shortHop: 5000,
+        doubleJump: 7800, airMax: 2800, airAccel: 250, weight: 85,
+        airDash: 5600, height: 48, width: 16, maxFall: 5600, fastFall: 8000),
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 14,
           hitboxes: [
@@ -357,9 +359,9 @@ abstract final class Roster {
     name: 'POMPA',
     title: 'La que canta y duerme',
     stats: const FighterStats(walk: 1300, dash: 3000, run: 2600,
-        dashFrames: 12, gravity: 200, fullJump: 6000, shortHop: 3800,
-        doubleJump: 5200, airMax: 3000, airAccel: 300, airFriction: 60,
-        weight: 65, maxFall: 2800, fastFall: 4400, airDash: 4600,
+        dashFrames: 12, gravity: 240, fullJump: 6600, shortHop: 4200,
+        doubleJump: 5600, airMax: 3000, airAccel: 300, airFriction: 60,
+        weight: 65, maxFall: 3200, fastFall: 5200, airDash: 4600,
         height: 40, width: 18, airJumps: 5),
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 16,

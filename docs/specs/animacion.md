@@ -73,8 +73,23 @@ intangible**: cuerpo translúcido y estela de fantasmas del color claro
 (no un anillo: no se confunde con el parry). **Caída rápida**: destello
 en el cuerpo al empezar y rayas de velocidad mientras dura. **Candado**
 sobre la cabeza con protección de re-agarre. **Zzz** sobre Pompa mientras
-duerme el Descanso. **Plataformas**: tabla con borde claro arriba; la
-sombra de cada luchador cae en la superficie que tiene debajo.
+duerme el Descanso.
+
+**Feedback del golpe** (lo que hace que un golpe «se sienta»):
+
+- **Estrella de impacto**: durante todo el congelamiento del golpe, una
+  estrella maciza dorada con centro blanco en el punto de contacto, de
+  radio `5 + daño/15` px (los primeros 2 cuadros un 15 % más grande).
+  Después salen los rayos de la chispa.
+- **Temblor de cámara** desde los golpes medianos (daño ≥ 4): amplitud
+  `daño/28` px durante el congelamiento + 6 cuadros, decreciendo; los
+  fuertes (≥ 10) también sacuden en vertical.
+- **Destello de pantalla**: golpes fuertes (≥ 12 de daño) ponen la
+  pantalla blanca al 35 % y 15 % los 2 primeros cuadros.
+- **Estela de humo** del lanzado: mientras vuela rápido (> 3,8 px/cuadro)
+  en hitstun o tumble, deja una nube cada 3 cuadros que sube y se
+  desvanece en 24.
+- **Sonido** (ver `audio.md`).
 Todo derivado del estado (no hay partículas que guardar).
 
 ## 5. Cámara
