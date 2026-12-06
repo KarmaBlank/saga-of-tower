@@ -760,4 +760,45 @@ void main() {
     expect(s.fighters[0].meter, greaterThan(0));
     expect(s.fighters[1].meter, greaterThan(0));
   });
+
+  test('aéreo fuerte: fuerte en el aire sale el remate, débil el normal', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    s.fighters[1].x = 200 * fx;
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 8, Btn.jump);
+    sim.step(s, Btn.strong | Btn.up, 0);
+    expect(f.moveSlot, MoveSlot.uairStrong);
+    final (sim2, s2) = newMatch();
+    s2.fighters[1].x = 200 * fx;
+    sim2.step(s2, Btn.jump, 0);
+    run(sim2, s2, 8, Btn.jump);
+    sim2.step(s2, Btn.weak | Btn.up, 0);
+    expect(s2.fighters[0].moveSlot, MoveSlot.uair);
+  });
+
+  test('cadena aérea: un aéreo que conecta se cancela en otro', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    a
+      ..x = 0
+      ..y = 80 * fx
+      ..grounded = false
+      ..act = Act.air;
+    d
+      ..x = 16 * fx
+      ..y = 80 * fx
+      ..grounded = false
+      ..act = Act.air;
+    sim.step(s, Btn.weak, 0); // aéreo neutral
+    expect(a.moveSlot, MoveSlot.nair);
+    var chained = false;
+    for (var k = 0; k < 30 && !chained; k++) {
+      // tocar arriba + débil apenas conecta
+      sim.step(s, (k & 1) == 0 ? Btn.weak | Btn.up : Btn.up, 0);
+      chained = a.moveSlot == MoveSlot.uair;
+    }
+    expect(chained, isTrue);
+    expect(a.chainUsed, isNot(0));
+  });
 }

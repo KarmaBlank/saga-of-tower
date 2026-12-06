@@ -495,7 +495,10 @@ class StickAnimator {
   /// las estelas).
   /// Poses clave del ataque de este personaje.
   static MovePose posesOf(CharacterDef c, MoveSlot slot) =>
-      characterPoses[c.id]?[slot] ?? defaultPoses[slot]!;
+      characterPoses[c.id]?[slot] ??
+      characterPoses[c.id]?[slot.poseBase] ??
+      defaultPoses[slot] ??
+      defaultPoses[slot.poseBase]!;
 
   static (int, int) activeWindow(MoveDef m) {
     int first = m.total, last = 1;
@@ -519,7 +522,7 @@ class StickAnimator {
   Pose _attackPose(FighterState f, CharacterDef c) {
     final slot = f.moveSlot!;
     final m = c.move(slot);
-    final mp = characterPoses[c.id]?[slot] ?? defaultPoses[slot]!;
+    final mp = posesOf(c, slot);
     final (first, last) = activeWindow(m);
     final base = f.grounded ? Pose.stance : _airPose(f, 0);
     final t = f.actFrame;

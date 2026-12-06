@@ -33,7 +33,7 @@ Grabar: el control del P1 maneja al muñeco; al detener, lo repite.
 
 Para aprender a combear: cada personaje trae retos (`combo_trial.dart`),
 una lista de pasos con botón y dirección («↓ + Débil (A / J)») y un
-consejo de timing, arriba al centro. Como no hay cancels, los pasos
+consejo de timing, arriba al centro. Como en el suelo no hay cancels, los pasos
 también enseñan movimiento: **salto corto**, **caída rápida** (abajo en
 el aire), **correr** (stick al fondo) y esperar (un ritmo: la
 demostración espera hasta que el rival queda tirado, y después de una
@@ -51,8 +51,11 @@ completa contra los muñecos para los que fue pensado
 del rival; los tres contra Kael y Brisa)
 (`combo_trial_test.dart`). Retos destacados: **Chaingrab** de Kael
 (agarre, abajo, agarre sin moverse… tres veces, pummel y arriba) y **Nana y
-Descanso** de Pompa (Nana aturde, dash, Descanso). El muñeco
-no actúa durante un reto.
+Descanso** de Pompa (Nana aturde, dash, Descanso) y **Serie, salto,
+serie** de Kael (cadena aérea, salto de persecución, otra cadena y
+remate con arriba fuerte). El muñeco no actúa durante un reto. La
+demostración no aprieta golpes de suelo en el aire (encadenaría un
+aéreo): espera a estar cerca del piso.
 
 ## 6. Teclas
 

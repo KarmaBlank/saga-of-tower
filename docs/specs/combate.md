@@ -8,7 +8,8 @@ Fusión de dos géneros (referencia del dueño: *Card Sagas Wars*):
   autocancel.
 - **Los combos salen como en Smash Ultimate**: por posicionamiento y
   ventaja de cuadros (salto corto, caída rápida, autocancel, juggles),
-  **sin cancels**.
+  **sin cancels en el suelo**. En el aire, en cambio, los combos son de
+  juego de pelea 2D: **cadena aérea** (§6.2) y remate con un aéreo fuerte.
 - **El formato es de juego de pelea clásico**: arena cerrada con paredes,
   piso plano sin plataformas, **barras de vida**, **rounds** y reloj.
   Nadie sale de la arena: se gana bajando la vida.
@@ -67,6 +68,7 @@ un escenario de prueba.)
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
 | Mirada | **mira al rival** en el suelo (como un juego de pelea clásico). En el aire **mantiene la orientación del salto**: pasar por encima es un **cross-up** (el aéreo pega por detrás). **Al tocar el suelo se da vuelta al instante** hacia el rival (también durante el lag de aterrizaje), igual que en los juegos de pelea 2D; también con el doble salto, al levantarse y en el tech en el sitio. No hay aéreo atrás: atrás + ataque en el aire es el neutral |
 | Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque. **Inercia**: caminar y correr aceleran (0,26 px/cuadro²) y al revertir patina con la fricción del piso |
+| Velocidades (Kael) | caminar 1,9 px/cuadro, dash 6,0, correr 5,4, fricción del piso 0,3. Brisa 2,3 / 6,8 / 6,2; Pompa 1,5 / 4,8 / 4,2. Correr es claramente más rápido que caminar (antes parecía «caminar rápido») |
 | Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
 | Dash dance | durante el dash, el stick al fondo hacia el otro lado arranca **al instante** un dash nuevo para ese lado (adelante / paso atrás), como en Melee |
 | Peso (Kael) | gravedad 0,42 px/cuadro², caída máx. 6,0 (rápida 8,4), salto 8,2 / corto 5,2 / doble 7,6. Salto completo ≈ 40 cuadros, corto ≈ 25. **Se cae más rápido de lo que se sube** (como en Melee y Rivals); antes caía a 4,2 y se sentía «globo» |
@@ -120,11 +122,30 @@ un juggle; abajo lo deja cerca para seguir en el suelo.
 
 ### 6.2 Cancels
 
-Un ataque no se cancela en otro (solo el jab se repite desde el cuadro
-10). **Excepción, combos aéreos** (como en los juegos de pelea 2D): un
-aéreo, tilt arriba o fuerte arriba que **conectó** (el rival está en
-hitstun) se cancela con **salto**: en el suelo pasa al jump squat; en el
-aire gasta el salto doble. Sirve para perseguir hacia arriba. Para el resto, el siguiente golpe tiene que salir **antes de que
+En el suelo un ataque no se cancela en otro (solo el jab se repite desde
+el cuadro 10). **En el aire, combos de juego de pelea 2D**:
+
+- **Cadena aérea**: un aéreo o especial que **conectó** (el rival está en
+  hitstun o tumble, hasta **12 cuadros** después del golpe, contando el
+  congelamiento) se cancela en **otro aéreo o especial distinto** que
+  todavía no se usó en la cadena (cada uno una vez). No entran los que
+  tienen caja de descanso ni el súper. La cadena se reinicia al tocar el
+  suelo o cuando el rival sale del hitstun.
+- **Aéreos fuertes = remates**: fuerte en el aire (con dirección) saca el
+  aéreo fuerte (neutral, adelante, arriba, abajo): más lento, empuje
+  entero, lanza lejos. Se puede encadenar **hacia** un aéreo fuerte pero
+  no **desde** él: termina el combo (p. ej. arriba débil → arriba fuerte).
+- **Cancel en salto**: un aéreo débil, tilt arriba o fuerte arriba que
+  conectó se cancela con **salto**: en el suelo pasa al jump squat; en el
+  aire gasta el salto doble, que en ese caso es un **salto corto de
+  persecución** (4,6 px/cuadro). El **primer** salto en el aire reinicia
+  la cadena (serie, salto, serie); los siguientes no (Pompa, con 5
+  saltos, no hace infinitos).
+
+Ejemplo (reto de Kael «Serie, salto, serie»): tilt arriba, salto corto,
+neutral, arriba, adelante, salto, neutral, arriba, **arriba fuerte**.
+
+Para el resto, el siguiente golpe tiene que salir **antes de que
 termine el hitstun**: ataques rápidos, acercarse corriendo, salto corto +
 aéreo + caída rápida para aterrizar dentro del autocancel, y juggles
 sobre el rival en el aire.
@@ -221,7 +242,15 @@ en su ventana de autocancel (al principio o al final): ahí es lag normal
   caída rápida), el golpeado en hitstun que va cayendo cae con el **15 %**
   de su gravedad (caída máxima 35 %). **Casi flota** mientras recibe
   golpe tras golpe; subiendo sube normal. La cámara sube con ellos hasta
-  centrarlos.
+  centrarlos. Cuando el aéreo o especial que pega es parte de un combo
+  (el rival ya venía golpeado o hay cadena) y los dos están en el aire:
+  - el empuje **no crece** con el daño del combo y se aplica al **55 %**
+    (el rival queda cerca), sin tumble;
+  - el que pega **queda colgado**: sube a 2,4 px/cuadro (salvo caída
+    rápida) y lo acompaña de lado a 1,2 px/cuadro;
+  - desde el golpe 6 el hitstun se acorta un 6 % por golpe (mínimo 50 %):
+    no hay infinitos;
+  - los meteoros y los aéreos fuertes empujan entero (rematan).
 
 ## 9.1 Tabla de cuadros (competitivo)
 

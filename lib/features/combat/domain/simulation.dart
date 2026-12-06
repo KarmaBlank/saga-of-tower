@@ -318,6 +318,35 @@ class Simulation {
           return;
         }
         if (m.slot.isThrow) _throwHits(s, i, m);
+        // Cadena aérea (como en los juegos de pelea 2D): en el aire, un
+        // aéreo o especial que CONECTÓ se cancela en otro aéreo o especial
+        // que no se haya usado en esta cadena.
+        if (!f.grounded &&
+            f.hitMask != 0 &&
+            _chainable(m) &&
+            !m.slot.isStrongAerial) {
+          final foe = s.fighters[1 - i];
+          // Ventana corta después del golpe: apretar más tarde (p. ej. un
+          // tilt que querés al aterrizar) no encadena por accidente.
+          if ((foe.act == Act.hitstun || foe.act == Act.tumble) &&
+              s.frame - foe.lastHitFrame <= chainWindow) {
+            MoveSlot? next;
+            if (_pressed(f, Btn.special)) {
+              next = _specialSlot(input);
+            } else if (_pressed(f, Btn.weak | Btn.strong)) {
+              next = _aerialSlot(f, input);
+            }
+            if (next != null &&
+                next != m.slot &&
+                f.chainUsed & (1 << next.index) == 0 &&
+                _chainable(c.move(next)) &&
+                !(next == MoveSlot.sspecial && f.sideSpecialUsed)) {
+              f.chainUsed |= 1 << m.slot.index;
+              _startMove(s, i, next);
+              return;
+            }
+          }
+        }
         // Combo aéreo (como en los juegos de pelea 2D): un aéreo o un
         // launcher (tilt / fuerte arriba) que CONECTÓ se cancela en salto
         // para perseguir hacia arriba. En el aire gasta el salto doble.
@@ -330,7 +359,12 @@ class Simulation {
             return;
           }
           if (hit && !f.grounded && f.jumpsLeft > 0) {
+            // El primer salto en el aire reinicia la cadena (serie,
+            // salto, serie); los siguientes no (Pompa no hace infinitos).
+            if (f.jumpsLeft == c.stats.airJumps) f.chainUsed = 0;
             _doubleJump(s, i, input);
+            // Salto corto de persecución: no se pasa de largo del rival.
+            if (f.vy > airComboJump) f.vy = airComboJump;
             return;
           }
         }
@@ -343,6 +377,7 @@ class Simulation {
       case Act.hitstun:
         if (--f.hitstunLeft <= 0) {
           f.combo = 0;
+          s.fighters[1 - i].chainUsed = 0; // se cortó: cadena nueva
           if (f.grounded) {
             f.tumble = false;
             _enter(f, Act.idle);
@@ -605,6 +640,13 @@ class Simulation {
 
   static MoveSlot _aerialSlot(FighterState f, int input) {
     final dx = Btn.dx(input), dy = Btn.dy(input);
+    // Fuerte en el aire = aéreo fuerte (remate); débil = aéreo normal.
+    if (f.buffer & Btn.strong != 0 && f.buffer & Btn.weak == 0) {
+      if (dy > 0) return MoveSlot.uairStrong;
+      if (dy < 0) return MoveSlot.dairStrong;
+      if (dx == f.facing) return MoveSlot.fairStrong;
+      return MoveSlot.nairStrong;
+    }
     if (dy > 0) return MoveSlot.uair;
     if (dy < 0) return MoveSlot.dair;
     // Sin aéreo atrás: siempre se mira al rival (atrás = neutral).
@@ -621,8 +663,17 @@ class Simulation {
   /// Cuadros de destello del súper (el rival queda congelado).
   static const int superFreeze = 24;
 
+  /// Entra en la cadena aérea: aéreos y especiales, salvo los que duermen
+  /// (el Descanso hay que ganárselo) y el súper.
+  static bool _chainable(MoveDef m) =>
+      (m.isAerial || m.slot.isSpecial) &&
+      !m.hitboxes.any((h) => h.rest) &&
+      m.slot != MoveSlot.superArt;
+
   static bool _jumpCancels(MoveDef m) =>
-      m.isAerial || m.slot == MoveSlot.utilt || m.slot == MoveSlot.ustrong;
+      (m.isAerial && !m.slot.isStrongAerial) ||
+      m.slot == MoveSlot.utilt ||
+      m.slot == MoveSlot.ustrong;
 
   void _doubleJump(MatchState s, int i, int input) {
     final f = s.fighters[i];
@@ -1104,7 +1155,8 @@ class Simulation {
       ..fastFall = false
       ..jumpsLeft = c.stats.airJumps
       ..airDashUsed = false
-      ..sideSpecialUsed = false;
+      ..sideSpecialUsed = false
+      ..chainUsed = 0;
     final dx = Btn.dx(input);
 
     void techOrKnockdown() {
@@ -1340,6 +1392,21 @@ class Simulation {
   /// Gravedad y caída máxima del golpeado en hitstun (porcentaje).
   static const int juggleGravityPct = 75, juggleFallPct = 80;
 
+  /// Cuadros después del golpe en que se puede encadenar (incluye el
+  /// congelamiento del impacto).
+  static const int chainWindow = 12;
+
+  /// Combo aéreo: cuánto del empuje se aplica (el rival queda cerca).
+  static const int airComboKbPct = 55;
+
+  /// Combo aéreo: velocidad hacia arriba que recibe el que pega al
+  /// conectar (flota junto al rival, como en los juegos de pelea 2D).
+  static const int airComboHop = 2400;
+
+  /// Combo aéreo: velocidad de lado con la que el que pega acompaña al
+  /// rival, y la del salto de persecución (cancel en salto en el aire).
+  static const int airComboCarry = 1200, airComboJump = 4600;
+
   /// Lo mismo cuando el que pega también está en el aire (combo aéreo).
   static const int airComboGravityPct = 15, airComboFallPct = 35;
 
@@ -1453,9 +1520,24 @@ class Simulation {
       d.hitstunLeft = 10 + hb.hitstunBonus;
       d.tumble = false;
     } else {
+      // Combo aéreo: los dos en el aire, aéreo o especial que no sea
+      // meteoro ni el súper. El empuje NO crece con el combo y lanza poco
+      // (el rival flota cerca); el hitstun se calcula con el empuje entero
+      // y desde el golpe 6 se va acortando (no hay infinitos).
+      final slot = h.projectile ? null : a.moveSlot;
+      // Solo dentro de una cadena (desde el primer cancel): el primer
+      // aéreo suelto empuja como siempre.
+      final airCombo = slot != null &&
+          (a.chainUsed != 0 || d.combo > 0) &&
+          !a.grounded &&
+          !d.grounded &&
+          (slot.isAerial || slot.isSpecial) &&
+          !slot.isStrongAerial &&
+          isin(hb.angle) >= 0;
       var kb = hb.fixedKb
           ? hb.baseKb
-          : hb.baseKb + kbScale(d.comboDamage) * hb.growth;
+          : hb.baseKb +
+              kbScale(airCombo ? 0 : d.comboDamage) * hb.growth;
       kb = kb * 100 ~/ weight;
       var angle = h.dir > 0 ? hb.angle : 180 - hb.angle;
       if (d.grounded && isin(angle) < 0) angle = -angle; // rebota en el piso
@@ -1464,8 +1546,20 @@ class Simulation {
       d.pendingAngle = normDeg(angle);
       d.hitstunLeft = kb * 6 ~/ fx + 4 + hb.hitstunBonus +
           (counter ? counterHitstun : 0);
-      if (d.hitstunLeft < 4) d.hitstunLeft = 4;
       d.tumble = kb >= tumbleKb;
+      if (airCombo) {
+        d.pendingKb = kb * airComboKbPct ~/ 100;
+        d.tumble = false;
+        // El que pega queda colgado en el aire (no se cae del combo).
+        if (!a.fastFall && a.vy < airComboHop) a.vy = airComboHop;
+        // Y lo acompaña de lado (el rival no se le escapa).
+        a.vx = h.dir * airComboCarry;
+        if (d.combo > 5) {
+          d.hitstunLeft = d.hitstunLeft *
+              math.max(50, 100 - 6 * (d.combo - 5)) ~/ 100;
+        }
+      }
+      if (d.hitstunLeft < 4) d.hitstunLeft = 4;
     }
     if (d.hp <= 0) {
       // KO: sale volando hacia atrás y arriba, sin control.

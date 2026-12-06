@@ -73,6 +73,38 @@ abstract final class Roster {
     ],
   );
 
+  /// Aéreos fuertes (fuerte en el aire): remates. Más lentos que los
+  /// débiles, con más lag al aterrizar, y lanzan lejos con el empuje
+  /// normal (no el del combo aéreo). Se encadena HACIA ellos desde un
+  /// aéreo débil o un especial; después de un fuerte no se sigue.
+  static Map<MoveSlot, MoveDef> strongAerials({required int reach, int power = 100}) => {
+        MoveSlot.nairStrong: MoveDef(slot: MoveSlot.nairStrong,
+            name: 'Giro fuerte (remate)', total: 34, landingLag: 16,
+            autoCancelLate: 28, hitboxes: [
+              HitboxDef(start: 9, end: 12, x: 0, y: 26, r: 20, damage: 120,
+                  angle: 45, baseKb: 4200 * power ~/ 100, growth: 40),
+            ]),
+        MoveSlot.fairStrong: MoveDef(slot: MoveSlot.fairStrong,
+            name: 'Adelante fuerte (remate)', total: 38, landingLag: 18,
+            autoCancelLate: 32, hitboxes: [
+              HitboxDef(start: 11, end: 13, x: reach, y: 26, r: 12,
+                  damage: 150, angle: 35, baseKb: 4600 * power ~/ 100,
+                  growth: 45),
+            ]),
+        MoveSlot.uairStrong: MoveDef(slot: MoveSlot.uairStrong,
+            name: 'Arriba fuerte (remate)', total: 34, landingLag: 14,
+            autoCancelLate: 28, hitboxes: [
+              HitboxDef(start: 9, end: 11, x: 4, y: 48, r: 14, damage: 140,
+                  angle: 88, baseKb: 5000 * power ~/ 100, growth: 45),
+            ]),
+        MoveSlot.dairStrong: MoveDef(slot: MoveSlot.dairStrong,
+            name: 'Meteoro fuerte (remate)', total: 40, landingLag: 20,
+            autoCancelLate: 34, hitboxes: [
+              HitboxDef(start: 13, end: 15, x: 2, y: 0, r: 13, damage: 150,
+                  angle: 270, baseKb: 4000 * power ~/ 100, growth: 40),
+            ]),
+      };
+
   static Map<MoveSlot, MoveDef> grabSet({required int grabRange, int power = 100}) => {
         MoveSlot.grab: MoveDef(slot: MoveSlot.grab, name: 'Agarre', total: 30,
             hitboxes: [
@@ -234,6 +266,7 @@ abstract final class Roster {
                 angle: 150, baseKb: 2200, growth: 20),
           ]),
       ...grabSet(grabRange: 18),
+        ...strongAerials(reach: 22),
         MoveSlot.superArt: superArt,
     },
   );
@@ -245,7 +278,7 @@ abstract final class Roster {
     id: 'brisa',
     name: 'BRISA',
     title: 'La que no toca el suelo',
-    stats: const FighterStats(walk: 1900, dash: 4000, run: 3600,
+    stats: const FighterStats(walk: 2300, dash: 6800, run: 6200,
         dashFrames: 10, gravity: 400, fullJump: 8000, shortHop: 5000,
         doubleJump: 7800, airMax: 2800, airAccel: 250, weight: 85,
         airDash: 5600, height: 48, width: 16, maxFall: 5600, fastFall: 8000),
@@ -368,6 +401,7 @@ abstract final class Roster {
                 angle: 150, baseKb: 2100, growth: 18),
           ]),
       ...grabSet(grabRange: 16, power: 95),
+        ...strongAerials(reach: 20, power: 90),
         MoveSlot.superArt: superArt,
     },
   );
@@ -383,7 +417,7 @@ abstract final class Roster {
     id: 'pompa',
     name: 'POMPA',
     title: 'La que canta y duerme',
-    stats: const FighterStats(walk: 1300, dash: 3000, run: 2600,
+    stats: const FighterStats(walk: 1500, dash: 4800, run: 4200,
         dashFrames: 12, gravity: 240, fullJump: 6600, shortHop: 4200,
         doubleJump: 5600, airMax: 3000, airAccel: 300, airFriction: 60,
         weight: 65, maxFall: 3200, fastFall: 5200, airDash: 4600,
@@ -510,6 +544,7 @@ abstract final class Roster {
                 angle: 150, baseKb: 2100, growth: 18),
           ]),
       ...grabSet(grabRange: 14, power: 90),
+        ...strongAerials(reach: 18, power: 85),
         MoveSlot.superArt: superArt,
     },
   );

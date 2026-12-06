@@ -28,13 +28,40 @@ enum MoveSlot {
   dthrow,
 
   /// Súper (gasta el medidor entero).
-  superArt;
+  superArt,
+
+  /// Aéreos fuertes (fuerte en el aire): remates lentos que lanzan lejos.
+  nairStrong,
+  fairStrong,
+  uairStrong,
+  dairStrong;
+
+  /// Aéreo fuerte (remate).
+  bool get isStrongAerial =>
+      this == nairStrong ||
+      this == fairStrong ||
+      this == uairStrong ||
+      this == dairStrong;
+
+  /// El aéreo débil del que copia la pose (el fuerte se ve igual, más
+  /// cargado).
+  MoveSlot get poseBase => switch (this) {
+        nairStrong => nair,
+        fairStrong => fair,
+        uairStrong => uair,
+        dairStrong => dair,
+        _ => this,
+      };
 
   bool get isThrow =>
       this == fthrow || this == bthrow || this == uthrow || this == dthrow;
 
   bool get isAerial =>
-      this == nair || this == fair || this == uair || this == dair;
+      this == nair ||
+      this == fair ||
+      this == uair ||
+      this == dair ||
+      isStrongAerial;
 
   bool get isSpecial =>
       this == nspecial || this == sspecial || this == uspecial || this == dspecial;

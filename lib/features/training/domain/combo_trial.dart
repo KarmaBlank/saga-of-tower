@@ -1,3 +1,4 @@
+import '../../../core/fixed/fx.dart';
 import '../../combat/domain/fighter_state.dart';
 import '../../combat/domain/input.dart';
 import '../../combat/domain/match_state.dart';
@@ -194,6 +195,19 @@ abstract final class ComboTrials {
             ComboStep.wait(60),
             ComboStep(MoveSlot.jab, Btn.weak),
             ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+          ]),
+      ComboTrial('Serie, salto, serie',
+          'En el aire, cada aéreo que conecta se cancela en otro distinto. Saltá en medio para empezar otra serie y rematá con fuerte arriba.',
+          [
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
+            ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
+            ComboStep(MoveSlot.fair, Btn.weak, StepDir.forward),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
+            ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
+            ComboStep(MoveSlot.uairStrong, Btn.strong, StepDir.up),
           ]),
     ],
     'brisa': [
@@ -412,6 +426,9 @@ class TrialBot {
         StepKind.pummel => f.act == Act.grabbing && f.pummeled,
       };
 
+  static bool _groundMove(MoveSlot? s) =>
+      s != null && !s.isAerial && !s.isSpecial && s != MoveSlot.superArt;
+
   int input(MatchState s, int me) {
     if (finished) return 0;
     final f = s.fighters[me];
@@ -436,6 +453,9 @@ class TrialBot {
       StepKind.dash => st.dir.bits(f.facing) | Btn.run,
       StepKind.fastFall => odd && f.vy <= 0 ? Btn.down : 0,
       StepKind.shortHop => odd ? Btn.jump : 0,
+      // Un golpe de suelo se aprieta al tocar el piso (en el aire
+      // encadenaría un aéreo).
+      StepKind.attack when !f.grounded && f.y > 8 * fx && _groundMove(st.slot) => 0,
       _ => st.dir.bits(f.facing) | (odd ? st.button : 0),
     };
   }

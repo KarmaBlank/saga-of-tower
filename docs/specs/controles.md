@@ -8,7 +8,9 @@ Cualquier control funciona de una, y todo se puede reasignar.
 
 Arriba, abajo, izquierda, derecha, débil, fuerte, especial, salto,
 escudo (también parry y tech), dash (y dash aéreo), agarre, fuerte en 4
-direcciones (stick C) y pausa. Correr no es una acción: es el stick
+direcciones (stick C) y pausa. **Fuerte en el aire** (botón o stick C)
+saca el **aéreo fuerte** de esa dirección: el remate de los combos
+aéreos. Correr no es una acción: es el stick
 horizontal pasado el **82 %** (zona muerta para caminar: 28 %).
 
 ## 3. Dispositivos

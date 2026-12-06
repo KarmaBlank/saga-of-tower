@@ -3,9 +3,9 @@ import 'move.dart';
 /// Números de movimiento de un luchador (milésimas de px por cuadro).
 class FighterStats {
   const FighterStats({
-    this.walk = 1600,
-    this.dash = 3400,
-    this.run = 3000,
+    this.walk = 1900,
+    this.dash = 6000,
+    this.run = 5400,
     this.dashFrames = 12,
     this.jumpSquat = 4,
     this.fullJump = 8200,
@@ -17,7 +17,7 @@ class FighterStats {
     this.airAccel = 210,
     this.airMax = 2400,
     this.airFriction = 70,
-    this.groundFriction = 220,
+    this.groundFriction = 300,
     this.weight = 100,
     this.airDash = 5000,
     this.airDashFrames = 10,
