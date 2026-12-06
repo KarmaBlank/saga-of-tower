@@ -38,7 +38,7 @@ Nada de clips: todo sale del estado de la simulación.
 
 ## 4. Efectos
 
-**Estela** de los golpes: en los cuadros activos, el miembro que más se
+**Peso de los golpes**: el golpeado tiembla durante el congelamiento del impacto, y los golpes fuertes (8+ de daño) sacuden la cámara unos cuadros. **Estela** de los golpes: en los cuadros activos, el miembro que más se
 movió deja un barrido del color claro del jugador (hasta 3 cuadros
 atrás, cada vez más transparente); no en los giros ni en saltos
 bruscos. Chispas de golpe según el daño, destello de parry, polvo de dash,

@@ -582,7 +582,10 @@ class Simulation {
     if (dx != 0) {
       final target = dx * st.airMax;
       if ((dx > 0 && f.vx < target) || (dx < 0 && f.vx > target)) {
-        f.vx += dx * st.airAccel * accelPct ~/ 100;
+        // Cambiar de dirección en el aire responde el doble (control
+        // preciso para espaciar los aéreos).
+        final turn = f.vx * dx < 0 ? 2 : 1;
+        f.vx += dx * st.airAccel * accelPct * turn ~/ 100;
         if ((dx > 0 && f.vx > target) || (dx < 0 && f.vx < target)) {
           f.vx = target;
         }

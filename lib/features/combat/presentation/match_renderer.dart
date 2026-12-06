@@ -62,11 +62,14 @@ class MatchRenderer {
   int _viewFrame = 0;
 
   double _camX = 0, _camY = 0;
+
+  /// Temblor de cámara de este cuadro (px).
+  double _jolt = 0;
   int _camFrame = -1000;
 
   /// Mundo (punto fijo) → pantalla chica, según la cámara.
   Offset toScreen(int x, int y) =>
-      Offset(width / 2 + x / fx - _camX, groundY - y / fx + _camY);
+      Offset(width / 2 + x / fx - _camX - _jolt, groundY - y / fx + _camY);
 
   void _camera(MatchState s, StageDef st) {
     final a = s.fighters[0], b = s.fighters[1];
@@ -109,7 +112,17 @@ class MatchRenderer {
       rec,
       Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
     );
-    final cx = _camX.roundToDouble(), cy = _camY.roundToDouble();
+    // Temblor de cámara en los golpes fuertes (solo vista).
+    var shake = 0.0;
+    for (final f in s.fighters) {
+      final age = s.frame - f.lastHitFrame;
+      if (age >= 0 && age < 10 && f.lastHitDamage >= 80) {
+        shake = math.max(shake, f.lastHitDamage / 40 * (1 - age / 10));
+      }
+    }
+    final jolt = shake == 0 ? 0.0 : ((s.frame & 1) == 0 ? shake : -shake);
+    _jolt = jolt.roundToDouble();
+    final cx = (_camX + _jolt).roundToDouble(), cy = _camY.roundToDouble();
     if (options.plain) {
       c.drawRect(
         Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
@@ -312,7 +325,12 @@ class MatchRenderer {
     final anim = _anim[i];
     final attacking = f.act == Act.attack;
     final pose = anim.smooth(anim.target(f, ch, s.frame), snappy: attacking);
-    final feet = toScreen(f.x, f.y);
+    var feet = toScreen(f.x, f.y);
+    // El golpeado tiembla durante el congelamiento del impacto.
+    if (f.hitlag > 0 && f.lastHitDamage > 0 && s.frame - f.lastHitFrame < 25) {
+      final amp = math.min(2.5, 1 + f.lastHitDamage / 60);
+      feet += Offset((s.frame & 1) == 0 ? amp : -amp, 0);
+    }
     final scale = ch.stats.height / 52;
     final sk = StickAnimator.solve(pose, feet, f.facing, scale);
     final p = sk.points;

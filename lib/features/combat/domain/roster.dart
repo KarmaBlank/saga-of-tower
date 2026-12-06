@@ -211,7 +211,7 @@ abstract final class Roster {
     title: 'La que no toca el suelo',
     stats: const FighterStats(walk: 1900, dash: 4000, run: 3600,
         dashFrames: 10, gravity: 300, fullJump: 7000, shortHop: 4400,
-        doubleJump: 7000, airMax: 2800, airAccel: 220, weight: 85,
+        doubleJump: 7000, airMax: 2800, airAccel: 320, weight: 85,
         airDash: 5600, height: 48, width: 16, maxFall: 3900, fastFall: 6000),
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 14,

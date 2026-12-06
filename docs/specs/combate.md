@@ -63,6 +63,7 @@ sin zonas de KO.**
 | Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque |
 | Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
 | Dash aéreo | **1 por salto**, 8 direcciones; se recupera al tocar suelo o recibir golpe |
+| Control aéreo | acelera rápido (máximo en ~9 cuadros) y frena al soltar el stick (~20 cuadros); cambiar de dirección acelera el doble. Los aéreos se pueden mover mientras salen |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
 | Esquiva aérea | escudo en el aire, 1 por salto, intangible 3-18 |
 | Especial arriba | sube (antiaéreo / escape) y queda en **caída indefensa** hasta tocar suelo |
