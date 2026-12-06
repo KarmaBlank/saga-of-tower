@@ -92,6 +92,15 @@ class MatchRenderer {
     }
   }
 
+  /// Trazo del cuerpo: grueso y de puntas redondas (estilo *A Few Quick
+  /// Matches*: tubos, no líneas).
+  Paint _limb(Color c, double w) => Paint()
+    ..color = c
+    ..isAntiAlias = false
+    ..strokeWidth = w
+    ..strokeCap = StrokeCap.round
+    ..style = PaintingStyle.stroke;
+
   Paint _px(Color c) => Paint()
     ..color = c
     ..isAntiAlias = false;
@@ -354,9 +363,11 @@ class MatchRenderer {
     final hitFlash = s.frame - f.lastHitFrame < 3 && f.lastHitDamage > 0;
     final main = hitFlash ? const Color(0xFFFFFFFF) : pal.main;
     final dark = hitFlash ? const Color(0xFFDDDDDD) : pal.dark;
-    // Trazo grueso (estilo muñeco de palitos «gordo»).
-    final back = _line(dark, 3);
-    final front = _line(main, 3);
+    // Cuerpo de tubos gruesos de un solo color (lo de atrás apenas más
+    // oscuro, para leer las piernas cruzadas).
+    final limbW = 5 * scale;
+    final back = _limb(Color.lerp(main, dark, 0.45)!, limbW);
+    final front = _limb(main, limbW);
 
     // Cola del accesorio (bandana de Kael / coleta de Brisa) — física
     // falsa: se va hacia atrás según la velocidad.
@@ -386,27 +397,21 @@ class MatchRenderer {
     c.drawLine(p[Skeleton.elbowB], p[Skeleton.handB], back);
     c.drawLine(p[Skeleton.hip], p[Skeleton.kneeB], back);
     c.drawLine(p[Skeleton.kneeB], p[Skeleton.footB], back);
-    c.drawLine(p[Skeleton.hip], p[Skeleton.neck], _line(main, 4));
+    c.drawLine(p[Skeleton.hip], p[Skeleton.neck], _limb(main, 8 * scale));
     c.drawLine(p[Skeleton.hip], p[Skeleton.kneeF], front);
     c.drawLine(p[Skeleton.kneeF], p[Skeleton.footF], front);
     c.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowF], front);
     c.drawLine(p[Skeleton.elbowF], p[Skeleton.handF], front);
     // Cabeza: círculo relleno + ojo.
-    final hr = 6 * scale;
+    final hr = 7 * scale;
     c.drawCircle(head, hr, _px(main));
-    c.drawCircle(head, hr, _line(dark, 1));
-    final eye = head + Offset(f.facing * 2.5 * scale, -1);
+    final eye = head + Offset(f.facing * 3 * scale, -1);
     c.drawRect(
       Rect.fromLTWH(eye.dx.floorToDouble(), eye.dy.floorToDouble(), 2, 2),
       _px(const Color(0xFF1A1020)),
     );
-    // Manos y pies redondos, un poco más grandes que el trazo.
-    for (final k in [Skeleton.handB, Skeleton.footB]) {
-      c.drawCircle(p[k], 2, _px(dark));
-    }
-    for (final k in [Skeleton.handF, Skeleton.footF]) {
-      c.drawCircle(p[k], 2.2, _px(main));
-    }
+    // Puños: apenas más grandes que el tubo.
+    c.drawCircle(p[Skeleton.handF], 3.2 * scale, _px(main));
     if (blink) {
       c.drawCircle(head, hr + 2, _line(const Color(0xCCFFFFFF), 1));
     }

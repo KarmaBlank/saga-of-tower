@@ -12,12 +12,12 @@ import '../domain/move.dart';
 class Pose {
   const Pose({
     this.hipX = 0,
-    this.hipY = 25,
-    this.lean = 0.08,
-    this.handF = const Offset(8, -6),
-    this.handB = const Offset(3, -9),
-    this.footF = const Offset(6, 0),
-    this.footB = const Offset(-6, 0),
+    this.hipY = 21,
+    this.lean = 0.18,
+    this.handF = const Offset(9, 3),
+    this.handB = const Offset(5, 1),
+    this.footF = const Offset(9, 0),
+    this.footB = const Offset(-9, 0),
     this.spin = 0,
     this.headTilt = 0,
   });
@@ -82,8 +82,8 @@ class MovePose {
   final double spinTurns;
 }
 
-const _crouch = Pose(hipY: 16, lean: 0.25, footF: Offset(9, 0),
-    footB: Offset(-8, 0), handF: Offset(9, -2), handB: Offset(5, -4));
+const _crouch = Pose(hipY: 13, lean: 0.35, footF: Offset(11, 0),
+    footB: Offset(-10, 0), handF: Offset(9, 1), handB: Offset(5, -1));
 
 /// Poses de cada ataque (comunes a todos; un personaje puede pisar las
 /// suyas en [characterPoses]). Estilo exagerado: anticipación clara
@@ -91,14 +91,14 @@ const _crouch = Pose(hipY: 16, lean: 0.25, footF: Offset(9, 0),
 /// el cuerpo metido en el golpe.
 const Map<MoveSlot, MovePose> defaultPoses = {
   MoveSlot.jab: MovePose(
-      Pose(lean: -0.05, handF: Offset(-3, -3), handB: Offset(6, -4)),
-      Pose(lean: 0.3, hipY: 23, handF: Offset(21, -1), handB: Offset(-6, -10),
-          footF: Offset(9, 0), footB: Offset(-9, 0))),
+      Pose(lean: 0.0, hipX: -2, handF: Offset(-2, 2), handB: Offset(6, 2)),
+      Pose(lean: 0.45, hipX: 5, hipY: 19, handF: Offset(21, 1),
+          handB: Offset(-5, -6), footF: Offset(13, 0), footB: Offset(-12, 0))),
   MoveSlot.ftilt: MovePose(
-      Pose(lean: -0.15, hipY: 24, footF: Offset(7, 12), handF: Offset(4, -4),
-          handB: Offset(-6, -4)),
-      Pose(lean: -0.45, hipY: 24, footF: Offset(26, 13), footB: Offset(-4, 0),
-          handF: Offset(-6, -4), handB: Offset(-13, 2))),
+      Pose(lean: -0.1, hipY: 22, footF: Offset(4, 14), handF: Offset(6, 2),
+          handB: Offset(-4, 0)),
+      Pose(lean: -0.6, hipX: 3, hipY: 23, footF: Offset(27, 15),
+          footB: Offset(-6, 0), handF: Offset(-8, -2), handB: Offset(-15, 4))),
   MoveSlot.utilt: MovePose(
       Pose(hipY: 19, lean: 0.3, handF: Offset(6, -12), handB: Offset(2, -10),
           footF: Offset(8, 0), footB: Offset(-8, 0)),
@@ -111,13 +111,13 @@ const Map<MoveSlot, MovePose> defaultPoses = {
   MoveSlot.dashAttack: MovePose(
       Pose(lean: 0.65, hipY: 24, footF: Offset(3, 6), handF: Offset(-6, -4),
           handB: Offset(-10, -2)),
-      Pose(lean: 0.05, hipY: 28, footF: Offset(24, 14), footB: Offset(-6, 8),
-          handF: Offset(-8, 4), handB: Offset(-13, 2))),
+      Pose(lean: 0.05, hipX: 6, hipY: 26, footF: Offset(26, 14),
+          footB: Offset(-8, 8), handF: Offset(-8, 4), handB: Offset(-14, 2))),
   MoveSlot.fstrong: MovePose(
-      Pose(lean: -0.5, handF: Offset(-15, 0), handB: Offset(-14, -3),
-          footF: Offset(10, 0), footB: Offset(-12, 0), hipY: 21),
-      Pose(lean: 0.65, handF: Offset(25, 2), handB: Offset(-15, -6),
-          footF: Offset(17, 0), footB: Offset(-16, 0), hipY: 19)),
+      Pose(lean: -0.5, hipX: -6, handF: Offset(-15, 0), handB: Offset(-14, -3),
+          footF: Offset(10, 0), footB: Offset(-13, 0), hipY: 18),
+      Pose(lean: 0.8, hipX: 10, handF: Offset(24, 3), handB: Offset(-15, -4),
+          footF: Offset(21, 0), footB: Offset(-17, 0), hipY: 15)),
   MoveSlot.ustrong: MovePose(
       Pose(hipY: 15, lean: 0.4, handF: Offset(6, -14), handB: Offset(2, -14),
           footF: Offset(10, 0), footB: Offset(-10, 0)),
@@ -126,8 +126,8 @@ const Map<MoveSlot, MovePose> defaultPoses = {
   MoveSlot.dstrong: MovePose(
       Pose(hipY: 17, handF: Offset(2, 6), handB: Offset(-2, 6),
           footF: Offset(5, 0), footB: Offset(-5, 0)),
-      Pose(hipY: 9, lean: 0, handF: Offset(13, 6), handB: Offset(-13, 6),
-          footF: Offset(27, 1), footB: Offset(-27, 1))),
+      Pose(hipY: 8, lean: 0, handF: Offset(13, 6), handB: Offset(-13, 6),
+          footF: Offset(28, 1), footB: Offset(-28, 1))),
   MoveSlot.nair: MovePose(
       Pose(hipY: 25, footF: Offset(4, 16), footB: Offset(-2, 14),
           handF: Offset(4, 6), handB: Offset(-4, 6)),
@@ -151,13 +151,13 @@ const Map<MoveSlot, MovePose> defaultPoses = {
       Pose(footF: Offset(5, -12), footB: Offset(-7, 9), hipY: 26, lean: 0.25,
           handF: Offset(12, 8), handB: Offset(-12, 10))),
   MoveSlot.nspecial: MovePose(
-      Pose(handF: Offset(-9, -2), handB: Offset(-11, 0), lean: -0.35),
-      Pose(handF: Offset(21, 2), handB: Offset(19, 4), lean: 0.4,
-          footF: Offset(11, 0), footB: Offset(-11, 0))),
+      Pose(hipX: -3, handF: Offset(-9, -2), handB: Offset(-11, 0), lean: -0.35),
+      Pose(hipX: 5, hipY: 19, handF: Offset(21, 2), handB: Offset(19, 4),
+          lean: 0.5, footF: Offset(14, 0), footB: Offset(-13, 0))),
   MoveSlot.sspecial: MovePose(
       Pose(lean: -0.35, handF: Offset(-11, -4), handB: Offset(-12, -2)),
-      Pose(lean: 0.9, handF: Offset(22, 4), handB: Offset(-13, -4),
-          footF: Offset(-4, 4), footB: Offset(-17, 6))),
+      Pose(lean: 0.9, hipX: 5, handF: Offset(22, 4), handB: Offset(-13, -4),
+          footF: Offset(-4, 4), footB: Offset(-19, 6))),
   MoveSlot.uspecial: MovePose(
       Pose(hipY: 15, handF: Offset(4, -12), lean: 0.3),
       Pose(hipY: 30, handF: Offset(3, 26), handB: Offset(-6, -6),
@@ -174,12 +174,12 @@ const Map<MoveSlot, MovePose> defaultPoses = {
       spinTurns: 1),
   MoveSlot.grab: MovePose(
       Pose(lean: -0.15, handF: Offset(0, -4), handB: Offset(-3, -6)),
-      Pose(lean: 0.5, handF: Offset(21, 0), handB: Offset(19, 2),
-          footF: Offset(11, 0), footB: Offset(-11, 0))),
+      Pose(lean: 0.55, hipX: 5, hipY: 19, handF: Offset(21, 0),
+          handB: Offset(19, 2), footF: Offset(14, 0), footB: Offset(-13, 0))),
   MoveSlot.fthrow: MovePose(
       Pose(lean: -0.3, handF: Offset(14, 2), handB: Offset(12, 0)),
-      Pose(lean: 0.7, handF: Offset(23, 8), handB: Offset(19, 6),
-          footF: Offset(13, 0), footB: Offset(-11, 0))),
+      Pose(lean: 0.8, hipX: 6, hipY: 18, handF: Offset(23, 8),
+          handB: Offset(19, 6), footF: Offset(16, 0), footB: Offset(-14, 0))),
   MoveSlot.bthrow: MovePose(
       Pose(lean: 0.15, handF: Offset(14, 2), handB: Offset(12, 0)),
       Pose(lean: -0.6, handF: Offset(-21, 10), handB: Offset(-17, 8),
@@ -262,11 +262,12 @@ class StickAnimator {
       case Act.idle:
       case Act.land:
       case Act.shieldDrop:
-        final b = math.sin(t * 0.07);
+        final b = math.sin(t * 0.09);
         var p = Pose.stance.copyWith(
-            hipY: 25 + b * 0.8,
-            handF: Offset(8, -6 + b * 0.8),
-            handB: Offset(3, -9 + b * 0.6));
+            hipY: 21 + b * 1.2,
+            lean: 0.18 + b * 0.04,
+            handF: Offset(9, 3 + b * 1.2),
+            handB: Offset(5, 1 + b * 0.9));
         if (f.act == Act.land) {
           p = Pose.lerp(_crouch, p, f.actFrame / (f.timer + 1));
         }
@@ -279,14 +280,14 @@ class StickAnimator {
         final phase = f.x / fx * (running ? 0.15 : 0.22) * f.facing;
         if (!running) {
           Offset foot(double ph) =>
-              Offset(math.sin(ph) * 7, math.max(0, math.cos(ph)) * 4);
+              Offset(math.sin(ph) * 10, math.max(0, math.cos(ph)) * 5);
           return Pose(
-            hipY: 25 + math.sin(phase * 2).abs() * 1.0,
-            lean: 0.12,
+            hipY: 21 + math.sin(phase * 2).abs() * 1.5,
+            lean: 0.2,
             footF: foot(phase),
             footB: foot(phase + math.pi),
-            handF: Offset(-math.sin(phase) * 6 + 3, -7),
-            handB: Offset(math.sin(phase) * 6 - 1, -8),
+            handF: Offset(-math.sin(phase) * 3 + 8, 2),
+            handB: Offset(math.sin(phase) * 3 + 4, 0),
           );
         }
         // Carrera: zancada larga, rodilla alta adelante, talón atrás.
@@ -296,7 +297,7 @@ class StickAnimator {
         }
         final burst = f.act == Act.dash;
         return Pose(
-          hipY: 23 + math.sin(phase * 2).abs() * 1.8,
+          hipY: 20 + math.sin(phase * 2).abs() * 2.2,
           lean: burst ? 0.7 : 0.5,
           headTilt: -0.25,
           footF: foot(phase),
@@ -343,8 +344,8 @@ class StickAnimator {
         );
       case Act.shield:
       case Act.shieldStun:
-        return const Pose(hipY: 20, lean: 0.2, handF: Offset(6, 0),
-            handB: Offset(7, -2), footF: Offset(7, 0), footB: Offset(-7, 0));
+        return const Pose(hipY: 17, lean: 0.3, handF: Offset(7, 4),
+            handB: Offset(8, 1), footF: Offset(9, 0), footB: Offset(-9, 0));
       case Act.shieldBreak:
       case Act.parried:
         final w = math.sin(t * 0.3);
@@ -365,8 +366,8 @@ class StickAnimator {
         return Pose(hipY: 14, lean: 0.5, spin: f.actFrame * 0.25,
             handF: const Offset(6, -4), footF: const Offset(6, 4));
       case Act.grabbing:
-        return Pose.stance.copyWith(
-            handF: const Offset(14, 2), handB: const Offset(12, 0));
+        return Pose.stance.copyWith(hipX: 3, lean: 0.4,
+            handF: const Offset(15, 2), handB: const Offset(13, 0));
       case Act.grabbed:
         final w = math.sin(t * 0.5);
         return Pose(hipY: 24, lean: -0.35 + w * 0.08, headTilt: 0.3,
@@ -476,11 +477,11 @@ class StickAnimator {
         feet.dy - local.dy * scale);
 
     final hipL = Offset(p.hipX, p.hipY);
-    const torso = 15.0, upper = 10.0, fore = 10.0, thigh = 13.0, shin = 13.0;
+    const torso = 13.0, upper = 10.0, fore = 10.0, thigh = 13.0, shin = 13.0;
     final shoulderL = hipL + Offset(math.sin(p.lean), math.cos(p.lean)) * torso;
     final neckL = hipL + Offset(math.sin(p.lean), math.cos(p.lean)) * (torso + 1);
     final headDir = p.lean + p.headTilt;
-    final headL = neckL + Offset(math.sin(headDir), math.cos(headDir)) * 6;
+    final headL = neckL + Offset(math.sin(headDir), math.cos(headDir)) * 7;
 
     final handFL = shoulderL + p.handF;
     final handBL = shoulderL + p.handB;

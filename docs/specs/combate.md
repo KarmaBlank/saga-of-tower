@@ -62,11 +62,10 @@ sin zonas de KO.**
 | Mirada | **siempre mira al rival** (como un juego de pelea clásico), en el suelo y en el aire. No hay aéreo atrás: atrás + ataque en el aire es el neutral |
 | Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque |
 | Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
-| Dash aéreo | **1 por salto**, 8 direcciones; se recupera al tocar suelo o recibir golpe |
+| Esquiva / dash aéreo | **escudo + dirección** en el aire: dash intangible (cuadros 2-10) en esa de las 8 direcciones, sin gravedad. **Escudo solo**: esquiva en el sitio (intangible 3-18). **1 por salto** (entre las dos); se recupera al tocar suelo o recibir golpe. El botón de dash en el aire hace lo mismo (sin dirección: adelante) |
 | Control aéreo | acelera rápido (máximo en ~9 cuadros) y frena al soltar el stick (~20 cuadros); cambiar de dirección acelera el doble. Los aéreos se pueden mover mientras salen |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
-| Esquiva aérea | escudo en el aire, 1 por salto, intangible 3-18 |
-| Wavedash | saltar y esquivar en diagonal hacia abajo apenas despega: aterriza deslizando ~39 px (10 cuadros de lag de aterrizaje) |
+| Wavedash | saltar y escudo + diagonal abajo apenas despega: el dash aéreo toca el piso y desliza (10 cuadros de lag de aterrizaje) |
 | Especial arriba | sube (antiaéreo / escape) y queda en **caída indefensa** hasta tocar suelo |
 | Recuperarse | salir del hitstun/tumble actuando en el aire, tech al caer o levantarse del suelo |
 
@@ -80,7 +79,8 @@ Cada dirección hace algo (`MoveSlot`):
 - **Débil o fuerte en el aire**: aéreo neutral, adelante, arriba, abajo
   (sin aéreo atrás: siempre se mira al rival).
 - **Especial**: neutral (proyectil), lateral (1 vez por salto), arriba,
-  abajo.
+  abajo. El especial abajo es aéreo: desde el suelo pasa por el **jump
+  squat** y sale en un salto corto (no se puede tirar pegado al piso).
 
 Cada ataque es datos (`roster.dart`): cuadros, cajas de golpe circulares
 (cuadros activos, daño, ángulo, empuje base y crecimiento), eventos

@@ -7,10 +7,10 @@ import '../../combat/domain/move.dart';
 /// §5).
 enum StepDir {
   neutral(''),
-  forward('â†’ + '),
-  back('â† + '),
-  up('â†‘ + '),
-  down('â†“ + ');
+  forward('→ + '),
+  back('← + '),
+  up('↑ + '),
+  down('↓ + ');
 
   const StepDir(this.prefix);
   final String prefix;
@@ -44,6 +44,9 @@ enum StepKind {
 
   /// Esperar unos cuadros (el rival cae / se acerca).
   wait,
+
+  /// Pummel: débil mientras lo tenés agarrado.
+  pummel,
 }
 
 /// Un paso de un reto de combo. Los combos salen por posicionamiento:
@@ -75,6 +78,12 @@ class ComboStep {
         button = 0,
         dir = StepDir.forward,
         frames = 0;
+  const ComboStep.pummel()
+      : kind = StepKind.pummel,
+        slot = MoveSlot.grab,
+        button = Btn.weak,
+        dir = StepDir.neutral,
+        frames = 0;
   const ComboStep.wait(this.frames)
       : kind = StepKind.wait,
         slot = null,
@@ -101,8 +110,9 @@ class ComboStep {
         StepKind.throwDir => '${dir.prefix.replaceAll(' + ', '')} lanzar',
         StepKind.shortHop => 'Salto corto (tocá X / Espacio)',
         StepKind.fastFall => '↓ en el aire: caída rápida',
-        StepKind.dash => 'â†’ al fondo: correr',
+        StepKind.dash => '→ al fondo: correr',
         StepKind.wait => 'Esperá un instante',
+        StepKind.pummel => 'Agarrado: Débil = pummel',
       };
 
   static String buttonName(int b) => switch (b) {
@@ -165,6 +175,17 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
             ComboStep.dash(),
             ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
+          ]),
+      ComboTrial('Chaingrab',
+          'Hacé pummel antes de lanzar: así no hay protección y lo volvés a agarrar mientras sigue aturdido.',
+          [
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.pummel(),
+            ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.pummel(),
+            ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
           ]),
       ComboTrial('Jab reset',
           'Si no tecnea y queda tirado, un jab lo obliga a levantarse sin protección: seguí el combo.',
@@ -238,6 +259,8 @@ class TrialTracker {
   /// Mejor avance logrado (para mostrar «casi»).
   int best = 0;
 
+  bool _wasHolding = false;
+
   /// Último ataque contado (un multi-golpe cuenta una sola vez).
   MoveSlot? _countedSlot;
   int _countedFrame = 0;
@@ -253,6 +276,7 @@ class TrialTracker {
     done = 0;
     completedFrame = -1;
     _countedSlot = null;
+    _wasHolding = false;
   }
 
   /// ¿El paso de movimiento `st` se está haciendo ahora?
@@ -270,12 +294,14 @@ class TrialTracker {
     final a = s.fighters[0], d = s.fighters[1];
     final steps = trial.steps;
 
-    // Agarre: cuenta al sujetar.
-    if (steps[done].slot == MoveSlot.grab &&
-        d.act == Act.grabbed &&
-        a.act == Act.grabbing) {
-      if (done == 0) done = 1;
+    // Agarre: cuenta al sujetar (también un re-agarre en medio).
+    final holding = d.act == Act.grabbed && a.act == Act.grabbing;
+    if (holding && !_wasHolding && done < steps.length &&
+        steps[done].kind == StepKind.attack &&
+        steps[done].slot == MoveSlot.grab) {
+      done++;
     }
+    _wasHolding = holding;
     // Movimientos: antes del primer golpe, o con el rival en el combo.
     while (done < steps.length && steps[done].isMovement) {
       final st = steps[done];
@@ -292,6 +318,12 @@ class TrialTracker {
     if (a.act != Act.attack) _countedSlot = null;
     // Golpes.
     if (done < steps.length &&
+        steps[done].kind == StepKind.pummel &&
+        holding &&
+        d.lastHitFrame == s.frame &&
+        d.lastHitDamage > 0) {
+      done++;
+    } else if (done < steps.length &&
         d.lastHitFrame == s.frame &&
         d.lastHitDamage > 0) {
       final slot = a.moveSlot;
@@ -350,6 +382,7 @@ class TrialBot {
         StepKind.fastFall => f.fastFall && !f.grounded,
         StepKind.dash => f.act == Act.dash || f.act == Act.run,
         StepKind.wait => _age >= st.frames,
+        StepKind.pummel => f.act == Act.grabbing && f.pummeled,
       };
 
   int input(MatchState s, int me) {

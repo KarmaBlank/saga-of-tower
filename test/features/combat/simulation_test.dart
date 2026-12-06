@@ -482,4 +482,52 @@ void main() {
     run(sim, s, 12);
     expect(f.x - x0, greaterThan(30 * fx));
   });
+
+  test('en el aire, escudo + dirección = dash aéreo intangible', () {
+    final (sim, s) = newMatch();
+    s.fighters[1].x = 200 * fx;
+    final f = s.fighters[0];
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 8);
+    sim.step(s, Btn.shield | Btn.right, 0);
+    run(sim, s, 2, Btn.right);
+    expect(f.act, Act.airDash);
+    expect(sim.intangible(s, 0), isTrue);
+    expect(f.vx, greaterThan(0));
+  });
+
+  test('en el aire, escudo solo = esquiva en el sitio', () {
+    final (sim, s) = newMatch();
+    final f = s.fighters[0];
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 8);
+    sim.step(s, Btn.shield, 0);
+    run(sim, s, 3);
+    expect(f.act, Act.airDodge);
+    expect(sim.intangible(s, 0), isTrue);
+  });
+
+  test('especial abajo en el suelo: primero jump squat y sale en el aire', () {
+    final (sim, s) = newMatch();
+    s.fighters[1].x = 200 * fx;
+    final f = s.fighters[0];
+    sim.step(s, Btn.special | Btn.down, 0);
+    run(sim, s, 2, Btn.down);
+    expect(f.act, Act.jumpSquat);
+    var airborneStomp = false;
+    for (var i = 0; i < 12 && !airborneStomp; i++) {
+      sim.step(s, Btn.down, 0);
+      airborneStomp = f.act == Act.attack &&
+          f.moveSlot == MoveSlot.dspecial &&
+          !f.grounded;
+    }
+    expect(airborneStomp, isTrue);
+    // Nunca golpea desde el piso: sube antes de que salga la caja.
+    var maxY = 0;
+    for (var i = 0; i < 10; i++) {
+      sim.step(s, 0, 0);
+      if (f.y > maxY) maxY = f.y;
+    }
+    expect(maxY, greaterThan(10 * fx));
+  });
 }

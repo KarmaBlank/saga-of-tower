@@ -43,7 +43,7 @@ teclado 2, XInput, y uno por nombre de mando genérico). Se guarda en
 | Especial | B | B | L | Num 3 |
 | Escudo | RT | R | I | — |
 | Agarre | RB | Z | O | Num 6 |
-| Dash / dash aéreo | LT, LB | L | U | — |
+| Dash (en el aire = esquiva) | LT, LB | L | U | — |
 | Mover | stick / cruceta | stick | WASD | flechas |
 
 Stick derecho / stick C = fuerte direccional. El GameCube por Mayflash

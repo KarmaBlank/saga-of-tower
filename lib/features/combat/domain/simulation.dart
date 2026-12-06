@@ -247,13 +247,15 @@ class Simulation {
         _groundActions(s, i, input, doubleTap);
       case Act.jumpSquat:
         if (f.actFrame > st.jumpSquat) {
-          f.vy = _held(input, Btn.jump) ? st.fullJump : st.shortHop;
-          f.shortHop = !_held(input, Btn.jump);
+          final stomp = f.timer == autoStompSquat;
+          f.vy = _held(input, Btn.jump) && !stomp ? st.fullJump : st.shortHop;
+          f.shortHop = f.vy == st.shortHop;
           f.grounded = false;
           f.vx = clampInt(f.vx + dx * st.airAccel * 4, -st.airMax, st.airMax);
           f.jumpsLeft = 1;
           f.fastFall = false;
           _enter(f, Act.air);
+          if (stomp) _startMove(s, i, MoveSlot.dspecial);
         }
       case Act.air:
       case Act.tumble:
@@ -352,7 +354,6 @@ class Simulation {
         if (f.actFrame > 22) _enter(f, Act.idle);
       case Act.airDodge:
         f.vx = towardZero(f.vx, 280);
-        f.vy = f.timer == 1 ? towardZero(f.vy, 280) : f.vy;
         if (f.actFrame > 26) _enter(f, Act.air);
       case Act.airDash:
         if (f.actFrame > st.airDashFrames) {
@@ -425,7 +426,16 @@ class Simulation {
       return true;
     }
     if (_pressed(f, Btn.special)) {
-      _startMove(s, i, _specialSlot(input));
+      final slot = _specialSlot(input);
+      if (slot == MoveSlot.dspecial) {
+        // El especial abajo es aéreo (pisotón / picada): desde el suelo
+        // pasa por el jump squat y sale en un salto corto, como en Melee y
+        // Ultimate. Así no se puede tirar pegado al piso.
+        f.buffer = 0;
+        _enter(f, Act.jumpSquat, autoStompSquat);
+        return true;
+      }
+      _startMove(s, i, slot);
       return true;
     }
     if (_pressed(f, Btn.strong)) {
@@ -551,30 +561,27 @@ class Simulation {
       _startMove(s, i, _aerialSlot(f, input));
       return true;
     }
-    // En tumble el escudo es para tecnear, no para esquivar.
-    if (_pressed(f, Btn.shield) && f.act != Act.tumble && !f.airDodgeUsed) {
-      f.buffer = 0;
-      f.airDodgeUsed = true;
-      f.fastFall = false;
-      final a = dirAngle(dx, dy);
-      _enter(f, Act.airDodge, a == null ? 0 : 1);
-      if (a != null) {
-        f.vx = 5000 * icos(a) ~/ trigOne;
-        f.vy = 5000 * isin(a) ~/ trigOne;
-      } else {
-        f.vy = 0;
-      }
-      return true;
-    }
-    if (_pressed(f, Btn.dash) && !f.airDashUsed) {
-      f.buffer &= ~Btn.dash;
+    // Esquiva en el aire = escudo (en el aire no hay escudo). Con dirección
+    // es un dash aéreo intangible en esa dirección (hacia el piso en
+    // diagonal = wavedash); sin dirección, esquiva en el sitio. Una por
+    // salto. En tumble el escudo es para tecnear, no para esquivar.
+    final dodge = _pressed(f, Btn.shield) && f.act != Act.tumble;
+    final dashBtn = _pressed(f, Btn.dash);
+    if ((dodge || dashBtn) && !f.airDashUsed) {
+      f.buffer &= ~(Btn.shield | Btn.dash);
       f.airDashUsed = true;
       f.fastFall = false;
       f.tumble = false;
-      final a = dirAngle(dx, dy) ?? (f.facing > 0 ? 0 : 180);
-      f.vx = st.airDash * icos(a) ~/ trigOne;
-      f.vy = st.airDash * isin(a) ~/ trigOne;
-      _enter(f, Act.airDash);
+      var a = dirAngle(dx, dy);
+      if (a == null && dashBtn) a = f.facing > 0 ? 0 : 180;
+      if (a == null) {
+        f.vy = 0;
+        _enter(f, Act.airDodge);
+      } else {
+        f.vx = st.airDash * icos(a) ~/ trigOne;
+        f.vy = st.airDash * isin(a) ~/ trigOne;
+        _enter(f, Act.airDash);
+      }
       return true;
     }
     return false;
@@ -770,7 +777,6 @@ class Simulation {
   // ==================================================================
 
   bool _noGravity(FighterState f) =>
-      (f.act == Act.airDodge && f.timer == 1 && f.actFrame <= 18) ||
       f.act == Act.airDash;
 
   /// Rebote contra la pared: desde esta velocidad hacia la pared, quien va
@@ -877,7 +883,6 @@ class Simulation {
       ..fastFall = false
       ..jumpsLeft = 1
       ..airDashUsed = false
-      ..airDodgeUsed = false
       ..sideSpecialUsed = false;
     final dx = Btn.dx(input);
 
@@ -928,9 +933,9 @@ class Simulation {
       case Act.helpless:
         _enter(f, Act.land, 12);
       case Act.airDodge:
+      case Act.airDash:
         _enter(f, Act.land, 10);
       case Act.air:
-      case Act.airDash:
         _enter(f, Act.land, normalLandingLag);
       case Act.shieldBreak:
       case Act.parried:
@@ -970,6 +975,8 @@ class Simulation {
         return t >= 3 && t <= 16;
       case Act.airDodge:
         return t >= 3 && t <= 18;
+      case Act.airDash:
+        return t >= 2 && t <= 10;
       case Act.tech:
       case Act.techRoll:
         return t <= 20;
@@ -1054,6 +1061,9 @@ class Simulation {
   /// Empuje (milésimas de px/cuadro) por debajo del cual un golpe al que
   /// está tirado es un jab reset en vez de lanzarlo.
   static const int jabResetKb = 2600;
+
+  /// Marca del jump squat que termina en el especial abajo.
+  static const int autoStompSquat = 7;
 
   static int hitlagFor(int damage) => clampInt(3 + damage ~/ 30, 3, 20);
 

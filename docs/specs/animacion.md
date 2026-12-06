@@ -11,8 +11,14 @@ suavizado y se escala por el mayor entero que entra (1080p = ×6, 720p =
 Esqueleto: cadera, torso, cabeza, brazos y piernas de dos huesos con
 **IK** (rodillas adelante, codos atrás). Las extremidades de atrás van
 más oscuras. Referencia de estilo del dueño: *A Few Quick Matches*
-(muñecos gruesos de un color, poses muy exageradas). Trazo de 3 px (torso
-4 px), cabeza de 6 px de radio, manos y pies redondos. Accesorio por personaje: bandana de Kael, coleta de Brisa,
+(muñecos gruesos de un color, poses muy exageradas): el cuerpo son
+**tubos** de puntas redondas, no líneas: extremidades de 5 px, torso de
+8 px (un bloque tan ancho como la cabeza), cabeza plana de 7 px de radio
+sin contorno, puño adelante apenas más grande. Un solo color; lo de
+atrás apenas más oscuro. **Guardia de peleador**: rodillas dobladas,
+pies abiertos, puños frente a la cara, respiración visible. **Los golpes
+son estocadas**: la cadera viaja hacia adelante (`hipX`) y la pierna de
+atrás se estira, así todo el cuerpo entra en el golpe. Accesorio por personaje: bandana de Kael, coleta de Brisa,
 que se mueven según la velocidad.
 
 ## 3. Cómo se anima

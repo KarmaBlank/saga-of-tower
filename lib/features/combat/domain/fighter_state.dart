@@ -79,7 +79,6 @@ class FighterState {
   int jumpsLeft = 1;
   bool grounded = true;
   bool airDashUsed = false;
-  bool airDodgeUsed = false;
   bool sideSpecialUsed = false;
   bool fastFall = false;
   bool shortHop = false;
@@ -153,7 +152,6 @@ class FighterState {
     jumpsLeft = o.jumpsLeft;
     grounded = o.grounded;
     airDashUsed = o.airDashUsed;
-    airDodgeUsed = o.airDodgeUsed;
     sideSpecialUsed = o.sideSpecialUsed;
     fastFall = o.fastFall;
     shortHop = o.shortHop;
@@ -187,7 +185,7 @@ class FighterState {
   List<int> get hashFields => [
         x, y, vx, vy, lvx, lvy, facing, act.index, actFrame, timer, move,
         hitMask, regrabGuard, pummeled ? 1 : 0, hp, comboDamage, rounds, shieldHp, jumpsLeft, grounded ? 1 : 0,
-        airDashUsed ? 1 : 0, airDodgeUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
+        airDashUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,
         invuln, parryWindow, parryLock, techWindow, techLock,
