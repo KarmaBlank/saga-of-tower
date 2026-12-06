@@ -129,10 +129,6 @@ const Map<MoveSlot, MovePose> defaultPoses = {
   MoveSlot.fair: MovePose(
       Pose(handF: Offset(-4, 14), handB: Offset(-8, 10), lean: -0.3),
       Pose(handF: Offset(18, -10), handB: Offset(12, -12), lean: 0.5)),
-  MoveSlot.bair: MovePose(
-      Pose(footB: Offset(-3, 12), lean: 0.2),
-      Pose(footB: Offset(-24, 16), footF: Offset(6, 8), lean: 0.55,
-          handF: Offset(8, -2))),
   MoveSlot.uair: MovePose(
       Pose(footF: Offset(4, 10), lean: 0.2),
       Pose(footF: Offset(4, 33), footB: Offset(-4, 8), lean: -0.5,

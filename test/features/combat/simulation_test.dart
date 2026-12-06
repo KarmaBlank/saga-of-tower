@@ -292,6 +292,7 @@ void main() {
   test('las paredes encierran la arena (no hay caída)', () {
     final (sim, s) = newMatch();
     final f = s.fighters[0];
+    s.fighters[1].x = (sim.stage.wallLeft + 120) * fx;
     run(sim, s, 400, Btn.left | Btn.dash);
     expect(f.grounded, isTrue);
     expect(f.x, greaterThanOrEqualTo(sim.stage.wallLeft * fx));
@@ -301,6 +302,7 @@ void main() {
   test('tumble contra la pared rebota', () {
     final (sim, s) = newMatch();
     final d = s.fighters[1];
+    s.fighters[0].x = (sim.stage.wallRight - 150) * fx;
     d
       ..x = (sim.stage.wallRight - 30) * fx
       ..y = 60 * fx
@@ -370,7 +372,7 @@ void main() {
     expect(d.y, greaterThan(0));
   });
 
-  test('cancel de cadena: débil conectado se cancela en fuerte', () {
+  test('sin cancels: un golpe conectado no se cancela en otro', () {
     final (sim, s) = newMatch();
     final a = s.fighters[0], d = s.fighters[1];
     a.x = 0;
@@ -379,7 +381,53 @@ void main() {
     run(sim, s, 4);
     expect(a.hitMask, isNot(0));
     sim.step(s, Btn.strong | Btn.right, 0);
-    run(sim, s, 8);
-    expect(a.moveSlot, MoveSlot.fstrong);
+    run(sim, s, 3);
+    expect(a.moveSlot, MoveSlot.jab);
+  });
+
+  test('sin aéreo atrás: atrás + débil en el aire es el neutral', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0];
+    s.fighters[1].x = 200 * fx;
+    sim.step(s, Btn.jump, 0);
+    run(sim, s, 8, Btn.jump);
+    sim.step(s, Btn.left | Btn.weak, 0);
+    expect(a.moveSlot, MoveSlot.nair);
+  });
+
+  test('borde de cámara: no se alejan más de la distancia máxima', () {
+    final (sim, s) = newMatch();
+    run(sim, s, 200, Btn.left | Btn.run, Btn.right | Btn.run);
+    final sep = s.fighters[1].x - s.fighters[0].x;
+    expect(sep, lessThanOrEqualTo(sim.stage.maxSeparation * fx));
+  });
+
+  /// Agarra al P2 y lo lanza abajo; `pummel` = golpe sujetando antes.
+  void grabAndThrowDown(Simulation sim, MatchState s, {bool pummel = false}) {
+    s.fighters[0].x = 0;
+    s.fighters[1].x = 24 * fx;
+    sim.step(s, Btn.grab, 0);
+    run(sim, s, 14);
+    expect(s.fighters[1].act, Act.grabbed);
+    if (pummel) {
+      sim.step(s, Btn.weak, 0);
+      run(sim, s, 20);
+    }
+    run(sim, s, 2, Btn.down);
+    run(sim, s, 16);
+  }
+
+  test('re-agarre: tras un lanzamiento hay protección contra el agarre', () {
+    final (sim, s) = newMatch();
+    grabAndThrowDown(sim, s);
+    expect(s.fighters[1].regrabGuard, greaterThan(0));
+  });
+
+  test('re-agarre: con pummel no hay protección (chaingrab como en Melee)', () {
+    final (sim, s) = newMatch();
+    final hp = s.fighters[1].hp;
+    grabAndThrowDown(sim, s, pummel: true);
+    expect(s.fighters[1].regrabGuard, 0);
+    expect(s.fighters[1].hp, lessThan(hp - Simulation.pummelDamage));
   });
 }

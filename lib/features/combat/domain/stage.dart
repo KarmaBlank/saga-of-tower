@@ -10,6 +10,7 @@ class StageDef {
     required this.wallRight,
     required this.ceiling,
     required this.spawnX,
+    this.maxSeparation = 270,
   });
 
   final String name;
@@ -22,6 +23,10 @@ class StageDef {
 
   /// x inicial de P1 (P2 en espejo).
   final int spawnX;
+
+  /// Distancia máxima entre los luchadores: los bordes de la cámara
+  /// frenan como paredes (como en un juego de pelea clásico).
+  final int maxSeparation;
 
   /// El piso de la Torre: el único escenario por ahora.
   static const tower = StageDef(

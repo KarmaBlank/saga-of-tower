@@ -55,9 +55,13 @@ class FighterState {
   int move = -1;
   int hitMask = 0;
 
-  /// Ataques ya usados en la cadena de cancels actual (bits de
-  /// MoveSlot.index): no se repiten.
-  int chainMask = 0;
+  /// Protección contra re-agarre (estilo Rivals of Aether 2): cuadros
+  /// en que no se lo puede agarrar tras ser lanzado o soltado.
+  int regrabGuard = 0;
+
+  /// Agarrando: ya golpeó (pummel) a quien sujeta → al lanzarlo NO le
+  /// da protección y se lo puede volver a agarrar (chaingrab).
+  bool pummeled = false;
 
   /// Vida en décimas (la barra). Llega a 0 = KO.
   int hp = maxHp;
@@ -139,7 +143,8 @@ class FighterState {
     timer = o.timer;
     move = o.move;
     hitMask = o.hitMask;
-    chainMask = o.chainMask;
+    regrabGuard = o.regrabGuard;
+    pummeled = o.pummeled;
     hp = o.hp;
     comboDamage = o.comboDamage;
     rounds = o.rounds;
@@ -181,7 +186,7 @@ class FighterState {
   /// Todos los campos que afectan la simulación, para el checksum.
   List<int> get hashFields => [
         x, y, vx, vy, lvx, lvy, facing, act.index, actFrame, timer, move,
-        hitMask, chainMask, hp, comboDamage, rounds, shieldHp, jumpsLeft, grounded ? 1 : 0,
+        hitMask, regrabGuard, pummeled ? 1 : 0, hp, comboDamage, rounds, shieldHp, jumpsLeft, grounded ? 1 : 0,
         airDashUsed ? 1 : 0, airDodgeUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,

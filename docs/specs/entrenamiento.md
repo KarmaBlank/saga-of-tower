@@ -33,8 +33,12 @@ Grabar: el control del P1 maneja al muñeco; al detener, lo repite.
 
 Para aprender a combear: cada personaje trae retos (`combo_trial.dart`),
 una lista de pasos con botón y dirección («↓ + Débil (A / J)») y un
-consejo de timing, arriba al centro. Se marca ✓ cada paso que
-**conecta** dentro del mismo combo; si el combo se corta, vuelve a
+consejo de timing, arriba al centro. Como no hay cancels, los pasos
+también enseñan movimiento: **salto corto**, **caída rápida** (abajo en
+el aire), **correr** (stick al fondo) y esperar. Se marca ✓ cada paso que
+**conecta** dentro del mismo combo (un multi-golpe cuenta una vez; los
+pasos de movimiento cuentan al hacerlos con el rival todavía en el
+combo); si el combo se corta, vuelve a
 empezar. Al completarlo: «¡LOGRADO!» y se reinicia la posición.
 El entrenamiento abre en el reto 1; F11 / pausa cambia de reto.
 **Demostración** (F12 / pausa): la PC hace el reto con el P1 para ver el

@@ -28,24 +28,57 @@ class RenderOptions {
   bool showBoxes = false;
 }
 
-/// Dibuja la partida en una imagen chica (pixel art real: 640×360, sin
-/// suavizado) que luego se escala por un entero (docs/specs/arte.md).
+/// Dibuja la partida en una imagen chica (pixel art real: 320×180, sin
+/// suavizado) que luego se escala por un entero (×6 = 1920×1080).
+/// Cámara de juego de pelea clásico (docs/specs/animacion.md §Cámara):
+/// cercana, sigue el punto medio de los luchadores sin pasar las paredes
+/// y sube cuando alguien vuela alto.
 class MatchRenderer {
   MatchRenderer();
 
-  static const int width = 640, height = 360;
+  static const int width = 320, height = 180;
 
-  /// Suelo principal en la pantalla chica.
-  static const double groundY = 262;
-  static const double centerX = 320;
+  /// Suelo en la pantalla con la cámara abajo del todo.
+  static const double groundY = 152;
+
+  /// Cuánto se ve detrás de cada pared.
+  static const double wallMargin = 30;
+
+  /// Altura máxima que sube la cámara.
+  static const double maxRise = 110;
 
   final List<StickAnimator> _anim = [StickAnimator(), StickAnimator()];
-  ui.Image? _background;
+  ui.Image? _far, _near;
   final RenderOptions options = RenderOptions();
   int _viewFrame = 0;
 
-  static Offset toScreen(int x, int y) =>
-      Offset(centerX + x / fx, groundY - y / fx);
+  double _camX = 0, _camY = 0;
+  int _camFrame = -1000;
+
+  /// Mundo (punto fijo) → pantalla chica, según la cámara.
+  Offset toScreen(int x, int y) =>
+      Offset(width / 2 + x / fx - _camX, groundY - y / fx + _camY);
+
+  void _camera(MatchState s, StageDef st) {
+    final a = s.fighters[0], b = s.fighters[1];
+    final mid = (a.x + b.x) / 2 / fx;
+    final lo = st.wallLeft - wallMargin + width / 2;
+    final hi = st.wallRight + wallMargin - width / 2;
+    final tx = mid.clamp(lo, hi).toDouble();
+    // Sube si alguien pasa el tercio superior de la pantalla.
+    final topY = math.max(a.y, b.y) / fx + 70;
+    final ty = (topY - (groundY - 24)).clamp(0.0, maxRise).toDouble();
+    // Saltos en el tiempo (rollback, nuevo round): sin suavizado.
+    final jump = (s.frame - _camFrame).abs() > 20;
+    _camFrame = s.frame;
+    if (jump) {
+      _camX = tx;
+      _camY = ty;
+    } else {
+      _camX += (tx - _camX) * 0.18;
+      _camY += (ty - _camY) * 0.12;
+    }
+  }
 
   Paint _px(Color c) => Paint()
     ..color = c
@@ -61,10 +94,20 @@ class MatchRenderer {
   /// Dibuja el cuadro y devuelve la imagen de 640×360.
   ui.Image render(MatchState s, Simulation sim) {
     _viewFrame++;
+    _camera(s, sim.stage);
     final rec = ui.PictureRecorder();
-    final c = Canvas(rec, const Rect.fromLTWH(0, 0, 640, 360));
-    c.drawImage(_background ??= _buildBackground(sim.stage), Offset.zero, Paint());
-    _clouds(c);
+    final c = Canvas(rec, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+    final cx = _camX.roundToDouble(), cy = _camY.roundToDouble();
+    // Fondo lejano con paralaje (se mueve a la mitad).
+    final far = _far ??= _buildFar();
+    c.drawImage(far,
+        Offset(((width - far.width) / 2 - cx * 0.5).roundToDouble(),
+            (height - far.height + cy * 0.5).roundToDouble()),
+        Paint());
+    _clouds(c, cx);
+    final near = _near ??= _buildNear(sim.stage);
+    c.drawImage(near,
+        Offset(width / 2 - _nearHalfW - cx, groundY + cy - _nearTop), Paint());
     for (var i = 0; i < 2; i++) {
       _shadow(c, s, i, sim);
     }
@@ -87,22 +130,29 @@ class MatchRenderer {
   // Fondo (se arma una vez)
   // ------------------------------------------------------------------
 
-  ui.Image _buildBackground(StageDef st) {
+  static const double _farW = 560, _farH = 280;
+  static const double _nearTop = 330; // mundo visible sobre el piso
+  static const double _nearFloor = 40; // piso bajo la línea del suelo
+  static const double _nearHalfW = 340;
+
+  /// Cielo, sol y torres lejanas (paralaje).
+  ui.Image _buildFar() {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec);
+    const w = _farW, h = _farH;
     // Cielo en franjas con tramado (dither) entre cada una.
     const bands = [
       Color(0xFF2B1B4A), Color(0xFF45276A), Color(0xFF6B3480), //
       Color(0xFF9C4589), Color(0xFFCB5F7E), Color(0xFFEA8A6B), Color(0xFFF7B66B),
     ];
-    const bandH = 40.0;
+    const bandH = 34.0;
     for (var b = 0; b < bands.length; b++) {
-      c.drawRect(Rect.fromLTWH(0, b * bandH, 640, bandH), _px(bands[b]));
+      c.drawRect(Rect.fromLTWH(0, b * bandH, w, bandH), _px(bands[b]));
       if (b + 1 < bands.length) {
         final pts = <Offset>[];
         final y0 = (b + 1) * bandH - 4;
         for (var y = 0; y < 4; y++) {
-          for (var x = (y & 1); x < 640; x += y < 2 ? 4 : 2) {
+          for (var x = (y & 1); x < w; x += y < 2 ? 4 : 2) {
             pts.add(Offset(x + 0.5, y0 + y + 0.5));
           }
         }
@@ -110,22 +160,21 @@ class MatchRenderer {
             _px(bands[b + 1])..strokeWidth = 1);
       }
     }
-    final last = bands.last;
-    c.drawRect(Rect.fromLTWH(0, bands.length * bandH, 640, 360), _px(last));
+    c.drawRect(Rect.fromLTWH(0, bands.length * bandH, w, h), _px(bands.last));
     // Sol.
-    c.drawCircle(const Offset(470, 236), 34, _px(const Color(0xFFFFD98A)));
-    c.drawCircle(const Offset(470, 236), 26, _px(const Color(0xFFFFEDB8)));
+    c.drawCircle(const Offset(380, 190), 30, _px(const Color(0xFFFFD98A)));
+    c.drawCircle(const Offset(380, 190), 23, _px(const Color(0xFFFFEDB8)));
     // Torres lejanas (siluetas con ventanas).
     final rnd = math.Random(4);
     for (var i = 0; i < 14; i++) {
-      final w = 18.0 + rnd.nextInt(26);
-      final x = i * 48.0 + rnd.nextInt(20) - 10;
-      final h = 60.0 + rnd.nextInt(120);
-      final top = 300 - h;
-      c.drawRect(Rect.fromLTWH(x, top, w, h + 60), _px(const Color(0xFF3A2350)));
-      c.drawRect(Rect.fromLTWH(x + w / 2 - 3, top - 8, 6, 8),
+      final tw = 16.0 + rnd.nextInt(22);
+      final x = i * 42.0 + rnd.nextInt(18) - 9;
+      final th = 50.0 + rnd.nextInt(110);
+      final top = h - 30 - th;
+      c.drawRect(Rect.fromLTWH(x, top, tw, th + 30), _px(const Color(0xFF3A2350)));
+      c.drawRect(Rect.fromLTWH(x + tw / 2 - 3, top - 8, 6, 8),
           _px(const Color(0xFF3A2350)));
-      for (var wy = top + 6; wy < 290; wy += 12) {
+      for (var wy = top + 6; wy < h - 30; wy += 12) {
         if (rnd.nextInt(3) == 0) {
           c.drawRect(Rect.fromLTWH(x + 4, wy, 3, 4),
               _px(const Color(0xFFF7C96B)));
@@ -133,45 +182,57 @@ class MatchRenderer {
       }
     }
     // Neblina baja.
-    c.drawRect(const Rect.fromLTWH(0, 300, 640, 60), _px(const Color(0x664A2A60)));
+    c.drawRect(Rect.fromLTWH(0, h - 40, w, 40), _px(const Color(0x664A2A60)));
+    final pic = rec.endRecording();
+    final img = pic.toImageSync(w.toInt(), h.toInt());
+    pic.dispose();
+    return img;
+  }
 
-    // Piso de la arena: losas de piedra de pared a pared.
-    final wl = centerX + st.wallLeft, wr = centerX + st.wallRight;
-    const top = groundY;
-    c.drawRect(const Rect.fromLTRB(0, top, 640, 360), _px(const Color(0xFF5E5266)));
+  /// Piso de la arena y paredes, en coordenadas del mundo (se mueve con
+  /// la cámara). x de la imagen 0 = mundo −_nearHalfW; y = _nearTop es
+  /// el suelo.
+  ui.Image _buildNear(StageDef st) {
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    const w = _nearHalfW * 2, h = _nearTop + _nearFloor;
+    const top = _nearTop;
+    final wl = _nearHalfW + st.wallLeft, wr = _nearHalfW + st.wallRight;
+    c.drawRect(const Rect.fromLTRB(0, top, w, h), _px(const Color(0xFF5E5266)));
     final mortar = _px(const Color(0xFF443A4C));
-    for (var row = 0; top + 4 + row * 10.0 < 360; row++) {
+    for (var row = 0; top + 4 + row * 10.0 < h; row++) {
       final y = top + 4 + row * 10.0;
-      c.drawRect(Rect.fromLTRB(0, y, 640, y + 1), mortar);
-      for (var x = (row.isOdd ? 12.0 : 0.0); x < 640; x += 24) {
+      c.drawRect(Rect.fromLTRB(0, y, w, y + 1), mortar);
+      for (var x = (row.isOdd ? 12.0 : 0.0); x < w; x += 24) {
         c.drawRect(Rect.fromLTWH(x, y, 1, 10), mortar);
       }
     }
     // Borde iluminado del piso.
-    c.drawRect(const Rect.fromLTRB(0, top - 1, 640, top + 3),
+    c.drawRect(const Rect.fromLTRB(0, top - 1, w, top + 3),
         _px(const Color(0xFF8C7E96)));
-    c.drawRect(const Rect.fromLTRB(0, top - 2, 640, top - 1),
+    c.drawRect(const Rect.fromLTRB(0, top - 2, w, top - 1),
         _px(const Color(0xFFCDBFD6)));
     // Paredes: columnas de la Torre a cada lado (los límites de la arena).
-    for (final (x0, x1, lit) in [(0.0, wl, wl - 3), (wr, 640.0, wr)]) {
+    for (final (x0, x1, lit) in [(0.0, wl, wl - 3), (wr, w, wr)]) {
       c.drawRect(Rect.fromLTRB(x0, 0, x1, top), _px(const Color(0xFF4A3F55)));
       for (var y = 6.0; y < top; y += 14) {
         c.drawRect(Rect.fromLTRB(x0, y, x1, y + 1), mortar);
       }
       // Cara iluminada que mira a la arena.
       c.drawRect(Rect.fromLTWH(lit, 0, 3, top), _px(const Color(0xFF8C7E96)));
-    }    final pic = rec.endRecording();
-    final img = pic.toImageSync(width, height);
+    }
+    final pic = rec.endRecording();
+    final img = pic.toImageSync(w.toInt(), h.toInt());
     pic.dispose();
     return img;
   }
 
-  void _clouds(Canvas c) {
-    final t = _viewFrame * 0.08;
+  void _clouds(Canvas c, double camX) {
+    final t = _viewFrame * 0.08 - camX * 0.3;
     final paint = _px(const Color(0x55FFE6D0));
     for (var i = 0; i < 5; i++) {
-      final x = ((i * 157 + t * (0.5 + i * 0.15)) % 760) - 60;
-      final y = 30.0 + i * 23;
+      final x = ((i * 157 + t * (0.5 + i * 0.15)) % 500) - 60;
+      final y = 18.0 + i * 15 + _camY * 0.3;
       c.drawRect(Rect.fromLTWH(x.floorToDouble(), y, 46, 6), paint);
       c.drawRect(Rect.fromLTWH(x.floorToDouble() + 8, y - 4, 26, 4), paint);
       c.drawRect(Rect.fromLTWH(x.floorToDouble() + 14, y + 6, 20, 3), paint);
@@ -184,13 +245,12 @@ class MatchRenderer {
 
   void _shadow(Canvas c, MatchState s, int i, Simulation sim) {
     final f = s.fighters[i];
-    final x = f.x / fx;
-    const ground = 0.0;
-    final h = (f.y / fx - ground).clamp(0, 200);
+    final h = (f.y / fx).clamp(0, 200);
     final w = (14 - h / 12).clamp(4, 14).toDouble();
+    final g = toScreen(f.x, 0);
     c.drawRect(
         Rect.fromCenter(
-            center: Offset((centerX + x).roundToDouble(), groundY - ground + 1),
+            center: Offset(g.dx.roundToDouble(), g.dy + 1),
             width: w * 2,
             height: 2),
         _px(const Color(0x66000000)));
@@ -366,7 +426,7 @@ class MatchRenderer {
       final wAge = s.frame - f.wallFrame;
       if (wAge >= 0 && wAge < 14) {
         final st = sim.stage;
-        final wx = centerX + (f.x > 0 ? st.wallRight : st.wallLeft);
+        final wx = toScreen((f.x > 0 ? st.wallRight : st.wallLeft) * fx, 0).dx;
         final cy = toScreen(f.x, f.y + 24 * fx).dy;
         final col = Color.fromRGBO(255, 240, 200, 1 - wAge / 14);
         for (var k = -2; k <= 2; k++) {

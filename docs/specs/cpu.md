@@ -7,7 +7,7 @@ los mismos combos que los retos del entrenamiento.
 
 ## 2. Comportamiento
 
-``CpuPlayer(me, level)`` devuelve los bits de entrada de un cuadro a
+`CpuPlayer(me, level)` devuelve los bits de entrada de un cuadro a
 partir del estado de la partida (igual que un jugador; no hace trampa).
 Es determinista: mismo estado + misma memoria → misma entrada.
 
@@ -15,7 +15,7 @@ Es determinista: mismo estado + misma memoria → misma entrada.
 - **En el suelo**: se levanta tras un rato, hacia arriba o rodando.
 - **Lejos** (> 30 px): se acerca caminando; corriendo si está a más de
   110 px. A veces salta o tira el especial.
-- **Cerca**: arranca un reto de combo de su personaje (``TrialBot``) y lo
+- **Cerca**: arranca un reto de combo de su personaje (`TrialBot`) y lo
   sigue paso a paso; si un paso no sale en 90 cuadros, lo abandona. Tras
   un combo espera un poco (menos en difícil).
 - **Defensa**: si el rival ataca cerca, escudo (más seguido en difícil).
@@ -29,6 +29,6 @@ la mitad de las veces tira un golpe suelto en vez de un combo.
 
 ## 4. Pruebas
 
-``test/features/cpu/cpu_player_test.dart``: contra un jugador quieto le
+`test/features/cpu/cpu_player_test.dart`: contra un jugador quieto le
 saca vida, gana rounds y hace combos de 3+ golpes; CPU contra CPU es
 determinista.

@@ -174,6 +174,7 @@ class Simulation {
     if (f.parryLock > 0) f.parryLock--;
     if (f.techWindow > 0) f.techWindow--;
     if (f.techLock > 0) f.techLock--;
+    if (f.regrabGuard > 0) f.regrabGuard--;
     if (f.tapAge < 99) f.tapAge++;
     if (f.act != Act.shield && f.act != Act.shieldStun &&
         f.shieldHp < FighterState.shieldMax && f.act != Act.shieldBreak) {
@@ -189,11 +190,6 @@ class Simulation {
       f.move = -1;
       f.hitMask = 0;
     }
-    // La cadena de cancels sigue solo dentro de un combo (ataque → salto
-    // cancelado → aéreos).
-    if (act != Act.attack && act != Act.jumpSquat && act != Act.air) {
-      f.chainMask = 0;
-    }
   }
 
   void _startMove(MatchState s, int i, MoveSlot slot) {
@@ -204,7 +200,6 @@ class Simulation {
     f.actFrame = 1;
     f.move = slot.index;
     f.hitMask = 0;
-    f.chainMask |= 1 << slot.index;
     if (m.oncePerAir && !f.grounded) f.sideSpecialUsed = true;
     _moveEvents(s, i, m);
   }
@@ -262,6 +257,7 @@ class Simulation {
         }
       case Act.air:
       case Act.tumble:
+        _faceFoe(s, i); // siempre de frente, también en el aire
         if (!_airActions(s, i, input)) _drift(f, st, input);
       case Act.attack:
         final m = c.move(f.moveSlot!);
@@ -280,8 +276,6 @@ class Simulation {
           _startMove(s, i, MoveSlot.jab);
           return;
         }
-        // Cancels de combo: al conectar (golpe o escudo).
-        if (f.hitMask != 0 && _chainCancel(s, i, input, m)) return;
         if (m.slot.isThrow) _throwHits(s, i, m);
         if (f.grounded) {
           f.vx = towardZero(f.vx, st.groundFriction);
@@ -306,7 +300,10 @@ class Simulation {
         final g = s.fighters[1 - i];
         final held = g.act == Act.grabbing ||
             (g.act == Act.attack && (g.moveSlot?.isThrow ?? false));
-        if (!held) _enter(f, Act.idle);
+        if (!held) {
+          _enter(f, Act.idle);
+          _releaseGuard(s, i);
+        }
       case Act.shield:
         _faceFoe(s, i);
         f.vx = towardZero(f.vx, st.groundFriction);
@@ -505,8 +502,8 @@ class Simulation {
     final dx = Btn.dx(input), dy = Btn.dy(input);
     if (dy > 0) return MoveSlot.uair;
     if (dy < 0) return MoveSlot.dair;
+    // Sin aéreo atrás: siempre se mira al rival (atrás = neutral).
     if (dx == f.facing) return MoveSlot.fair;
-    if (dx == -f.facing) return MoveSlot.bair;
     return MoveSlot.nair;
   }
 
@@ -523,48 +520,6 @@ class Simulation {
     _enter(f, Act.air);
   }
 
-  /// Cancels de combo (docs/specs/combate.md §7.1). Al conectar:
-  /// - en el suelo: débil → fuerte → especial (sube de escalón; cada
-  ///   ataque una vez por cadena); los lanzadores se cancelan en salto;
-  /// - en el aire: un aéreo en otro aéreo distinto, en especial o en el
-  ///   segundo salto.
-  bool _chainCancel(MatchState s, int i, int input, MoveDef m) {
-    final f = s.fighters[i];
-    final rank = m.slot.chainRank;
-    bool start(MoveSlot slot) {
-      if (f.chainMask & (1 << slot.index) != 0) return false;
-      if (slot == MoveSlot.sspecial && f.sideSpecialUsed && !f.grounded) {
-        return false;
-      }
-      _startMove(s, i, slot);
-      return true;
-    }
-
-    if (f.grounded) {
-      if (m.slot.isLauncher && _pressed(f, Btn.jump)) {
-        f.buffer = 0;
-        _enter(f, Act.jumpSquat);
-        return true;
-      }
-      if (rank > 3) return false;
-      if (rank < 3 && _pressed(f, Btn.special)) return start(_specialSlot(input));
-      if (rank < 2 && _pressed(f, Btn.strong)) return start(_strongSlot(input));
-      if (rank == 1 && _pressed(f, Btn.weak)) {
-        return start(_weakSlot(input, false));
-      }
-      return false;
-    }
-    if (rank > 3) return false;
-    if (_pressed(f, Btn.jump) && f.jumpsLeft > 0) {
-      _doubleJump(s, i, input);
-      return true;
-    }
-    if (rank < 3 && _pressed(f, Btn.special)) return start(_specialSlot(input));
-    if (m.slot.isAerial && _pressed(f, Btn.weak | Btn.strong)) {
-      return start(_aerialSlot(f, input));
-    }
-    return false;
-  }
   /// Acciones en el aire. `true` si empezó algo nuevo.
   bool _airActions(MatchState s, int i, int input) {
     final f = s.fighters[i];
@@ -696,6 +651,7 @@ class Simulation {
     final wa = charOf(s, h.attacker).stats.width;
     final wd = charOf(s, h.defender).stats.width;
     a.vx = 0;
+    a.pummeled = false;
     _enter(a, Act.grabbing);
     d
       ..x = a.x + a.facing * ((wa + wd) ~/ 2 + 2) * fx
@@ -713,7 +669,16 @@ class Simulation {
 
   void _grabOptions(MatchState s, int i, int input) {
     final f = s.fighters[i];
+    // Pummel en curso (timer = cuadros que faltan).
+    if (f.timer > 0) {
+      f.timer--;
+      return;
+    }
     if (f.actFrame < grabMinFrames) return;
+    if (_pressed(f, Btn.weak | Btn.strong)) {
+      _pummel(s, i);
+      return;
+    }
     final dx = Btn.dx(input), dy = Btn.dy(input);
     MoveSlot? slot;
     if (dy > 0) {
@@ -723,7 +688,7 @@ class Simulation {
     } else if (dx == -f.facing) {
       slot = MoveSlot.bthrow;
     } else if (dx == f.facing ||
-        _pressed(f, Btn.weak | Btn.strong | Btn.grab) ||
+        _pressed(f, Btn.grab) ||
         f.actFrame >= grabMaxFrames) {
       slot = MoveSlot.fthrow;
     }
@@ -738,6 +703,39 @@ class Simulation {
     _startMove(s, i, slot);
   }
 
+  /// Golpe sujetando (pummel): poco daño y, como en Rivals of Aether 2,
+  /// le saca la protección de re-agarre al lanzado (habilita chaingrabs).
+  static const int pummelDamage = 20;
+  static const int pummelFrames = 16;
+  static const int regrabGuardFrames = 75;
+
+  void _pummel(MatchState s, int i) {
+    final f = s.fighters[i];
+    final d = s.fighters[1 - i];
+    f.buffer = 0;
+    f.timer = pummelFrames;
+    f.pummeled = true;
+    f.actFrame = grabMinFrames; // sujetar un poco más
+    d.combo++;
+    final dmg = scaledDamage(pummelDamage, d.combo);
+    d.comboDamage += dmg;
+    d.hp -= dmg;
+    if (d.hp <= 0) d.hp = rules.training ? FighterState.maxHp : 1; // no mata
+    d.lastHitFrame = s.frame;
+    d.lastHitDamage = dmg;
+    d.lastHitX = d.x;
+    d.lastHitY = d.y + 20 * fx;
+    f.hitlag = 3;
+    d.hitlag = 3;
+  }
+
+  /// Tras un lanzamiento o al soltarse: protección de re-agarre, salvo
+  /// que el que agarraba haya hecho pummel.
+  void _releaseGuard(MatchState s, int i) {
+    final g = s.fighters[1 - i];
+    s.fighters[i].regrabGuard = g.pummeled ? 0 : regrabGuardFrames;
+  }
+
   /// Los lanzamientos no chocan: golpean al agarrado en su cuadro.
   void _throwHits(MatchState s, int i, MoveDef m) {
     final f = s.fighters[i];
@@ -748,6 +746,7 @@ class Simulation {
       // Ángulos > 90 mandan hacia atrás (el lanzamiento atrás).
       _applyHit(s, _Hit(i, 1 - i, hb, f.facing, d.x, d.y + 20 * fx));
       f.hitMask |= 1 << hb.group;
+      _releaseGuard(s, 1 - i);
       return;
     }
   }
@@ -840,6 +839,18 @@ class Simulation {
         if (side * f.vx > 0) f.vx = 0;
         if (side * f.lvx > 0) f.lvx = 0;
       }
+    }
+    // Bordes de la cámara: no se alejan más que maxSeparation.
+    final o = s.fighters[1 - i];
+    final sep = stage.maxSeparation * fx;
+    if (f.x - o.x > sep) {
+      f.x = o.x + sep;
+      if (f.vx > 0) f.vx = 0;
+      if (f.lvx > 0) f.lvx = 0;
+    } else if (o.x - f.x > sep) {
+      f.x = o.x - sep;
+      if (f.vx < 0) f.vx = 0;
+      if (f.lvx < 0) f.lvx = 0;
     }
     final top = (stage.ceiling - st.height) * fx;
     if (f.y > top) {
@@ -1031,11 +1042,11 @@ class Simulation {
 
   static int hitlagFor(int damage) => clampInt(3 + damage ~/ 30, 3, 20);
 
-  /// Se agarra a quien está de pie (también con escudo), no en hitstun.
+  /// Se agarra a quien está en el suelo (también con escudo o en hitstun,
+  /// como en Melee: re-agarres), salvo que tenga protección de re-agarre.
   static bool _grabbable(FighterState d) =>
       d.grounded &&
-      d.act != Act.hitstun &&
-      d.act != Act.tumble &&
+      d.regrabGuard == 0 &&
       d.act != Act.knockdown &&
       d.act != Act.ko &&
       d.act != Act.grabbed;
@@ -1084,7 +1095,8 @@ class Simulation {
     // --- Golpe.
     final inCombo = d.act == Act.hitstun ||
         d.act == Act.tumble ||
-        d.act == Act.knockdown;
+        d.act == Act.knockdown ||
+        d.act == Act.grabbed;
     final weight = charOf(s, h.defender).stats.weight;
     d.combo = inCombo ? d.combo + 1 : 1;
     if (!inCombo) d.comboDamage = 0;
@@ -1120,7 +1132,7 @@ class Simulation {
       d.pendingAutolink = false;
       d.pendingKb = kb;
       d.pendingAngle = normDeg(angle);
-      d.hitstunLeft = kb * 4 ~/ fx + 3 + hb.hitstunBonus;
+      d.hitstunLeft = kb * 6 ~/ fx + 4 + hb.hitstunBonus;
       if (d.hitstunLeft < 4) d.hitstunLeft = 4;
       d.tumble = kb >= tumbleKb;
     }

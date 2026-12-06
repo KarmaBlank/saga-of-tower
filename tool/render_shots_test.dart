@@ -26,8 +26,8 @@ void main() {
         final img = r.render(s, sim);
         final rec = ui.PictureRecorder();
         final c = ui.Canvas(rec);
-        c.drawImageRect(img, const ui.Rect.fromLTWH(0, 0, 640, 360),
-            const ui.Rect.fromLTWH(0, 0, 1280, 720),
+        c.drawImageRect(img, ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+            const ui.Rect.fromLTWH(0, 0, 1280, 720), // ×4
             ui.Paint()..filterQuality = ui.FilterQuality.none);
         final big = await rec.endRecording().toImage(1280, 720);
         final data = await big.toByteData(format: ui.ImageByteFormat.png);

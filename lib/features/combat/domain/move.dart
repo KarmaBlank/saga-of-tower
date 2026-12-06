@@ -14,7 +14,6 @@ enum MoveSlot {
   dstrong,
   nair,
   fair,
-  bair,
   uair,
   dair,
   nspecial,
@@ -32,26 +31,12 @@ enum MoveSlot {
       this == fthrow || this == bthrow || this == uthrow || this == dthrow;
 
   bool get isAerial =>
-      this == nair || this == fair || this == bair || this == uair || this == dair;
+      this == nair || this == fair || this == uair || this == dair;
 
   bool get isSpecial =>
       this == nspecial || this == sspecial || this == uspecial || this == dspecial;
 
   bool get isStrong => this == fstrong || this == ustrong || this == dstrong;
-
-  /// Escalón de la cadena de cancels (docs/specs/combate.md §7.1): al
-  /// conectar, un ataque se cancela en otro de escalón MAYOR (débil →
-  /// fuerte → especial). Los aéreos se cancelan entre sí (sin repetir).
-  int get chainRank {
-    if (isSpecial) return 3;
-    if (isStrong) return 2;
-    if (this == dthrow) return 1; // lanza bajo: sigue con débil/fuerte/especial
-    if (this == grab || isThrow) return 9;
-    return 1;
-  }
-
-  /// Lanzadores: al conectar se cancelan en salto (combo aéreo).
-  bool get isLauncher => this == ustrong || this == utilt || this == uthrow;
 }
 
 /// Ángulo especial «autolink»: el golpeado sigue la velocidad del

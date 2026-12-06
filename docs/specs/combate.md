@@ -6,11 +6,15 @@ Fusión de dos géneros (referencia del dueño: *Card Sagas Wars*):
   stick es una dirección, no saltar), débil / fuerte / especial según la
   dirección, doble salto, dash aéreo, escudo, parry, DI, tech, juggles,
   autocancel.
+- **Los combos salen como en Smash Ultimate**: por posicionamiento y
+  ventaja de cuadros (salto corto, caída rápida, autocancel, juggles),
+  **sin cancels**.
 - **El formato es de juego de pelea clásico**: arena cerrada con paredes,
   piso plano sin plataformas, **barras de vida**, **rounds** y reloj.
   Nadie sale de la arena: se gana bajando la vida.
 
-Cámara fija de frente.
+Cámara de frente, cercana, que sigue a los luchadores como en un juego
+de pelea clásico (docs/specs/animacion.md §5).
 
 ## 1. Paso fijo y determinismo
 
@@ -45,6 +49,8 @@ sin zonas de KO.**
   impacto): extiende combos en la esquina.
 - **Esquina**: el arrinconado no se mueve; el empuje entre luchadores
   mueve al otro.
+- **Bordes de la cámara**: los luchadores no se separan más de **270 px**
+  (`StageDef.maxSeparation`); el borde frena como una pared (sin rebote).
 - **Techo**: frena la subida y rebota la mitad del lanzamiento.
 
 ## 5. Movimiento
@@ -53,7 +59,7 @@ sin zonas de KO.**
 |---|---|
 | Saltos | **2** (suelo + 1 en el aire). |
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
-| Mirada | en el suelo **siempre mira al rival** (como un juego de pelea clásico); en el aire mantiene la del despegue |
+| Mirada | **siempre mira al rival** (como un juego de pelea clásico), en el suelo y en el aire. No hay aéreo atrás: atrás + ataque en el aire es el neutral |
 | Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque |
 | Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
 | Dash aéreo | **1 por salto**, 8 direcciones; se recupera al tocar suelo o recibir golpe |
@@ -78,23 +84,30 @@ Cada ataque es datos (`roster.dart`): cuadros, cajas de golpe circulares
 (cuadros activos, daño, ángulo, empuje base y crecimiento), eventos
 (impulsos, proyectiles), lag de aterrizaje y ventanas de autocancel.
 
-### 6.1 Agarre y lanzamientos
+### 6.1 Agarre, lanzamientos y re-agarre
 
-Botón agarre (RB / Z / O). **Pasa el escudo**; solo agarra a un rival en
-el suelo que no esté en hitstun. Sujeto (`grabbing` / `grabbed`): desde
-el cuadro 6 se lanza con una dirección (adelante, atrás, arriba, abajo);
-a los 50 cuadros lanza adelante solo. El lanzamiento golpea directo al
-sujetado; atrás lo pasa del otro lado. Arriba y abajo dejan seguir el
-combo (arriba lanza al aire, abajo lo deja cerca para un débil).
+Botón agarre (RB / Z / O). **Pasa el escudo**. Agarra a un rival en el
+suelo, también en hitstun (como en Melee: re-agarres), salvo que tenga
+**protección de re-agarre**. Sujeto (`grabbing` / `grabbed`): desde el
+cuadro 6 se lanza con una dirección (adelante, atrás, arriba, abajo) o
+con agarre; a los 50 cuadros lanza adelante solo. El lanzamiento golpea
+directo al sujetado; atrás lo pasa del otro lado. Arriba lo levanta para
+un juggle; abajo lo deja cerca para seguir en el suelo.
 
-### 6.2 Cadena de cancelaciones
+- **Pummel**: débil o fuerte sujetando = golpe de 2 de daño (16 cuadros;
+  vuelve a contar el tiempo de sujetar).
+- **Protección de re-agarre** (como en *Rivals of Aether 2*): al ser
+  lanzado o soltarse queda **75 cuadros** sin poder ser agarrado
+  (`regrabGuard`). **Si el que agarraba hizo pummel, no hay protección**:
+  ahí se puede re-agarrar (chaingrab).
 
-Al conectar (golpe o bloqueo), el ataque se cancela en uno de **rango
-mayor**: débil (1) → fuerte (2) → especial (3). En el suelo, un débil
-también cancela en **otro** débil distinto. Cada ataque una vez por
-cadena. Los lanzadores (fuerte arriba, débil arriba, lanzamiento arriba)
-se cancelan en **salto** al conectar. En el aire: aéreo → otro aéreo,
-especial o doble salto. El lanzamiento abajo cuenta como débil.
+### 6.2 Sin cancels
+
+Un ataque no se cancela en otro (solo el jab se repite desde el cuadro
+10). Para encadenar, el siguiente golpe tiene que salir **antes de que
+termine el hitstun**: ataques rápidos, acercarse corriendo, salto corto +
+aéreo + caída rápida para aterrizar dentro del autocancel, y juggles
+sobre el rival en el aire.
 
 ## 7. Golpes
 
@@ -105,7 +118,8 @@ especial o doble salto. El lanzamiento abajo cuenta como débil.
   E = 40 + daño del combo actual (en unidades), máx. 160. Cada combo
   empieza con el mismo empuje y se va abriendo: los combos largos
   terminan solos.
-- **Hitstun** = empuje × 4 + 3 cuadros.
+- **Hitstun** = empuje × 6 + 4 cuadros (pensado para que los tilts y
+  aéreos rápidos combeen sin cancels).
 - **DI**: al terminar el hitlag, la dirección mantenida desvía el ángulo
   hasta **15°** (seno de la diferencia).
 - **Tumble**: empuje ≥ 4 px/cuadro. Al terminar el hitstun en el aire se

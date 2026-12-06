@@ -64,13 +64,13 @@ abstract final class Roster {
                   angle: 145, baseKb: 3300 * power ~/ 100, growth: 32),
             ]),
         MoveSlot.uthrow: MoveDef(slot: MoveSlot.uthrow,
-            name: 'Lanzamiento arriba (a combo aéreo)', total: 26, hitboxes: [
+            name: 'Lanzamiento arriba (a combo aéreo)', total: 18, hitboxes: [
               HitboxDef(start: 10, end: 10, x: 0, y: 0, r: 1, damage: 60,
                   angle: 90, baseKb: 4300 * power ~/ 100, growth: 0,
                   hitstunBonus: 8),
             ]),
         MoveSlot.dthrow: MoveDef(slot: MoveSlot.dthrow,
-            name: 'Lanzamiento abajo (a combo)', total: 24, hitboxes: [
+            name: 'Lanzamiento abajo (a combo)', total: 18, hitboxes: [
               HitboxDef(start: 10, end: 10, x: 0, y: 0, r: 1, damage: 60,
                   angle: 80, baseKb: 1900 * power ~/ 100, growth: 6),
             ]),
@@ -91,14 +91,14 @@ abstract final class Roster {
                 angle: 0, baseKb: 1600, growth: 8, hitstunBonus: 5),
           ]),
       MoveSlot.ftilt: const MoveDef(slot: MoveSlot.ftilt, name: 'Tilt lateral',
-          total: 26, hitboxes: [
+          total: 22, hitboxes: [
             HitboxDef(start: 7, end: 9, x: 26, y: 24, r: 9, damage: 70,
                 angle: 0, baseKb: 1900, growth: 10, hitstunBonus: 7),
           ]),
       MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
-          total: 28, hitboxes: [
+          total: 22, hitboxes: [
             HitboxDef(start: 6, end: 10, x: 12, y: 44, r: 12, damage: 60,
-                angle: 90, baseKb: 2400, growth: 20),
+                angle: 90, baseKb: 4200, growth: 10),
           ]),
       MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Tilt abajo',
           total: 20, hitboxes: [
@@ -130,7 +130,7 @@ abstract final class Roster {
                 angle: 150, baseKb: 3000, growth: 55),
           ]),
       MoveSlot.nair: const MoveDef(slot: MoveSlot.nair, name: 'Aéreo neutral',
-          total: 34, landingLag: 8, autoCancelEarly: 3, autoCancelLate: 26,
+          total: 34, landingLag: 6, autoCancelEarly: 3, autoCancelLate: 18,
           hitboxes: [
             HitboxDef(start: 4, end: 7, x: 12, y: 26, r: 13, damage: 70,
                 angle: 75, baseKb: 2000, growth: 14, hitstunBonus: 6),
@@ -142,11 +142,6 @@ abstract final class Roster {
           hitboxes: [
             HitboxDef(start: 9, end: 12, x: 22, y: 28, r: 10, damage: 120,
                 angle: 40, baseKb: 2600, growth: 40),
-          ]),
-      MoveSlot.bair: const MoveDef(slot: MoveSlot.bair, name: 'Aéreo atrás',
-          total: 30, landingLag: 10, autoCancelLate: 24, hitboxes: [
-            HitboxDef(start: 7, end: 10, x: -22, y: 26, r: 10, damage: 130,
-                angle: 145, baseKb: 2700, growth: 45),
           ]),
       MoveSlot.uair: const MoveDef(slot: MoveSlot.uair, name: 'Aéreo arriba',
           total: 30, landingLag: 8, autoCancelLate: 24, hitboxes: [
@@ -230,9 +225,9 @@ abstract final class Roster {
                 angle: 0, baseKb: 1500, growth: 8, hitstunBonus: 7),
           ]),
       MoveSlot.utilt: const MoveDef(slot: MoveSlot.utilt, name: 'Tilt arriba',
-          total: 24, hitboxes: [
+          total: 20, hitboxes: [
             HitboxDef(start: 5, end: 9, x: 16, y: 40, r: 13, damage: 50,
-                angle: 90, baseKb: 2300, growth: 18),
+                angle: 90, baseKb: 4000, growth: 10),
           ]),
       MoveSlot.dtilt: const MoveDef(slot: MoveSlot.dtilt, name: 'Tilt abajo',
           total: 16, hitboxes: [
@@ -240,12 +235,12 @@ abstract final class Roster {
                 angle: 80, baseKb: 1900, growth: 16),
           ]),
       MoveSlot.dashAttack: MoveDef(slot: MoveSlot.dashAttack,
-          name: 'Barrida en carrera', total: 30,
+          name: 'Barrida en carrera', total: 38,
           events: const [MoveEvent(1, MoveEventKind.setVelocity, vx: 4200)],
           hitboxes: multiHit(firstFrame: 6, hits: 2, every: 4, x: 16, y: 14,
               r: 10, damageEach: 25,
               last: const HitboxDef(start: 14, end: 16, x: 16, y: 14, r: 11,
-                  damage: 45, angle: 70, baseKb: 2400, growth: 24,
+                  damage: 45, angle: 55, baseKb: 3000, growth: 24,
                   group: 2))),
       MoveSlot.fstrong: const MoveDef(slot: MoveSlot.fstrong,
           name: 'Fuerte lateral', total: 44, hitboxes: [
@@ -265,8 +260,8 @@ abstract final class Roster {
                 angle: 152, baseKb: 2900, growth: 52),
           ]),
       MoveSlot.nair: MoveDef(slot: MoveSlot.nair,
-          name: 'Aéreo neutral (giro)', total: 32, landingLag: 7,
-          autoCancelEarly: 3, autoCancelLate: 26,
+          name: 'Aéreo neutral (giro)', total: 32, landingLag: 5,
+          autoCancelEarly: 3, autoCancelLate: 21,
           hitboxes: multiHit(firstFrame: 5, hits: 4, every: 3, x: 0, y: 24,
               r: 14, damageEach: 15,
               last: const HitboxDef(start: 17, end: 19, x: 0, y: 24, r: 15,
@@ -277,11 +272,6 @@ abstract final class Roster {
           hitboxes: [
             HitboxDef(start: 6, end: 8, x: 22, y: 24, r: 10, damage: 90,
                 angle: 42, baseKb: 2300, growth: 36),
-          ]),
-      MoveSlot.bair: const MoveDef(slot: MoveSlot.bair, name: 'Aéreo atrás',
-          total: 28, landingLag: 9, autoCancelLate: 22, hitboxes: [
-            HitboxDef(start: 6, end: 8, x: -22, y: 22, r: 10, damage: 110,
-                angle: 145, baseKb: 2600, growth: 42),
           ]),
       MoveSlot.uair: MoveDef(slot: MoveSlot.uair, name: 'Aéreo arriba',
           total: 28, landingLag: 7, autoCancelLate: 22,
