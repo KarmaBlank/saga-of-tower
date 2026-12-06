@@ -1,12 +1,15 @@
 # Saga of Tower
 
-Juego de pelea de plataformas 1 contra 1 en pixel art, con muñecos de
-palitos animados por procedimiento y **en línea con rollback**.
+Juego de pelea 1 contra 1 en pixel art que fusiona la jugabilidad de los
+juegos de plataformas (botón de salto, débil / fuerte / especial según la
+dirección) con el formato clásico: arena con paredes, barras de vida,
+rounds y reloj. Muñecos de palitos animados por procedimiento y **en
+línea con rollback**.
 
 - Botón de salto (arriba es una dirección), ataque débil, fuerte y
   especial: cada dirección hace algo.
 - 2 saltos, dash en el suelo y 1 dash aéreo, fast fall, escudo, parry,
-  esquivas, orillas y recuperación.
+  esquivas; rebote en la pared y escalado de combo.
 - Hitstun, juggles, DI, tumble con tech (en el sitio / izquierda /
   derecha) o queda en el suelo, multi-hits que arrastran (drag-downs),
   autocancel de aéreos.

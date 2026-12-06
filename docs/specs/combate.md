@@ -1,8 +1,16 @@
 # Combate — Borrador
 
-Juego de pelea de plataformas 1 contra 1 con cámara fija de frente. Se
-juega como un juego de plataformas (saltos, orillas, zonas de KO), pero
-con **botón de salto**: arriba en el stick es una dirección, no saltar.
+Fusión de dos géneros (referencia del dueño: *Card Sagas Wars*):
+
+- **Se juega como un juego de plataformas**: botón de salto (arriba en el
+  stick es una dirección, no saltar), débil / fuerte / especial según la
+  dirección, doble salto, dash aéreo, escudo, parry, DI, tech, juggles,
+  autocancel.
+- **El formato es de juego de pelea clásico**: arena cerrada con paredes,
+  piso plano sin plataformas, **barras de vida**, **rounds** y reloj.
+  Nadie sale de la arena: se gana bajando la vida.
+
+Cámara fija de frente.
 
 ## 1. Paso fijo y determinismo
 
@@ -16,7 +24,7 @@ con **botón de salto**: arriba en el stick es una dirección, no saltar.
 ## 2. Unidades
 
 Píxeles del mundo = píxeles de la imagen de 640×360. Velocidades en
-milésimas de px por cuadro. Daño en décimas de %.
+milésimas de px por cuadro. Daño y vida en décimas (vida máxima 1600).
 
 ## 3. Entrada
 
@@ -25,22 +33,29 @@ escudo, dash. Las pulsaciones se guardan en un **búfer de 5 cuadros**.
 
 ## 4. Escenario
 
-`StageDef.tower`: plataforma principal sólida de 460 px con dos orillas,
-tres plataformas atravesables (bajar: tocar abajo; o mantener abajo en
-fast fall), zonas de KO a ±420 / -190 / +330.
+`StageDef.tower`: arena de 600 px (paredes en x = ±300), piso plano en
+y = 0 de pared a pared y techo a 240 px. **Sin plataformas, sin orillas y
+sin zonas de KO.**
+
+- **Paredes**: nadie las atraviesa. Quien va en tumble y llega a la pared
+  a más de 2,5 px/cuadro **rebota** (55 % de la velocidad, 4 cuadros de
+  impacto): extiende combos en la esquina.
+- **Esquina**: el arrinconado no se mueve; el empuje entre luchadores
+  mueve al otro.
+- **Techo**: frena la subida y rebota la mitad del lanzamiento.
 
 ## 5. Movimiento
 
 | Regla | Valor |
 |---|---|
-| Saltos | **2** (suelo + 1 en el aire). Caer de una orilla deja 1. |
+| Saltos | **2** (suelo + 1 en el aire). |
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
 | Dash en el suelo | botón dash, doble toque o dash dance; luego carrera |
-| Dash aéreo | **1 por salto**, 8 direcciones; se recupera al tocar suelo, orilla o recibir golpe |
+| Dash aéreo | **1 por salto**, 8 direcciones; se recupera al tocar suelo o recibir golpe |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
 | Esquiva aérea | escudo en el aire, 1 por salto, intangible 3-18 |
-| Orilla | se agarra cayendo cerca; intangible 40 cuadros; subir (hacia adentro/arriba), saltar, rodar (escudo), atacar (débil/fuerte), soltar (afuera/abajo) |
-| Recuperación | especial arriba: sube y queda en **caída indefensa** hasta tocar suelo u orilla |
+| Especial arriba | sube (antiaéreo / escape) y queda en **caída indefensa** hasta tocar suelo |
+| Recuperarse | salir del hitstun/tumble actuando en el aire, tech al caer o levantarse del suelo |
 
 ## 6. Ataques
 
@@ -51,8 +66,8 @@ Cada dirección hace algo (`MoveSlot`):
 - **Fuerte** en el suelo: lateral, arriba, abajo (también con stick C).
 - **Débil o fuerte en el aire**: aéreo neutral, adelante, atrás, arriba,
   abajo.
-- **Especial**: neutral (proyectil), lateral (1 vez por salto), arriba
-  (recuperación), abajo.
+- **Especial**: neutral (proyectil), lateral (1 vez por salto), arriba,
+  abajo.
 
 Cada ataque es datos (`roster.dart`): cuadros, cajas de golpe circulares
 (cuadros activos, daño, ángulo, empuje base y crecimiento), eventos
@@ -61,7 +76,12 @@ Cada ataque es datos (`roster.dart`): cuadros, cajas de golpe circulares
 ## 7. Golpes
 
 - **Hitlag** (congelamiento) en ambos: `3 + daño/3` cuadros (máx. 20).
-- **Empuje** = base + % × crecimiento, dividido por el peso.
+- **Daño**: resta vida. **Escalado de combo**: los 3 primeros golpes
+  hacen daño completo, luego −10 % por golpe hasta un piso de 30 %.
+- **Empuje** = base + E × crecimiento, dividido por el peso, con
+  E = 40 + daño del combo actual (en unidades), máx. 160. Cada combo
+  empieza con el mismo empuje y se va abriendo: los combos largos
+  terminan solos.
 - **Hitstun** = empuje × 4 + 3 cuadros.
 - **DI**: al terminar el hitlag, la dirección mantenida desvía el ángulo
   hasta **15°** (seno de la diferencia).
@@ -94,6 +114,15 @@ Aterrizar durante un aéreo da su lag de aterrizaje, **salvo** que caiga
 en su ventana de autocancel (al principio o al final): ahí es lag normal
 (3). Con fast fall se busca llegar al suelo dentro de esa ventana.
 
-## 10. Vidas
+## 10. Rounds
 
-Versus: 3 vidas, % de daño acumulado. Entrenamiento: infinitas.
+- Versus: **al mejor de 3** (2 rounds para ganar), **99 segundos** por
+  round. Cuenta «ROUND n / ¡PELEA!» (120 cuadros) antes de cada uno.
+- **K.O.**: la vida llega a 0 → sale volando hacia atrás y arriba (90
+  cuadros de hitstun, sin tech) y queda tirado (`Act.ko`). Doble K.O. =
+  round para los dos.
+- **Tiempo**: gana el round quien tenga más vida; igual = para los dos.
+- Tras el round, 150 cuadros sin control («K.O.» / «¡TIEMPO!») y se
+  vuelve a empezar con vida llena; los rounds ganados se conservan.
+- Entrenamiento: sin reloj; la vida nunca llega a 0 y se rellena al
+  terminar cada combo.

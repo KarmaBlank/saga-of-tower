@@ -59,9 +59,9 @@ class TrainingOverlay extends StatelessWidget {
     final adv = meter.advantage;
     final d = driver.dummy;
     return Stack(children: [
-      // Medidor arriba al centro.
+      // Medidor abajo al centro (arriba van las barras de vida).
       Positioned(
-        top: 30,
+        bottom: 10,
         left: 0,
         right: 0,
         child: Center(
@@ -107,13 +107,13 @@ class TrainingOverlay extends StatelessWidget {
             _kv('Total', '${fd.total}'),
             _kv('En escudo', fd.onShield == null ? '—' : _signed(fd.onShield!)),
             if (fd.move.isAerial) _kv('Aterrizaje', fd.landingText),
-            _kv('Daño', '${(fd.damage / 10).toStringAsFixed(1)}%'),
+            _kv('Daño', '${fd.damage}'),
           ],
           const SizedBox(height: 8),
           _kv('Ventaja', adv == null ? '—' : _signed(adv),
               color: adv == null ? Px.text : (adv >= 0 ? Px.green : Px.red)),
           _kv('Combo', '${meter.lastCombo} golpes · '
-              '${(meter.lastComboDamage / 10).toStringAsFixed(1)}%'),
+              '${meter.lastComboDamage} de daño'),
         ]),
       ),
       // Historial de entradas.
@@ -135,12 +135,12 @@ class TrainingOverlay extends StatelessWidget {
         child: _card([
           Text('MUÑECO: ${d.stance.label}${driver.recording ? ' (GRABANDO)' : ''}',
               style: Px.t(8, driver.recording ? Px.red : Px.text)),
-          Text('${d.di.label} · ${d.tech.label} · ${driver.dummyPercent ~/ 10}%',
+          Text('${d.di.label} · ${d.tech.label} · vida ${driver.dummyHp}',
               style: Px.t(8)),
           if (driver.frozen) Text('CONGELADO (F7 avanza)', style: Px.t(8, Px.gold)),
           const SizedBox(height: 4),
           Text('F1 cajas  F2 muñeco  F3 DI  F4 tech  F5 grabar', style: Px.t(7, Px.dim)),
-          Text('F6 congelar  F7 cuadro  F9 reiniciar  F10 tabla  RePág/AvPág %',
+          Text('F6 congelar  F7 cuadro  F9 reiniciar  F10 tabla  RePág/AvPág vida',
               style: Px.t(7, Px.dim)),
         ]),
       ),
@@ -240,7 +240,7 @@ class _FrameTable extends StatelessWidget {
               '${fd.total}',
               fd.onShield == null ? '—' : (fd.onShield! > 0 ? '+${fd.onShield}' : '${fd.onShield}'),
               fd.landingText,
-              '${(fd.damage / 10).toStringAsFixed(1)}%',
+              '${fd.damage}',
             ]),
         ]),
       ]),

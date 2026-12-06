@@ -1,9 +1,13 @@
 # Saga of Tower — contexto para Claude Code
 
-Juego de pelea de plataformas 1 contra 1, cámara fija de frente, pixel
-art con muñecos de palitos animados por procedimiento, y **en línea con
-rollback (estilo GGPO)**. Se juega como un juego de plataformas, pero
-con botón de salto (arriba es una dirección). Nombre: «Saga of Tower»
+Juego de pelea 1 contra 1, cámara fija de frente, pixel art con muñecos
+de palitos animados por procedimiento, y **en línea con rollback (estilo
+GGPO)**. **Fusión** (referencia: *Card Sagas Wars*): se juega como un
+juego de plataformas (botón de salto, arriba es una dirección; débil /
+fuerte / especial por dirección, DI, tech, juggles), pero el formato es
+de juego de pelea clásico: arena con paredes, sin plataformas ni
+orillas, barras de vida, rounds y reloj. No es un clon de plataformas
+con zonas de KO. Nombre: «Saga of Tower»
 (la idea a futuro: un ranking por pisos de una torre).
 
 Motor: Flutter (Windows) + `CustomPainter`. SDK en `C:\tools\flutter`.

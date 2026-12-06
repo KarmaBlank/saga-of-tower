@@ -97,8 +97,8 @@ class _MatchScreenState extends State<MatchScreen> {
     if (k(0x00070040)) t.stepOnce();
     if (k(0x00070042)) t.restart();
     if (k(0x00070043)) _showFrameTable = !_showFrameTable;
-    if (k(0x0007004b)) _dummyPercent(t, 100);
-    if (k(0x0007004e)) _dummyPercent(t, -100);
+    if (k(0x0007004b)) _dummyHp(t, 100);
+    if (k(0x0007004e)) _dummyHp(t, -100);
   }
 
   void _cycleStance(LocalDriver t) {
@@ -107,9 +107,9 @@ class _MatchScreenState extends State<MatchScreen> {
     t.dummy.restartPlayback();
   }
 
-  void _dummyPercent(LocalDriver t, int delta) {
-    t.dummyPercent = (t.dummyPercent + delta).clamp(0, 9990);
-    t.state.fighters[1].percent = t.dummyPercent;
+  void _dummyHp(LocalDriver t, int delta) {
+    t.dummyHp = (t.dummyHp + delta).clamp(100, FighterState.maxHp);
+    t.state.fighters[1].hp = t.dummyHp;
   }
 
   void _toMenu() {
@@ -143,18 +143,19 @@ class _MatchScreenState extends State<MatchScreen> {
           Positioned.fill(child: CustomPaint(painter: _PixelImagePainter(_image))),
           Positioned.fill(child: _Hud(driver: driver)),
           if (s.phase == MatchPhase.countdown) _Countdown(frame: s.phaseFrame,
-              total: driver.sim.rules.countdownFrames),
+              total: driver.sim.rules.countdownFrames, round: s.round),
+          if (s.phase == MatchPhase.roundEnd) _RoundEnd(state: s),
           if (training != null)
             Positioned.fill(child: TrainingOverlay(driver: training!,
                 boxes: renderer.options.showBoxes, showTable: _showFrameTable)),
           Positioned(
-            top: 6,
+            bottom: 4,
             right: 8,
             child: Text('$_fps FPS', style: Px.t(10, _fps >= 58 ? Px.green : Px.red)),
           ),
           if (driver.status != null)
             Positioned(
-              top: 6,
+              bottom: 4,
               left: 8,
               child: Text(driver.status!, style: Px.t(9, Px.text)),
             ),
@@ -211,9 +212,9 @@ class _MatchScreenState extends State<MatchScreen> {
                     DummyTech.values.length],
             onRight: () => t.dummy.tech =
                 DummyTech.values[(t.dummy.tech.index + 1) % DummyTech.values.length]),
-        MenuItem('% del muñeco', value: '${t.dummyPercent ~/ 10}%',
-            onLeft: () => _dummyPercent(t, -100),
-            onRight: () => _dummyPercent(t, 100)),
+        MenuItem('Vida del muñeco', value: '${t.dummyHp}',
+            onLeft: () => _dummyHp(t, -100),
+            onRight: () => _dummyHp(t, 100)),
         MenuItem(t.recording ? 'Detener grabación' : 'Grabar al muñeco',
             onSelect: () {
           t.toggleRecording();
@@ -286,19 +287,45 @@ class _PixelImagePainter extends CustomPainter {
 }
 
 class _Countdown extends StatelessWidget {
-  const _Countdown({required this.frame, required this.total});
-  final int frame, total;
+  const _Countdown({required this.frame, required this.total, required this.round});
+  final int frame, total, round;
 
   @override
   Widget build(BuildContext context) {
     final left = total - frame;
-    final text = left > 100 ? '3' : (left > 50 ? '2' : (left > 0 ? '1' : '¡YA!'));
-    return Center(child: Text(text, style: Px.t(64, Px.gold).copyWith(
+    final text = left > 40 ? 'ROUND $round' : '¡PELEA!';
+    return Center(child: Text(text, style: Px.t(48, Px.gold).copyWith(
         shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(4, 4))])));
   }
 }
 
-/// Porcentajes y vidas abajo (estilo plataformas).
+/// «K.O.» o «¡TIEMPO!» al terminar un round.
+class _RoundEnd extends StatelessWidget {
+  const _RoundEnd({required this.state});
+  final MatchState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final ko = state.fighters.any((f) => f.hp <= 0);
+    final w = state.roundWinner;
+    final sub = w == 2
+        ? 'EMPATE'
+        : 'GANA EL ROUND P${w + 1}';
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(ko ? 'K.O.' : '¡TIEMPO!', style: Px.t(64, Px.red).copyWith(
+            shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(5, 5))])),
+        const SizedBox(height: 12),
+        if (state.phaseFrame > 30)
+          Text(sub, style: Px.t(18, Px.gold).copyWith(
+              shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(3, 3))])),
+      ]),
+    );
+  }
+}
+
+/// Barras de vida arriba, reloj al centro y rounds ganados (estilo juego
+/// de pelea clásico).
 class _Hud extends StatelessWidget {
   const _Hud({required this.driver});
   final MatchDriver driver;
@@ -307,57 +334,128 @@ class _Hud extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = driver.state;
     final training = driver is LocalDriver && (driver as LocalDriver).training;
+    final secs = (s.clock + 59) ~/ 60;
     return Align(
-      alignment: Alignment.bottomCenter,
+      alignment: Alignment.topCenter,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < 2; i++) ...[
-            _card(s, i, training),
-            if (i == 0) const SizedBox(width: 60),
-          ],
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _side(s, 0, training)),
+          const SizedBox(width: 10),
+          Container(
+            width: 74,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xCC140C1C),
+              border: Border.all(color: Px.gold, width: 3),
+            ),
+            child: Center(
+              child: Text(training ? '∞' : '$secs',
+                  style: Px.t(24, secs <= 10 && !training ? Px.red : Px.gold)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: _side(s, 1, training)),
         ]),
       ),
     );
   }
 
-  Widget _card(MatchState s, int i, bool training) {
+  Widget _side(MatchState s, int i, bool training) {
     final f = s.fighters[i];
     final ch = Roster.all[s.characters[i]];
     final pal = PlayerPalette.of[i];
-    final pct = f.percent ~/ 10;
-    final heat = (pct / 150).clamp(0.0, 1.0);
-    final color = Color.lerp(Px.text, const Color(0xFFE02020), heat)!;
+    final right = i == 1;
     final shake = s.frame - f.lastHitFrame < 8 && f.lastHitDamage > 0
         ? ((s.frame & 1) == 0 ? 2.0 : -2.0)
         : 0.0;
-    return Container(
-      width: 220,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xCC140C1C),
-        border: Border.all(color: pal.main, width: 3),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Text('P${i + 1} ', style: Px.t(10, pal.main)),
-          Text(ch.name, style: Px.t(10)),
-          const Spacer(),
-          if (!training)
-            for (var k = 0; k < f.stocks; k++)
-              Padding(
-                padding: const EdgeInsets.only(left: 3),
-                child: Container(width: 10, height: 10, color: pal.main),
-              ),
-        ]),
-        Transform.translate(
-          offset: Offset(shake, 0),
-          child: Text(f.act == Act.dead ? '—' : '$pct%',
-              style: Px.t(28, color).copyWith(shadows: const [
-                Shadow(color: Color(0xFF000000), offset: Offset(3, 3))
-              ])),
+    final pips = [
+      for (var k = 0; k < driver.sim.rules.roundsToWin; k++)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: k < f.rounds ? Px.gold : const Color(0xFF2A2036),
+              border: Border.all(color: const Color(0xFF000000), width: 2),
+            ),
+          ),
         ),
-      ]),
+    ];
+    final name = Text(right ? '${ch.name} P2' : 'P1 ${ch.name}', style: Px.t(10, pal.main));
+    return Transform.translate(
+      offset: Offset(shake, 0),
+      child: Column(
+        crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 22,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _HealthBarPainter(
+                hp: f.hp,
+                lastHit: f.lastHitDamage,
+                recent: s.frame - f.lastHitFrame,
+                color: pal.main,
+                rightToLeft: right,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: right ? MainAxisAlignment.end : MainAxisAlignment.start,
+            children: right
+                ? [if (!training) ...pips, const SizedBox(width: 8), name]
+                : [name, const SizedBox(width: 8), if (!training) ...pips],
+          ),
+        ],
+      ),
     );
   }
+}
+
+/// Barra de vida en pixel art. Se vacía hacia el reloj (P1 de derecha a
+/// izquierda, P2 al revés). El último golpe se ve un momento en rojo.
+class _HealthBarPainter extends CustomPainter {
+  _HealthBarPainter({
+    required this.hp,
+    required this.lastHit,
+    required this.recent,
+    required this.color,
+    required this.rightToLeft,
+  });
+
+  final int hp, lastHit, recent;
+  final Color color;
+  final bool rightToLeft;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = false;
+    final w = size.width, h = size.height;
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), p..color = const Color(0xFF000000));
+    final inner = Rect.fromLTWH(3, 3, w - 6, h - 6);
+    canvas.drawRect(inner, p..color = const Color(0xFF2A2036));
+    double frac(int v) => (v / FighterState.maxHp).clamp(0.0, 1.0);
+    Rect part(double k) => rightToLeft
+        ? Rect.fromLTWH(inner.left, inner.top, inner.width * k, inner.height)
+        : Rect.fromLTWH(inner.right - inner.width * k, inner.top,
+            inner.width * k, inner.height);
+    // Daño reciente: se ve en rojo y se vacía en ~40 cuadros.
+    if (recent < 40 && lastHit > 0) {
+      final ghost = hp + lastHit * (40 - recent) ~/ 40;
+      canvas.drawRect(part(frac(ghost)), p..color = const Color(0xFFE02020));
+    }
+    final k = frac(hp);
+    final low = k < 0.25;
+    canvas.drawRect(part(k), p..color = low ? const Color(0xFFFFB020) : color);
+    // Brillo de pixel art arriba.
+    final r = part(k);
+    canvas.drawRect(Rect.fromLTWH(r.left, r.top, r.width, 3),
+        p..color = const Color(0x55FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(_HealthBarPainter old) => true;
 }

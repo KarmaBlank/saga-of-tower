@@ -1,21 +1,32 @@
 import 'fighter_state.dart';
 
 /// Fase de la partida.
-enum MatchPhase { countdown, fight, gameOver }
+enum MatchPhase { countdown, fight, roundEnd, gameOver }
 
 /// Reglas con que se arma una partida (iguales en ambas PCs).
 class MatchRules {
   const MatchRules({
-    this.stocks = 3,
+    this.roundsToWin = 2,
+    this.roundSeconds = 99,
     this.training = false,
-    this.countdownFrames = 150,
+    this.countdownFrames = 120,
+    this.roundEndFrames = 150,
   });
 
-  final int stocks;
+  /// Rounds para ganar la partida (2 = al mejor de 3).
+  final int roundsToWin;
 
-  /// Entrenamiento: vidas infinitas, sin cuenta regresiva.
+  /// Tiempo por round; al acabarse gana quien tenga más vida.
+  final int roundSeconds;
+
+  /// Entrenamiento: vida que se rellena, sin tiempo ni cuenta regresiva.
   final bool training;
   final int countdownFrames;
+
+  /// Pausa luego del KO o del tiempo, antes del siguiente round.
+  final int roundEndFrames;
+
+  int get roundFrames => roundSeconds * 60;
 
   static const versus = MatchRules();
   static const practice = MatchRules(training: true, countdownFrames: 0);
@@ -40,7 +51,16 @@ class MatchState {
   final List<FighterState> fighters;
   final List<ProjectileState> projectiles;
 
-  /// -1 = sin ganador todavía; 2 = empate.
+  /// Round actual (1, 2, 3...).
+  int round = 1;
+
+  /// Cuadros que le quedan al reloj del round.
+  int clock = 0;
+
+  /// Ganador del último round: -1 = nadie aún, 2 = empate.
+  int roundWinner = -1;
+
+  /// Ganador de la partida: -1 = sin ganador todavía; 2 = empate.
   int winner = -1;
 
   MatchState copy() => MatchState()..copyFrom(this);
@@ -51,6 +71,9 @@ class MatchState {
     phaseFrame = o.phaseFrame;
     characters[0] = o.characters[0];
     characters[1] = o.characters[1];
+    round = o.round;
+    clock = o.clock;
+    roundWinner = o.roundWinner;
     winner = o.winner;
     for (var i = 0; i < 2; i++) {
       fighters[i].copyFrom(o.fighters[i]);
@@ -77,6 +100,9 @@ class MatchState {
     mix(phaseFrame);
     mix(characters[0]);
     mix(characters[1]);
+    mix(round);
+    mix(clock);
+    mix(roundWinner);
     mix(winner);
     for (final f in fighters) {
       f.hashFields.forEach(mix);

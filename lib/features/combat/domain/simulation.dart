@@ -45,16 +45,32 @@ class Simulation {
   void reset(MatchState s, int char0, int char1) {
     s
       ..frame = 0
-      ..phase = rules.countdownFrames > 0 ? MatchPhase.countdown : MatchPhase.fight
-      ..phaseFrame = 0
+      ..round = 1
+      ..roundWinner = -1
       ..winner = -1;
     s.characters[0] = char0;
     s.characters[1] = char1;
+    for (final f in s.fighters) {
+      f.copyFrom(FighterState());
+    }
+    _startRound(s);
+  }
+
+  /// Vuelve a poner a los dos en su lugar con la vida llena (los rounds
+  /// ganados se conservan).
+  void _startRound(MatchState s) {
+    s
+      ..phase = rules.countdownFrames > 0 ? MatchPhase.countdown : MatchPhase.fight
+      ..phaseFrame = 0
+      ..clock = rules.roundFrames;
     for (var i = 0; i < 2; i++) {
-      final f = s.fighters[i]..copyFrom(FighterState());
-      f.x = (i == 0 ? -stage.spawnX : stage.spawnX) * fx;
-      f.facing = i == 0 ? 1 : -1;
-      f.stocks = rules.stocks;
+      final f = s.fighters[i];
+      final rounds = f.rounds;
+      f
+        ..copyFrom(FighterState())
+        ..rounds = rounds
+        ..x = (i == 0 ? -stage.spawnX : stage.spawnX) * fx
+        ..facing = i == 0 ? 1 : -1;
     }
     for (final p in s.projectiles) {
       p.active = false;
@@ -81,6 +97,15 @@ class Simulation {
       }
       return;
     }
+    if (s.phase == MatchPhase.roundEnd) {
+      if (s.phaseFrame >= rules.roundEndFrames) {
+        _nextRound(s);
+        return;
+      }
+      // Se acabó el round: nadie controla; el KO cae y queda tirado.
+      inputs[0] = 0;
+      inputs[1] = 0;
+    }
 
     final skip = [false, false];
     for (var i = 0; i < 2; i++) {
@@ -106,7 +131,7 @@ class Simulation {
     _projectiles(s);
     _hits(s, skip);
     _push(s);
-    _blastZones(s);
+    _roundRules(s);
     for (var i = 0; i < 2; i++) {
       s.fighters[i].prevInput = inputs[i];
     }
@@ -133,12 +158,10 @@ class Simulation {
 
   void _timers(FighterState f) {
     if (f.invuln > 0) f.invuln--;
-    if (f.dropThrough > 0) f.dropThrough--;
     if (f.parryWindow > 0) f.parryWindow--;
     if (f.parryLock > 0) f.parryLock--;
     if (f.techWindow > 0) f.techWindow--;
     if (f.techLock > 0) f.techLock--;
-    if (f.ledgeLock > 0) f.ledgeLock--;
     if (f.tapAge < 99) f.tapAge++;
     if (f.act != Act.shield && f.act != Act.shieldStun &&
         f.shieldHp < FighterState.shieldMax && f.act != Act.shieldBreak) {
@@ -333,36 +356,10 @@ class Simulation {
       case Act.getup:
         if (f.actFrame > 30) _enter(f, Act.idle);
       case Act.getupRoll:
-      case Act.ledgeRoll:
         f.vx = (f.actFrame >= 4 && f.actFrame <= 26) ? -f.facing * 2200 : 0;
         if (f.actFrame > 36) _enter(f, Act.idle);
-      case Act.ledgeGetup:
-        if (f.actFrame > 28) _enter(f, Act.idle);
-      case Act.ledgeHang:
-        _ledgeOptions(s, i, input);
-      case Act.dead:
-        if (f.actFrame > 50 && (f.stocks > 0 || rules.training)) {
-          f
-            ..x = 0
-            ..y = 200 * fx
-            ..vx = 0
-            ..vy = 0
-            ..lvx = 0
-            ..lvy = 0
-            ..percent = 0
-            ..grounded = false
-            ..invuln = 150
-            ..jumpsLeft = 1
-            ..airDashUsed = false
-            ..airDodgeUsed = false
-            ..sideSpecialUsed = false;
-          _enter(f, Act.respawn);
-        }
-      case Act.respawn:
-        if (f.actFrame > 180 || (input != 0 && f.actFrame > 20)) {
-          f.grounded = false;
-          _enter(f, Act.air);
-        }
+      case Act.ko:
+        f.vx = towardZero(f.vx, st.groundFriction);
     }
   }
 
@@ -442,14 +439,6 @@ class Simulation {
       return false;
     }
     if (dy < 0) {
-      if (_edge(f, input, Btn.down) && f.y > 0) {
-        // Bajar de una plataforma atravesable.
-        f.grounded = false;
-        f.dropThrough = 10;
-        f.jumpsLeft = 1;
-        _enter(f, Act.air);
-        return true;
-      }
       if (f.act != Act.crouch) _enter(f, Act.crouch);
       f.vx = towardZero(f.vx, st.groundFriction);
       return false;
@@ -612,56 +601,6 @@ class Simulation {
     }
   }
 
-  void _ledgeOptions(MatchState s, int i, int input) {
-    final f = s.fighters[i];
-    final st = charOf(s, i).stats;
-    final dx = Btn.dx(input), dy = Btn.dy(input);
-    final inward = -f.ledgeSide;
-    if (f.actFrame < 8) return;
-    void climb() {
-      f
-        ..x = (f.ledgeSide < 0 ? stage.mainLeft : stage.mainRight) * fx +
-            inward * 14 * fx
-        ..y = 0
-        ..grounded = true
-        ..vx = 0
-        ..vy = 0
-        ..ledgeSide = 0;
-    }
-
-    if (_pressed(f, Btn.weak | Btn.strong)) {
-      climb();
-      _startMove(s, i, MoveSlot.ledgeAttack);
-    } else if (_pressed(f, Btn.jump)) {
-      f.buffer = 0;
-      f
-        ..ledgeSide = 0
-        ..grounded = false
-        ..vy = st.fullJump * 105 ~/ 100
-        ..vx = inward * 800
-        ..ledgeLock = 30;
-      _enter(f, Act.air);
-    } else if (_pressed(f, Btn.shield)) {
-      f.buffer = 0;
-      climb();
-      f.facing = -inward;
-      _enter(f, Act.ledgeRoll);
-    } else if ((dx == inward && Btn.dx(f.prevInput) != dx) ||
-        (dy > 0 && Btn.dy(f.prevInput) <= 0)) {
-      climb();
-      f.facing = inward;
-      _enter(f, Act.ledgeGetup);
-    } else if ((dx == -inward && Btn.dx(f.prevInput) != dx) ||
-        (dy < 0 && Btn.dy(f.prevInput) >= 0) ||
-        f.actFrame > 300) {
-      f
-        ..ledgeSide = 0
-        ..grounded = false
-        ..ledgeLock = 40;
-      _enter(f, Act.air);
-    }
-  }
-
   void _shieldBreak(FighterState f) {
     f.shieldHp = 0;
     f.vy = f.grounded ? 3000 : f.vy;
@@ -675,16 +614,14 @@ class Simulation {
 
   bool _noGravity(FighterState f) =>
       (f.act == Act.airDodge && f.timer == 1 && f.actFrame <= 18) ||
-      f.act == Act.airDash ||
-      f.act == Act.ledgeHang ||
-      f.act == Act.respawn ||
-      f.act == Act.dead;
+      f.act == Act.airDash;
+
+  /// Rebote contra la pared: desde esta velocidad hacia la pared, quien va
+  /// en tumble rebota en vez de pegarse.
+  static const int wallBounceSpeed = 2500;
 
   void _physics(MatchState s, int i, int input) {
     final f = s.fighters[i];
-    if (f.act == Act.dead || f.act == Act.ledgeHang || f.act == Act.respawn) {
-      return;
-    }
     final c = charOf(s, i);
     final st = c.stats;
 
@@ -706,104 +643,58 @@ class Simulation {
       f.lvy = towardZero(f.lvy, decay * ay ~/ (ax + ay));
     }
 
-    final prevX = f.x, prevY = f.y;
     f.x += f.vx + f.lvx;
     f.y += f.vy + f.lvy;
-    final halfW = st.width * fx ~/ 2;
-    final h = st.height * fx;
-    final mainL = stage.mainLeft * fx, mainR = stage.mainRight * fx;
-    final depth = stage.mainDepth * fx;
+    _walls(s, i);
 
     if (f.grounded) {
       if (f.vy + f.lvy > 0) {
         f.grounded = false;
       } else {
-        f.vy = 0;
+        f
+          ..y = 0
+          ..vy = 0;
         if (f.lvy < 0) f.lvy = 0;
-        final surface = _surfaceAt(f.x, prevY);
-        if (surface == null) {
-          const fallOff = {
-            Act.idle, Act.walk, Act.run, Act.dash, Act.crouch, Act.hitstun, //
-            Act.tumble, Act.shieldBreak, Act.parried,
-          };
-          if (fallOff.contains(f.act)) {
-            f.grounded = false;
-            f.jumpsLeft = 1;
-            if (f.act != Act.hitstun && f.act != Act.parried &&
-                f.act != Act.shieldBreak) {
-              _enter(f, Act.air);
-            }
-          } else {
-            // Ataques, rodadas y esquivas no se caen: se frenan en la orilla.
-            f.x = prevX;
-            f.vx = 0;
-            f.lvx = 0;
-          }
-        } else {
-          f.y = surface;
-        }
-      }
-      if (f.grounded) return;
-    }
-
-    // --- En el aire: paredes y techo de la plataforma principal.
-    final insideX = f.x > mainL - halfW && f.x < mainR + halfW;
-    if (insideX && f.y < 0 && f.y + h > -depth && prevY < 0) {
-      if (prevX <= mainL - halfW) {
-        f.x = mainL - halfW;
-        f.lvx = -f.lvx ~/ 2;
-        if (f.vx > 0) f.vx = 0;
-      } else if (prevX >= mainR + halfW) {
-        f.x = mainR + halfW;
-        f.lvx = -f.lvx ~/ 2;
-        if (f.vx < 0) f.vx = 0;
-      } else if (prevY + h <= -depth) {
-        f.y = -depth - h;
-        if (f.vy > 0) f.vy = 0;
-        f.lvy = -f.lvy ~/ 2;
-      }
-    }
-
-    // --- Aterrizaje.
-    final vyt = f.vy + f.lvy;
-    if (vyt <= 0) {
-      int? landY;
-      if (f.x >= mainL && f.x <= mainR && prevY >= 0 && f.y <= 0) {
-        landY = 0;
-      } else if (f.dropThrough == 0 && !_fallingThroughOnPurpose(f, input)) {
-        for (final p in stage.platforms) {
-          final py = p.y * fx;
-          if (f.x >= p.left * fx && f.x <= p.right * fx &&
-              prevY >= py && f.y <= py) {
-            landY = py;
-            break;
-          }
-        }
-      }
-      if (landY != null) {
-        f.y = landY;
-        _land(s, i, input);
         return;
       }
-      _tryLedge(s, i);
+    }
+
+    // --- Aterrizaje: el piso es plano de pared a pared.
+    if (f.y <= 0 && f.vy + f.lvy <= 0) {
+      f.y = 0;
+      _land(s, i, input);
     }
   }
 
-  /// Mantener abajo durante un fast fall atraviesa plataformas (no la
-  /// principal).
-  bool _fallingThroughOnPurpose(FighterState f, int input) =>
-      f.fastFall && _held(input, Btn.down) && f.act == Act.air;
-
-  int? _surfaceAt(int x, int y) {
-    if (y == 0 && x >= stage.mainLeft * fx && x <= stage.mainRight * fx) {
-      return 0;
-    }
-    for (final p in stage.platforms) {
-      if (y == p.y * fx && x >= p.left * fx && x <= p.right * fx) {
-        return p.y * fx;
+  /// Paredes y techo de la arena.
+  void _walls(MatchState s, int i) {
+    final f = s.fighters[i];
+    final st = charOf(s, i).stats;
+    final halfW = st.width * fx ~/ 2;
+    final minX = stage.wallLeft * fx + halfW;
+    final maxX = stage.wallRight * fx - halfW;
+    final side = f.x < minX ? -1 : (f.x > maxX ? 1 : 0);
+    if (side != 0) {
+      f.x = side < 0 ? minX : maxX;
+      final launched = f.act == Act.tumble ||
+          (f.act == Act.hitstun && f.tumble);
+      if (launched && !f.grounded && side * f.lvx > wallBounceSpeed) {
+        f
+          ..lvx = -f.lvx * 55 ~/ 100
+          ..vx = 0
+          ..hitlag = 4
+          ..wallFrame = s.frame;
+      } else {
+        if (side * f.vx > 0) f.vx = 0;
+        if (side * f.lvx > 0) f.lvx = 0;
       }
     }
-    return null;
+    final top = (stage.ceiling - st.height) * fx;
+    if (f.y > top) {
+      f.y = top;
+      if (f.vy > 0) f.vy = 0;
+      if (f.lvy > 0) f.lvy = -f.lvy ~/ 2;
+    }
   }
 
   void _land(MatchState s, int i, int input) {
@@ -825,7 +716,11 @@ class Simulation {
       f.vx = 0;
       f.hitstunLeft = 0;
       f.tumble = false;
-      if (f.techWindow > 0) {
+      if (f.hp <= 0) {
+        // KO: queda tirado (no hay tech) hasta el siguiente round.
+        f.techWindow = 0;
+        _enter(f, Act.ko);
+      } else if (f.techWindow > 0) {
         f.techWindow = 0;
         f.techFrame = s.frame;
         if (dx == 0) {
@@ -874,43 +769,6 @@ class Simulation {
     }
   }
 
-  void _tryLedge(MatchState s, int i) {
-    final f = s.fighters[i];
-    if (f.ledgeLock > 0) return;
-    if (f.act != Act.air && f.act != Act.helpless && f.act != Act.airDash) {
-      return;
-    }
-    final h = charOf(s, i).stats.height * fx;
-    final other = s.fighters[1 - i];
-    for (final side in const [-1, 1]) {
-      final lx = (side < 0 ? stage.mainLeft : stage.mainRight) * fx;
-      if (other.act == Act.ledgeHang && other.ledgeSide == side) continue;
-      final out = side * (f.x - lx); // >0 = afuera del escenario
-      final top = f.y + h;
-      if (out >= -6 * fx && out <= 18 * fx &&
-          top >= -6 * fx && top <= 20 * fx) {
-        f
-          ..ledgeSide = side
-          ..x = lx + side * 8 * fx
-          ..y = -h + 4 * fx
-          ..vx = 0
-          ..vy = 0
-          ..lvx = 0
-          ..lvy = 0
-          ..facing = -side
-          ..invuln = 40
-          ..jumpsLeft = 1
-          ..airDashUsed = false
-          ..airDodgeUsed = false
-          ..sideSpecialUsed = false
-          ..fastFall = false
-          ..tumble = false;
-        _enter(f, Act.ledgeHang);
-        return;
-      }
-    }
-  }
-
   // ==================================================================
   // Proyectiles y golpes
   // ==================================================================
@@ -922,8 +780,8 @@ class Simulation {
       p.y += p.vy;
       p.age++;
       if (--p.life <= 0 ||
-          p.x < stage.blastLeft * fx ||
-          p.x > stage.blastRight * fx) {
+          p.x < stage.wallLeft * fx ||
+          p.x > stage.wallRight * fx) {
         p.active = false;
       }
     }
@@ -946,15 +804,12 @@ class Simulation {
         return t <= 20;
       case Act.getup:
       case Act.getupRoll:
-      case Act.ledgeGetup:
-      case Act.ledgeRoll:
         return t <= 22;
       case Act.attack:
         final m = charOf(s, i).move(f.moveSlot!);
         return m.intangibleFrom > 0 && t >= m.intangibleFrom &&
             t <= m.intangibleTo;
-      case Act.dead:
-      case Act.respawn:
+      case Act.ko:
         return true;
       default:
         return false;
@@ -1057,15 +912,20 @@ class Simulation {
     }
 
     // --- Golpe.
-    final wasInHitstun = d.act == Act.hitstun || d.act == Act.tumble;
+    final inCombo = d.act == Act.hitstun ||
+        d.act == Act.tumble ||
+        d.act == Act.knockdown;
     final weight = charOf(s, h.defender).stats.weight;
-    d.percent = clampInt(d.percent + hb.damage, 0, 9999);
-    d.combo = wasInHitstun ? d.combo + 1 : 1;
+    d.combo = inCombo ? d.combo + 1 : 1;
+    if (!inCombo) d.comboDamage = 0;
+    final dmg = scaledDamage(hb.damage, d.combo);
+    d.comboDamage += dmg;
+    d.hp -= dmg;
+    if (d.hp <= 0) d.hp = rules.training ? FighterState.maxHp : 0;
     d.lastHitFrame = s.frame;
     d.lastHitX = h.cx;
     d.lastHitY = h.cy;
-    d.lastHitDamage = hb.damage;
-    d.ledgeSide = 0;
+    d.lastHitDamage = dmg;
     d.fastFall = false;
     d.vx = 0;
     d.vy = 0;
@@ -1083,7 +943,7 @@ class Simulation {
     } else {
       var kb = hb.fixedKb
           ? hb.baseKb
-          : hb.baseKb + (d.percent ~/ 10) * hb.growth;
+          : hb.baseKb + kbScale(d.comboDamage) * hb.growth;
       kb = kb * 100 ~/ weight;
       var angle = h.dir > 0 ? hb.angle : 180 - hb.angle;
       if (d.grounded && isin(angle) < 0) angle = -angle; // rebota en el piso
@@ -1094,10 +954,33 @@ class Simulation {
       if (d.hitstunLeft < 4) d.hitstunLeft = 4;
       d.tumble = kb >= tumbleKb;
     }
+    if (d.hp <= 0) {
+      // KO: sale volando hacia atrás y arriba, sin control.
+      d
+        ..pendingAutolink = false
+        ..pendingKb = 7000
+        ..pendingAngle = h.dir > 0 ? 55 : 125
+        ..hitstunLeft = 90
+        ..tumble = true;
+    }
     _enter(d, Act.hitstun);
-    d.hitlag = lag;
-    if (!h.projectile) a.hitlag = lag;
+    d.hitlag = d.hp <= 0 ? 24 : lag;
+    if (!h.projectile) a.hitlag = d.hitlag;
   }
+
+  /// Daño con escalado de combo: los 3 primeros golpes completos, luego
+  /// -10 % por golpe hasta un piso de 30 %. Mínimo 1 décima.
+  static int scaledDamage(int damage, int comboHit) {
+    final pct = comboHit <= 3 ? 100 : clampInt(130 - comboHit * 10, 30, 100);
+    final v = damage * pct ~/ 100;
+    return v < 1 ? 1 : v;
+  }
+
+  /// «Porcentaje» con que crece el empuje: 40 base + el daño del combo
+  /// actual (en unidades), hasta 160. Los combos largos lanzan más lejos y
+  /// terminan solos.
+  static int kbScale(int comboDamage) =>
+      clampInt(40 + comboDamage ~/ 10, 40, 160);
 
   /// Termina el hitlag: aplica el lanzamiento con DI.
   void _launch(FighterState f, int input) {
@@ -1129,38 +1012,48 @@ class Simulation {
     final dir = dist >= 0 ? 1 : -1;
     a.x -= dir * 600;
     b.x += dir * 600;
+    // Contra la pared: el arrinconado no se mueve; empuja al otro.
+    _walls(s, 0);
+    _walls(s, 1);
   }
 
-  void _blastZones(MatchState s) {
+  // ==================================================================
+  // Rounds
+  // ==================================================================
+
+  void _roundRules(MatchState s) {
+    if (rules.training || s.phase != MatchPhase.fight) return;
+    if (s.clock > 0) s.clock--;
+    final ko0 = s.fighters[0].hp <= 0, ko1 = s.fighters[1].hp <= 0;
+    if (ko0 || ko1) {
+      _endRound(s, ko0 && ko1 ? 2 : (ko0 ? 1 : 0));
+    } else if (s.clock == 0) {
+      final h0 = s.fighters[0].hp, h1 = s.fighters[1].hp;
+      _endRound(s, h0 == h1 ? 2 : (h0 > h1 ? 0 : 1));
+    }
+  }
+
+  void _endRound(MatchState s, int winner) {
+    s
+      ..phase = MatchPhase.roundEnd
+      ..phaseFrame = 0
+      ..roundWinner = winner;
     for (var i = 0; i < 2; i++) {
-      final f = s.fighters[i];
-      if (f.act == Act.dead || f.act == Act.respawn) continue;
-      if (f.x < stage.blastLeft * fx ||
-          f.x > stage.blastRight * fx ||
-          f.y < stage.blastBottom * fx ||
-          f.y > stage.blastTop * fx) {
-        if (!rules.training) f.stocks--;
-        f
-          ..vx = 0
-          ..vy = 0
-          ..lvx = 0
-          ..lvy = 0
-          ..hitlag = 0
-          ..pendingKb = 0
-          ..pendingAutolink = false
-          ..combo = 0
-          ..ledgeSide = 0
-          ..tumble = false;
-        _enter(f, Act.dead);
-        f.lastHitFrame = s.frame;
-      }
+      if (winner == i || winner == 2) s.fighters[i].rounds++;
     }
-    if (rules.training) return;
-    final out0 = s.fighters[0].stocks <= 0, out1 = s.fighters[1].stocks <= 0;
-    if (out0 || out1) {
-      s.phase = MatchPhase.gameOver;
-      s.phaseFrame = 0;
-      s.winner = out0 && out1 ? 2 : (out0 ? 1 : 0);
+  }
+
+  void _nextRound(MatchState s) {
+    final w0 = s.fighters[0].rounds >= rules.roundsToWin;
+    final w1 = s.fighters[1].rounds >= rules.roundsToWin;
+    if (w0 || w1) {
+      s
+        ..phase = MatchPhase.gameOver
+        ..phaseFrame = 0
+        ..winner = w0 && w1 ? 2 : (w0 ? 0 : 1);
+      return;
     }
+    s.round++;
+    _startRound(s);
   }
 }

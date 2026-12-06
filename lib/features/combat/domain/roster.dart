@@ -172,12 +172,6 @@ abstract final class Roster {
             HitboxDef(start: 12, end: 14, x: -20, y: 8, r: 10, damage: 60,
                 angle: 150, baseKb: 2200, growth: 20),
           ]),
-      MoveSlot.ledgeAttack: const MoveDef(slot: MoveSlot.ledgeAttack,
-          name: 'Ataque desde la orilla', total: 40, intangibleFrom: 1,
-          intangibleTo: 16, hitboxes: [
-            HitboxDef(start: 18, end: 20, x: 22, y: 14, r: 10, damage: 70,
-                angle: 35, baseKb: 2200, growth: 22),
-          ]),
     },
   );
 
@@ -311,12 +305,6 @@ abstract final class Roster {
                 angle: 30, baseKb: 2100, growth: 18),
             HitboxDef(start: 10, end: 12, x: -18, y: 8, r: 10, damage: 50,
                 angle: 150, baseKb: 2100, growth: 18),
-          ]),
-      MoveSlot.ledgeAttack: const MoveDef(slot: MoveSlot.ledgeAttack,
-          name: 'Ataque desde la orilla', total: 36, intangibleFrom: 1,
-          intangibleTo: 14, hitboxes: [
-            HitboxDef(start: 16, end: 18, x: 22, y: 12, r: 10, damage: 60,
-                angle: 35, baseKb: 2100, growth: 20),
           ]),
     },
   );

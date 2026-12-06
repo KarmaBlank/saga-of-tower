@@ -65,14 +65,13 @@ class FrameMeter {
   /// Último combo (golpes y daño) que recibió el P2.
   int lastCombo = 0;
   int lastComboDamage = 0;
-  int _comboStartPercent = 0;
 
   static bool _hitlagged(MatchState s) =>
       s.fighters[0].hitlag > 0 || s.fighters[1].hitlag > 0;
 
   FrameCell classify(MatchState s, int i) {
     final f = s.fighters[i];
-    final inv = sim.intangible(s, i) && f.act != Act.dead;
+    final inv = sim.intangible(s, i) && f.act != Act.ko;
     FrameCell c(FrameKind k, [String? m]) =>
         FrameCell(k, intangible: inv, marker: m);
     if (s.frame - f.parryFrame <= 1) return c(FrameKind.neutral, 'P');
@@ -85,7 +84,6 @@ class FrameMeter {
       case Act.air:
       case Act.tumble:
       case Act.shield:
-      case Act.ledgeHang:
         return c(FrameKind.neutral);
       case Act.dash:
       case Act.jumpSquat:
@@ -123,17 +121,13 @@ class FrameMeter {
       case Act.techRoll:
       case Act.getup:
       case Act.getupRoll:
-      case Act.ledgeGetup:
-      case Act.ledgeRoll:
         return c(FrameKind.dodge);
       case Act.knockdown:
+      case Act.ko:
         return c(FrameKind.knockdown);
       case Act.parried:
       case Act.shieldBreak:
         return c(FrameKind.stunned);
-      case Act.dead:
-      case Act.respawn:
-        return c(FrameKind.neutral);
     }
   }
 
@@ -149,11 +143,8 @@ class FrameMeter {
 
     final p2 = s.fighters[1];
     if (p2.combo > 0) {
-      if (p2.combo == 1 && s.frame - p2.lastHitFrame <= 1) {
-        _comboStartPercent = p2.percent - p2.lastHitDamage;
-      }
       lastCombo = p2.combo;
-      lastComboDamage = p2.percent - _comboStartPercent;
+      lastComboDamage = p2.comboDamage;
     }
 
     if (busy && !_running) {

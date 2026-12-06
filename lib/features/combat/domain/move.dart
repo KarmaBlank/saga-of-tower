@@ -22,7 +22,6 @@ enum MoveSlot {
   uspecial,
   dspecial,
   getupAttack,
-  ledgeAttack,
 }
 
 /// Ángulo especial «autolink»: el golpeado sigue la velocidad del

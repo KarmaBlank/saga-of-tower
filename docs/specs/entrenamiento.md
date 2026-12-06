@@ -2,7 +2,7 @@
 
 ## 1. Qué es
 
-Modo contra un muñeco con vidas infinitas y herramientas de análisis.
+Modo contra un muñeco con vida que se rellena tras cada combo, sin reloj, y herramientas de análisis.
 
 ## 2. Datos de frames
 
@@ -26,11 +26,11 @@ Al volver ambos a neutral calcula la **ventaja** (+ = P1 actúa antes).
 
 Postura: quieto, agachado, saltando, escudo, CPU, reproducir grabación.
 DI: ninguno, adentro, afuera, arriba, abajo. Tech: ninguno, en el sitio,
-izquierda, derecha, al azar. % fijo al que vuelve tras cada combo.
+izquierda, derecha, al azar. Vida a la que vuelve tras cada combo (100 a 1600).
 Grabar: el control del P1 maneja al muñeco; al detener, lo repite.
 
 ## 5. Teclas
 
 F1 cajas · F2 muñeco · F3 DI · F4 tech · F5 grabar · F6 congelar ·
-F7 avanzar un cuadro · F9 reiniciar · F10 tabla · RePág/AvPág % del
+F7 avanzar un cuadro · F9 reiniciar · F10 tabla · RePág/AvPág vida del
 muñeco. Todo también desde la pausa (para jugar con mando).

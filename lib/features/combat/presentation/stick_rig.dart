@@ -163,9 +163,6 @@ const Map<MoveSlot, MovePose> defaultPoses = {
       Pose(hipY: 6, lean: 1.4, footF: Offset(10, 4)),
       Pose(hipY: 8, lean: 1.2, footF: Offset(22, 4), footB: Offset(-22, 4)),
       spinTurns: 1),
-  MoveSlot.ledgeAttack: MovePose(
-      Pose(hipY: 14, lean: 0.5),
-      Pose(footF: Offset(22, 6), lean: -0.3, hipY: 24)),
 };
 
 /// Poses propias por personaje (Brisa gira en sus multi-hits).
@@ -299,7 +296,6 @@ class StickAnimator {
       case Act.roll:
       case Act.techRoll:
       case Act.getupRoll:
-      case Act.ledgeRoll:
         final k = f.actFrame / (f.act == Act.roll ? 30 : 36);
         return Pose(hipY: 12, lean: 0.6, spin: -k * math.pi * 2,
             handF: const Offset(4, -6), handB: const Offset(2, -6),
@@ -311,6 +307,7 @@ class StickAnimator {
         return Pose(hipY: 14, lean: 0.5, spin: f.actFrame * 0.25,
             handF: const Offset(6, -4), footF: const Offset(6, 4));
       case Act.knockdown:
+      case Act.ko:
         return const Pose(hipY: 4, lean: -1.5, handF: Offset(-8, 8),
             handB: Offset(-12, 4), footF: Offset(22, 2), footB: Offset(18, 4),
             headTilt: 0.3);
@@ -320,20 +317,6 @@ class StickAnimator {
                 footB: Offset(12, 2)),
             Pose.stance,
             _ease(f.actFrame / 30));
-      case Act.ledgeHang:
-        final sway = math.sin(t * 0.05) * 1.5;
-        return Pose(hipY: 24, lean: 0.15, handF: const Offset(6, 18),
-            handB: const Offset(3, 18), footF: Offset(2 + sway, 0),
-            footB: Offset(-3 + sway, 2));
-      case Act.ledgeGetup:
-        return Pose.lerp(
-            const Pose(hipY: 14, lean: 0.8, footF: Offset(4, 10)),
-            Pose.stance,
-            _ease(f.actFrame / 28));
-      case Act.dead:
-      case Act.respawn:
-        return Pose.stance.copyWith(
-            footF: const Offset(4, 2), footB: const Offset(-4, 2));
     }
   }
 

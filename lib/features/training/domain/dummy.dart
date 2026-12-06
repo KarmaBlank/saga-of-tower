@@ -85,11 +85,6 @@ class DummyBrain {
         out = recording[_playhead % recording.length];
         _playhead++;
     }
-    // Recuperarse si quedó fuera del escenario.
-    if (!f.grounded && (f.x.abs() > 235 * fx || f.y < -20 * fx) &&
-        f.act != Act.ledgeHang) {
-      out = _recover(f);
-    }
     return _lastOut = out;
   }
 
@@ -125,18 +120,6 @@ class DummyBrain {
     return press | dir;
   }
 
-  int _recover(FighterState f) {
-    final toward = f.x > 0 ? Btn.left : Btn.right;
-    if (f.act == Act.helpless || f.act == Act.attack) return toward;
-    if (f.jumpsLeft > 0 && f.vy < 0) {
-      return toward | ((_lastOut & Btn.jump) == 0 ? Btn.jump : 0);
-    }
-    if (f.vy < 0 && f.y < -10 * fx) {
-      return toward | Btn.up | ((_lastOut & Btn.special) == 0 ? Btn.special : 0);
-    }
-    return toward;
-  }
-
   /// CPU simple y determinista (depende solo del estado): se acerca,
   /// ataca de cerca, a veces salta o se cubre.
   int cpuInput(MatchState s, int me) {
@@ -147,9 +130,6 @@ class DummyBrain {
     final toward = dist >= 0 ? Btn.right : Btn.left;
     final adist = dist.abs();
     final edge = (_lastOut & Btn.weak) == 0;
-    if (!f.grounded && (f.x.abs() > 235 * fx || f.y < -20 * fx)) {
-      return _recover(f);
-    }
     if (foe.act == Act.attack && adist < 40 && h % 5 == 0) return Btn.shield;
     if (adist > 60) {
       if (h % 23 == 0) return toward | Btn.jump;

@@ -28,11 +28,8 @@ enum Act {
   knockdown,
   getup,
   getupRoll,
-  ledgeHang,
-  ledgeGetup,
-  ledgeRoll,
-  dead,
-  respawn,
+  /// Sin vida: queda tirado hasta el siguiente round.
+  ko,
 }
 
 /// Estado completo de un luchador. Solo `int`/`bool`/enums: se copia
@@ -54,8 +51,18 @@ class FighterState {
   int move = -1;
   int hitMask = 0;
 
-  int percent = 0; // décimas de %
-  int stocks = 3;
+  /// Vida en décimas (la barra). Llega a 0 = KO.
+  int hp = maxHp;
+
+  /// Daño recibido en el combo actual (décimas): escala el empuje y el
+  /// daño de los golpes siguientes.
+  int comboDamage = 0;
+
+  /// Rounds ganados.
+  int rounds = 0;
+
+  /// Último rebote contra la pared (efecto).
+  int wallFrame = -1000;
   int shieldHp = shieldMax;
   int jumpsLeft = 1;
   bool grounded = true;
@@ -78,13 +85,10 @@ class FighterState {
 
   int hitstunLeft = 0;
   int invuln = 0; // cuadros de intangibilidad por tiempo
-  int dropThrough = 0;
   int parryWindow = 0;
   int parryLock = 0;
   int techWindow = 0;
   int techLock = 0;
-  int ledgeSide = 0; // -1 orilla izquierda, 1 derecha
-  int ledgeLock = 0;
 
   /// Entrada del cuadro anterior (para detectar pulsaciones).
   int prevInput = 0;
@@ -107,6 +111,7 @@ class FighterState {
   int doubleJumpFrame = -1000;
 
   static const int shieldMax = 500;
+  static const int maxHp = 1600;
   static const int bufferFrames = 5;
 
   MoveSlot? get moveSlot => move < 0 ? null : MoveSlot.values[move];
@@ -126,8 +131,10 @@ class FighterState {
     timer = o.timer;
     move = o.move;
     hitMask = o.hitMask;
-    percent = o.percent;
-    stocks = o.stocks;
+    hp = o.hp;
+    comboDamage = o.comboDamage;
+    rounds = o.rounds;
+    wallFrame = o.wallFrame;
     shieldHp = o.shieldHp;
     jumpsLeft = o.jumpsLeft;
     grounded = o.grounded;
@@ -143,13 +150,10 @@ class FighterState {
     pendingAutolink = o.pendingAutolink;
     hitstunLeft = o.hitstunLeft;
     invuln = o.invuln;
-    dropThrough = o.dropThrough;
     parryWindow = o.parryWindow;
     parryLock = o.parryLock;
     techWindow = o.techWindow;
     techLock = o.techLock;
-    ledgeSide = o.ledgeSide;
-    ledgeLock = o.ledgeLock;
     prevInput = o.prevInput;
     buffer = o.buffer;
     bufferAge = o.bufferAge;
@@ -168,12 +172,12 @@ class FighterState {
   /// Todos los campos que afectan la simulación, para el checksum.
   List<int> get hashFields => [
         x, y, vx, vy, lvx, lvy, facing, act.index, actFrame, timer, move,
-        hitMask, percent, stocks, shieldHp, jumpsLeft, grounded ? 1 : 0,
+        hitMask, hp, comboDamage, rounds, shieldHp, jumpsLeft, grounded ? 1 : 0,
         airDashUsed ? 1 : 0, airDodgeUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,
-        invuln, dropThrough, parryWindow, parryLock, techWindow, techLock,
-        ledgeSide, ledgeLock, prevInput, buffer, bufferAge, tapDir, tapAge,
+        invuln, parryWindow, parryLock, techWindow, techLock,
+        prevInput, buffer, bufferAge, tapDir, tapAge,
       ];
 }
 

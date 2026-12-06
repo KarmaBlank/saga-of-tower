@@ -149,7 +149,6 @@ void main() {
   test('golpe fuerte: hitstun, tumble y tech al caer', () {
     final (sim, s) = newMatch();
     final a = s.fighters[0], d = s.fighters[1];
-    d.percent = 300;
     a.x = 0;
     d.x = 25 * fx;
     sim.step(s, Btn.strong | Btn.right, 0);
@@ -169,7 +168,6 @@ void main() {
   test('sin tech queda en el suelo (knockdown)', () {
     final (sim, s) = newMatch();
     final a = s.fighters[0], d = s.fighters[1];
-    d.percent = 300;
     a.x = 0;
     d.x = 25 * fx;
     sim.step(s, Btn.strong | Btn.right, 0);
@@ -185,7 +183,6 @@ void main() {
     int finalY(int di) {
       final (sim, s) = newMatch();
       final a = s.fighters[0], d = s.fighters[1];
-      d.percent = 600;
       a.x = 0;
       d.x = 25 * fx;
       sim.step(s, Btn.strong | Btn.right, 0);
@@ -214,7 +211,7 @@ void main() {
       if (a.act == Act.parried) parried = true;
     }
     expect(parried, isTrue);
-    expect(d.percent, 0);
+    expect(d.hp, FighterState.maxHp);
   });
 
   test('escudo bloquea sin daño', () {
@@ -225,7 +222,7 @@ void main() {
     run(sim, s, 20, 0, Btn.shield); // escudo puesto (sin ventana de parry)
     sim.step(s, Btn.weak, Btn.shield);
     run(sim, s, 8, 0, Btn.shield);
-    expect(d.percent, 0);
+    expect(d.hp, FighterState.maxHp);
     expect(d.shieldHp, lessThan(FighterState.shieldMax));
   });
 
@@ -252,36 +249,77 @@ void main() {
     expect(hits, greaterThanOrEqualTo(2));
   });
 
-  test('KO en la zona de muerte resta una vida', () {
+  test('sin vida: K.O., round para el otro y luego round 2', () {
     final (sim, s) = newMatch(rules: MatchRules.versus);
     run(sim, s, MatchRules.versus.countdownFrames + 1);
-    s.fighters[1].x = 500 * fx;
-    s.fighters[1].grounded = false;
-    s.fighters[1].act = Act.air;
-    sim.step(s, 0, 0);
-    expect(s.fighters[1].stocks, 2);
-    expect(s.fighters[1].act, Act.dead);
+    final a = s.fighters[0], d = s.fighters[1];
+    a.x = 0;
+    d.x = 25 * fx;
+    d.hp = 10;
+    sim.step(s, Btn.strong | Btn.right, 0);
+    run(sim, s, 40);
+    expect(s.phase, MatchPhase.roundEnd);
+    expect(s.roundWinner, 0);
+    expect(a.rounds, 1);
+    run(sim, s, 80);
+    expect(d.act, Act.ko); // quedó tirado, sin tech
+    run(sim, s, MatchRules.versus.roundEndFrames);
+    expect(s.round, 2);
+    expect(d.hp, FighterState.maxHp);
+    expect(a.rounds, 1);
   });
 
-  test('agarrar la orilla y subir', () {
+  test('se acaba el tiempo: gana quien tenga más vida', () {
+    final (sim, s) = newMatch(rules: MatchRules.versus);
+    run(sim, s, MatchRules.versus.countdownFrames + 1);
+    s.fighters[0].hp = 500;
+    s.clock = 2;
+    run(sim, s, 3);
+    expect(s.phase, MatchPhase.roundEnd);
+    expect(s.roundWinner, 1);
+  });
+
+  test('2 rounds ganados: fin de la partida', () {
+    final (sim, s) = newMatch(rules: MatchRules.versus);
+    s.fighters[1].rounds = 1;
+    run(sim, s, MatchRules.versus.countdownFrames + 1);
+    s.fighters[0].hp = 0;
+    run(sim, s, 2 + MatchRules.versus.roundEndFrames);
+    expect(s.phase, MatchPhase.gameOver);
+    expect(s.winner, 1);
+  });
+
+  test('las paredes encierran la arena (no hay caída)', () {
     final (sim, s) = newMatch();
     final f = s.fighters[0];
-    f
-      ..x = -245 * fx
-      ..y = -48 * fx
-      ..grounded = false
-      ..act = Act.air
-      ..vy = -500;
-    var hung = false;
-    for (var i = 0; i < 20; i++) {
-      sim.step(s, 0, 0);
-      if (f.act == Act.ledgeHang) hung = true;
-    }
-    expect(hung, isTrue);
-    sim.step(s, Btn.right, 0);
-    expect(f.act, Act.ledgeGetup);
-    run(sim, s, 40);
+    run(sim, s, 400, Btn.left | Btn.dash);
     expect(f.grounded, isTrue);
-    expect(f.y, 0);
+    expect(f.x, greaterThanOrEqualTo(sim.stage.wallLeft * fx));
+    expect(f.x, lessThan((sim.stage.wallLeft + 30) * fx));
+  });
+
+  test('tumble contra la pared rebota', () {
+    final (sim, s) = newMatch();
+    final d = s.fighters[1];
+    d
+      ..x = (sim.stage.wallRight - 30) * fx
+      ..y = 60 * fx
+      ..grounded = false
+      ..act = Act.tumble
+      ..tumble = true
+      ..lvx = 9000;
+    var bounced = false;
+    for (var i = 0; i < 10; i++) {
+      sim.step(s, 0, 0);
+      if (d.wallFrame == s.frame) bounced = true;
+    }
+    expect(bounced, isTrue);
+    expect(d.lvx, lessThan(0));
+  });
+
+  test('escalado de combo: menos daño en combos largos', () {
+    expect(Simulation.scaledDamage(100, 1), 100);
+    expect(Simulation.scaledDamage(100, 5), 80);
+    expect(Simulation.scaledDamage(100, 20), 30);
   });
 }

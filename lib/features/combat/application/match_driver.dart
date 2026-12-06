@@ -59,8 +59,8 @@ class LocalDriver extends MatchDriver {
   bool recording = false;
   final List<InputHistoryEntry> history = [];
 
-  /// % al que vuelve el muñeco al reiniciar (décimas).
-  int dummyPercent = 0;
+  /// Vida a la que vuelve el muñeco tras cada combo (décimas).
+  int dummyHp = FighterState.maxHp;
 
   @override
   String get modeName => training ? 'ENTRENAMIENTO' : 'VERSUS';
@@ -100,12 +100,15 @@ class LocalDriver extends MatchDriver {
     sim.step(state, p1, p2);
     if (training) {
       meter.record(state);
-      // El muñeco no pierde el % entre combos si así se eligió... y
-      // vuelve a su % al terminar uno.
-      final d = state.fighters[1];
-      if (d.act == Act.idle && d.combo == 0 && d.percent != dummyPercent &&
-          state.frame - d.lastHitFrame > 90) {
-        d.percent = dummyPercent;
+      // Al terminar un combo la vida se rellena: el muñeco a la elegida,
+      // el jugador al máximo.
+      for (var i = 0; i < 2; i++) {
+        final f = state.fighters[i];
+        final target = i == 1 ? dummyHp : FighterState.maxHp;
+        if (f.hp != target && state.frame - f.lastHitFrame > 90 &&
+            (f.act == Act.idle || f.act == Act.walk || f.act == Act.crouch)) {
+          f.hp = target;
+        }
       }
     }
   }
@@ -123,7 +126,7 @@ class LocalDriver extends MatchDriver {
   void restart() {
     final c0 = state.characters[0], c1 = state.characters[1];
     sim.reset(state, c0, c1);
-    state.fighters[1].percent = dummyPercent;
+    state.fighters[1].hp = dummyHp;
     dummy.restartPlayback();
   }
 }

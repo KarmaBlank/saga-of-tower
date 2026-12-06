@@ -135,45 +135,32 @@ class MatchRenderer {
     // Neblina baja.
     c.drawRect(const Rect.fromLTWH(0, 300, 640, 60), _px(const Color(0x664A2A60)));
 
-    // Plataforma principal: bloque de piedra de la Torre.
-    final l = centerX + st.mainLeft, r = centerX + st.mainRight;
+    // Piso de la arena: losas de piedra de pared a pared.
+    final wl = centerX + st.wallLeft, wr = centerX + st.wallRight;
     const top = groundY;
-    final depth = st.mainDepth.toDouble();
-    c.drawRect(Rect.fromLTRB(l, top, r, top + depth), _px(const Color(0xFF5E5266)));
-    // Ladrillos.
+    c.drawRect(const Rect.fromLTRB(0, top, 640, 360), _px(const Color(0xFF5E5266)));
     final mortar = _px(const Color(0xFF443A4C));
-    for (var row = 0; row * 8.0 < depth; row++) {
-      final y = top + 4 + row * 8.0;
-      c.drawRect(Rect.fromLTRB(l, y, r, y + 1), mortar);
-      for (var x = l + (row.isOdd ? 10 : 0); x < r; x += 20) {
-        c.drawRect(Rect.fromLTWH(x, y, 1, 8), mortar);
+    for (var row = 0; top + 4 + row * 10.0 < 360; row++) {
+      final y = top + 4 + row * 10.0;
+      c.drawRect(Rect.fromLTRB(0, y, 640, y + 1), mortar);
+      for (var x = (row.isOdd ? 12.0 : 0.0); x < 640; x += 24) {
+        c.drawRect(Rect.fromLTWH(x, y, 1, 10), mortar);
       }
     }
-    // Pasto y borde iluminado.
-    c.drawRect(Rect.fromLTRB(l - 2, top - 1, r + 2, top + 3),
-        _px(const Color(0xFF7BC26B)));
-    c.drawRect(Rect.fromLTRB(l - 2, top - 2, r + 2, top - 1),
-        _px(const Color(0xFFB8E6A0)));
-    // Base afinada.
-    c.drawRect(Rect.fromLTRB(l + 8, top + depth, r - 8, top + depth + 6),
-        _px(const Color(0xFF443A4C)));
-    c.drawRect(Rect.fromLTRB(l + 24, top + depth + 6, r - 24, top + depth + 10),
-        _px(const Color(0xFF34293D)));
-    // Orillas.
-    c.drawRect(Rect.fromLTWH(l - 3, top - 2, 3, 6), _px(const Color(0xFFE8D9A8)));
-    c.drawRect(Rect.fromLTWH(r, top - 2, 3, 6), _px(const Color(0xFFE8D9A8)));
-    // Plataformas de madera.
-    for (final p in st.platforms) {
-      final y = groundY - p.y;
-      final pl = centerX + p.left, pr = centerX + p.right;
-      c.drawRect(Rect.fromLTRB(pl, y, pr, y + 4), _px(const Color(0xFF8A5A3B)));
-      c.drawRect(Rect.fromLTRB(pl, y, pr, y + 1), _px(const Color(0xFFD9A066)));
-      c.drawRect(Rect.fromLTRB(pl, y + 4, pr, y + 5), _px(const Color(0xFF5A3A28)));
-      for (var x = pl + 6; x < pr; x += 14) {
-        c.drawRect(Rect.fromLTWH(x, y + 5, 2, 6), _px(const Color(0xFF5A3A28)));
+    // Borde iluminado del piso.
+    c.drawRect(const Rect.fromLTRB(0, top - 1, 640, top + 3),
+        _px(const Color(0xFF8C7E96)));
+    c.drawRect(const Rect.fromLTRB(0, top - 2, 640, top - 1),
+        _px(const Color(0xFFCDBFD6)));
+    // Paredes: columnas de la Torre a cada lado (los límites de la arena).
+    for (final (x0, x1, lit) in [(0.0, wl, wl - 3), (wr, 640.0, wr)]) {
+      c.drawRect(Rect.fromLTRB(x0, 0, x1, top), _px(const Color(0xFF4A3F55)));
+      for (var y = 6.0; y < top; y += 14) {
+        c.drawRect(Rect.fromLTRB(x0, y, x1, y + 1), mortar);
       }
-    }
-    final pic = rec.endRecording();
+      // Cara iluminada que mira a la arena.
+      c.drawRect(Rect.fromLTWH(lit, 0, 3, top), _px(const Color(0xFF8C7E96)));
+    }    final pic = rec.endRecording();
     final img = pic.toImageSync(width, height);
     pic.dispose();
     return img;
@@ -197,17 +184,8 @@ class MatchRenderer {
 
   void _shadow(Canvas c, MatchState s, int i, Simulation sim) {
     final f = s.fighters[i];
-    if (f.act == Act.dead) return;
-    final st = sim.stage;
     final x = f.x / fx;
-    double? ground;
-    if (x >= st.mainLeft && x <= st.mainRight) ground = 0;
-    for (final p in st.platforms) {
-      if (x >= p.left && x <= p.right && f.y / fx >= p.y) {
-        if (ground == null || p.y > ground) ground = p.y.toDouble();
-      }
-    }
-    if (ground == null) return;
+    const ground = 0.0;
     final h = (f.y / fx - ground).clamp(0, 200);
     final w = (14 - h / 12).clamp(4, 14).toDouble();
     c.drawRect(
@@ -220,7 +198,6 @@ class MatchRenderer {
 
   void _fighter(Canvas c, MatchState s, int i, Simulation sim) {
     final f = s.fighters[i];
-    if (f.act == Act.dead) return;
     final ch = Roster.all[s.characters[i]];
     final pal = PlayerPalette.of[i];
     final anim = _anim[i];
@@ -230,7 +207,7 @@ class MatchRenderer {
     final sk = StickAnimator.solve(pose, feet, f.facing, scale);
     final p = sk.points;
 
-    final intang = sim.intangible(s, i) && f.act != Act.respawn;
+    final intang = sim.intangible(s, i) && f.act != Act.ko;
     final blink = intang && (s.frame ~/ 3).isEven;
     final hitFlash = s.frame - f.lastHitFrame < 3 && f.lastHitDamage > 0;
     final main = hitFlash ? const Color(0xFFFFFFFF) : pal.main;
@@ -238,10 +215,6 @@ class MatchRenderer {
     final back = _line(dark, 2);
     final front = _line(main, 2);
 
-    if (f.act == Act.respawn) {
-      final y = feet.dy + 2;
-      c.drawRect(Rect.fromLTWH(feet.dx - 14, y, 28, 3), _px(const Color(0xFFFFF2B0)));
-    }
 
     // Cola del accesorio (bandana de Kael / coleta de Brisa) — física
     // falsa: se va hacia atrás según la velocidad.
@@ -341,7 +314,7 @@ class MatchRenderer {
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
       final age = s.frame - f.lastHitFrame;
-      if (age >= 0 && age < 12 && f.act != Act.dead) {
+      if (age >= 0 && age < 12) {
         // Chispa de golpe: rayos que crecen según el daño.
         final center = toScreen(f.lastHitX, f.lastHitY);
         final blocked = f.lastHitDamage == 0;
@@ -389,7 +362,21 @@ class MatchRenderer {
               width: 4, height: 3), dust);
         }
       }
-      if (f.act == Act.knockdown && f.actFrame < 10) {
+      // Rebote contra la pared: polvo y grietas de luz en la pared.
+      final wAge = s.frame - f.wallFrame;
+      if (wAge >= 0 && wAge < 14) {
+        final st = sim.stage;
+        final wx = centerX + (f.x > 0 ? st.wallRight : st.wallLeft);
+        final cy = toScreen(f.x, f.y + 24 * fx).dy;
+        final col = Color.fromRGBO(255, 240, 200, 1 - wAge / 14);
+        for (var k = -2; k <= 2; k++) {
+          final len = 6 + wAge * 1.2 - k.abs() * 2;
+          final dir = f.x > 0 ? -1.0 : 1.0;
+          c.drawLine(Offset(wx, cy + k * 6), Offset(wx + dir * len, cy + k * 8),
+              _line(col, 1));
+        }
+      }
+      if ((f.act == Act.knockdown || f.act == Act.ko) && f.actFrame < 10) {
         c.drawRect(Rect.fromCenter(center: base + Offset(0, -2),
             width: 30.0 - f.actFrame, height: 4), dust);
       }
@@ -399,7 +386,6 @@ class MatchRenderer {
   void _boxes(Canvas c, MatchState s, Simulation sim) {
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
-      if (f.act == Act.dead) continue;
       final hb = sim.hurtbox(s, i);
       final rect = Rect.fromPoints(toScreen(hb.$1, hb.$2), toScreen(hb.$3, hb.$4));
       final intang = sim.intangible(s, i);
@@ -427,7 +413,6 @@ class MatchRenderer {
   void _offscreen(Canvas c, MatchState s) {
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
-      if (f.act == Act.dead) continue;
       final p = toScreen(f.x, f.y + 26 * fx);
       if (p.dx >= 0 && p.dx < width && p.dy >= 0 && p.dy < height) continue;
       final q = Offset(p.dx.clamp(10, width - 10), p.dy.clamp(10, height - 10));
