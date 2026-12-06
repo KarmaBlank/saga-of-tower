@@ -77,10 +77,29 @@ duerme el Descanso.
 
 **Feedback del golpe** (lo que hace que un golpe «se sienta»):
 
-- **Estrella de impacto**: durante todo el congelamiento del golpe, una
-  estrella maciza dorada con centro blanco en el punto de contacto, de
-  radio `5 + daño/15` px (los primeros 2 cuadros un 15 % más grande).
-  Después salen los rayos de la chispa.
+- **Chispa de golpe estilo pelea 2D** (radio base `9 + daño/7` px: un
+  fuerte es del tamaño del personaje). Las capas se superponen y duran
+  varios cuadros:
+  - **Brillo**: gradiente blanco → dorado → transparente durante el
+    congelamiento, que después se apaga en 12 cuadros.
+  - **Anillos** que se abren: dos, y tres en los fuertes. Uno del color
+    claro del que pega y otro blanco, desfasados 3 cuadros.
+  - **Rayos** blancos largos y finos en punta: 7, y 10 en los fuertes.
+  - **Fuego** en los fuertes: bolas naranjas y amarillas que se abren y
+    suben durante 16 cuadros.
+  - **Launcher desde el suelo**: cuchillas blancas hacia arriba en los
+    pies del golpeado.
+  - **Bloqueo**: anillo celeste chico.
+
+  El ruido de la chispa es determinista (sale del cuadro del golpe).
+- **Súper**: pantalla casi negra durante el destello (los luchadores se
+  ven encima, brillantes) y un anillo partido en 4 arcos que gira y se
+  cierra sobre el rival, con rayos que convergen.
+- **Contador «N HITS»**: número grande blanco en cursiva (inclinado) con
+  borde oscuro y «HITS» chico al lado, del lado del que pega; salta un
+  poco en cada golpe.
+- **Cámara en combo aéreo**: sube con los dos hasta centrarlos (hasta
+  170 px); el piso puede salir de cuadro.
 - **Temblor de cámara** desde los golpes medianos (daño ≥ 4): amplitud
   `daño/28` px durante el congelamiento + 6 cuadros, decreciendo; los
   fuertes (≥ 10) también sacuden en vertical.

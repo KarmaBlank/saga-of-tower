@@ -147,6 +147,8 @@ class _MatchScreenState extends State<MatchScreen> {
         child: Stack(children: [
           Positioned.fill(child: CustomPaint(painter: _PixelImagePainter(_image))),
           Positioned.fill(child: _Hud(driver: driver)),
+          Positioned(left: 16, bottom: 10, child: _MeterBar(driver: driver, i: 0)),
+          Positioned(right: 16, bottom: 10, child: _MeterBar(driver: driver, i: 1)),
           if (s.phase == MatchPhase.countdown) _Countdown(frame: s.phaseFrame,
               total: driver.sim.rules.countdownFrames, round: s.round),
           if (s.phase == MatchPhase.roundEnd) _RoundEnd(state: s),
@@ -406,9 +408,7 @@ class _Hud extends StatelessWidget {
     final combo = foe.combo >= 2 && sinceHit < 70 && foe.lastHitDamage > 0;
     final counter = s.frame - foe.counterFrame < 45;
     final callouts = <Widget>[
-      if (combo)
-        Text('${foe.combo} HITS',
-            style: Px.t(sinceHit < 4 ? 22 : 18, Px.gold)),
+      if (combo) _HitsCounter(hits: foe.combo, pop: sinceHit < 4, right: right),
       if (combo)
         Text('${foe.comboDamage ~/ 10} de daño', style: Px.t(9, Px.text)),
       if (counter) Text('COUNTER', style: Px.t(16, Px.red)),
@@ -489,4 +489,99 @@ class _HealthBarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HealthBarPainter old) => true;
+}
+
+/// Contador de combo estilo pelea 2D: número grande blanco en cursiva con
+/// borde oscuro y «HITS» chico al lado; salta un poco en cada golpe.
+class _HitsCounter extends StatelessWidget {
+  const _HitsCounter({required this.hits, required this.pop, required this.right});
+  final int hits;
+  final bool pop;
+  final bool right;
+
+  static const _outline = [
+    Shadow(color: Color(0xFF10142A), offset: Offset(2, 0)),
+    Shadow(color: Color(0xFF10142A), offset: Offset(-2, 0)),
+    Shadow(color: Color(0xFF10142A), offset: Offset(0, 2)),
+    Shadow(color: Color(0xFF10142A), offset: Offset(0, -2)),
+    Shadow(color: Color(0xFF10142A), offset: Offset(3, 3)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final big = Px.t(pop ? 34 : 30, const Color(0xFFFFFFFF))
+        .copyWith(shadows: _outline, height: 1);
+    final small = Px.t(11, const Color(0xFFBFF4FF))
+        .copyWith(shadows: _outline, height: 1);
+    return Transform(
+      // Cursiva: la fuente pixel no tiene, así que se inclina.
+      transform: Matrix4.skewX(-0.22),
+      alignment: Alignment.bottomCenter,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text('$hits', style: big),
+          const SizedBox(width: 4),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text('HITS', style: small),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra del medidor de súper, abajo de cada lado (P1 a la izquierda, P2 a
+/// la derecha). Llena: «ASSAULT» parpadea (fuerte + especial).
+class _MeterBar extends StatelessWidget {
+  const _MeterBar({required this.driver, required this.i});
+  final MatchDriver driver;
+  final int i;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = driver.state;
+    final f = s.fighters[i];
+    final k = f.meter / FighterState.meterMax;
+    final full = f.meter >= FighterState.meterMax;
+    final blink = full && (s.frame ~/ 8).isEven;
+    const w = 150.0, h = 12.0;
+    final right = i == 1;
+    return SizedBox(
+      width: w,
+      height: h,
+      child: Stack(children: [
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xCC0A1030),
+            border: Border.all(color: const Color(0xFF000000), width: 2),
+          ),
+        ),
+        Align(
+          alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: k.clamp(0.0, 1.0),
+            heightFactor: 1,
+            child: Container(
+              margin: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: full
+                    ? [const Color(0xFF2A7BFF), blink ? const Color(0xFFBFF4FF) : const Color(0xFF5FD0FF)]
+                    : [const Color(0xFF1E3E9E), const Color(0xFF2A7BFF)]),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: right ? null : 6,
+          right: right ? 6 : null,
+          top: 2,
+          child: Text(full ? 'ASSAULT' : 'SÚPER',
+              style: Px.t(6, full ? const Color(0xFFFFFFFF) : const Color(0xAAFFFFFF))),
+        ),
+      ]),
+    );
+  }
 }

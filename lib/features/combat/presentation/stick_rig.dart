@@ -118,6 +118,12 @@ const Map<MoveSlot, MovePose> defaultPoses = {
           footF: Offset(10, 0), footB: Offset(-13, 0), hipY: 18),
       Pose(lean: 0.8, hipX: 10, handF: Offset(24, 3), handB: Offset(-15, -4),
           footF: Offset(21, 0), footB: Offset(-17, 0), hipY: 15)),
+  // Súper: se carga agachado hacia atrás y sale en estocada larga.
+  MoveSlot.superArt: MovePose(
+      Pose(lean: -0.6, hipX: -7, handF: Offset(-14, -2), handB: Offset(-16, -4),
+          footF: Offset(12, 0), footB: Offset(-14, 0), hipY: 15),
+      Pose(lean: 1.0, hipX: 12, handF: Offset(26, 4), handB: Offset(22, 0),
+          footF: Offset(22, 0), footB: Offset(-20, 2), hipY: 14)),
   MoveSlot.ustrong: MovePose(
       Pose(hipY: 15, lean: 0.4, handF: Offset(6, -14), handB: Offset(2, -14),
           footF: Offset(10, 0), footB: Offset(-10, 0)),

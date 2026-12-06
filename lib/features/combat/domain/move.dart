@@ -25,7 +25,10 @@ enum MoveSlot {
   fthrow,
   bthrow,
   uthrow,
-  dthrow;
+  dthrow,
+
+  /// Súper (gasta el medidor entero).
+  superArt;
 
   bool get isThrow =>
       this == fthrow || this == bthrow || this == uthrow || this == dthrow;

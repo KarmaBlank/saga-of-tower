@@ -59,6 +59,9 @@ class MatchRenderer {
   /// Altura máxima que sube la cámara.
   static const double maxRise = 110;
 
+  /// Hasta dónde sube la cámara en un combo aéreo.
+  static const double maxRiseCombo = 170;
+
   final List<StickAnimator> _anim = [StickAnimator(), StickAnimator()];
 
   /// Estela de humo del lanzado (posiciones de pantalla del mundo y cuadro
@@ -93,7 +96,16 @@ class MatchRenderer {
     final tx = mid.clamp(lo, hi).toDouble();
     // Sube si alguien pasa el tercio superior de la pantalla.
     final topY = math.max(a.y, b.y) / fx + 70;
-    final ty = (topY - (groundY - 24)).clamp(0.0, maxRise).toDouble();
+    var ty = (topY - (groundY - 24)).clamp(0.0, maxRise).toDouble();
+    // Combo aéreo (los dos en el aire y uno en hitstun): la cámara sube
+    // con ellos hasta centrarlos; el piso puede salir de cuadro.
+    final airCombo = !a.grounded && !b.grounded &&
+        (a.act == Act.hitstun || b.act == Act.hitstun);
+    if (airCombo) {
+      final midY = (a.y + b.y) / 2 / fx + 26;
+      final center = midY - (groundY - height / 2);
+      ty = math.max(ty, center.clamp(0.0, maxRiseCombo).toDouble());
+    }
     // Saltos en el tiempo (rollback, nuevo round): sin suavizado.
     final jump = (s.frame - _camFrame).abs() > 20;
     _camFrame = s.frame;
@@ -102,7 +114,7 @@ class MatchRenderer {
       _camY = ty;
     } else {
       _camX += (tx - _camX) * 0.18;
-      _camY += (ty - _camY) * 0.12;
+      _camY += (ty - _camY) * (airCombo ? 0.2 : 0.12);
     }
   }
 
@@ -182,6 +194,7 @@ class MatchRenderer {
       );
     }
     _platforms(c, sim.stage);
+    _superDarken(c, s);
     for (var i = 0; i < 2; i++) {
       _shadow(c, s, i, sim);
     }
@@ -610,46 +623,203 @@ class MatchRenderer {
     }
   }
 
+  /// Chispa de golpe estilo pelea 2D (docs/specs/animacion.md §4): brillo
+  /// enorme durante el congelamiento, anillos que se abren del color del
+  /// que pega, rayos blancos largos y, en los fuertes, fuego que se
+  /// dispersa y cuchillas blancas al piso si lo levantó desde el suelo.
+  /// Todo sale del último golpe (solo vista).
+  void _hitBurst(Canvas c, MatchState s, int i) {
+    final f = s.fighters[i];
+    final age = s.frame - f.lastHitFrame;
+    if (age >= 28) return;
+    final center = toScreen(f.lastHitX, f.lastHitY);
+    final dmg = f.lastHitDamage;
+    final pal = PlayerPalette.of[1 - i];
+    Paint stroke(Color col, double w) => Paint()
+      ..color = col
+      ..strokeWidth = w
+      ..style = PaintingStyle.stroke;
+    if (dmg == 0) {
+      // Bloqueo: anillo celeste chico y rayos cortos.
+      if (age >= 12) return;
+      final k = age / 12;
+      c.drawCircle(center, 6 + age * 1.2,
+          stroke(Color.fromRGBO(154, 216, 255, 1 - k), 2));
+      for (var n = 0; n < 6; n++) {
+        final a = n * math.pi / 3 + 0.3;
+        final d = Offset(math.cos(a), math.sin(a));
+        c.drawLine(center + d * (4 + age * 1.0), center + d * (8 + age * 1.6),
+            _line(Color.fromRGBO(220, 240, 255, 1 - k), 1));
+      }
+      return;
+    }
+    final lag = Simulation.hitlagFor(dmg);
+    final heavy = dmg >= 100;
+    final big = 9 + dmg / 7; // 70 → 19 px, 150 → 30 px
+    // Ruido determinista por golpe (sin Random: sale igual tras rollback).
+    double h(int k) =>
+        (((f.lastHitFrame + 31) * 2654435761 + k * 40503) >> 7 & 1023) / 1023;
+    final inLag = age <= lag;
+    final after = (age - lag).clamp(0, 99).toDouble();
+
+    // 1) Brillo: gradiente blanco → dorado → nada, grande en el impacto.
+    final glowLife = 12.0;
+    final glow = inLag ? 1.0 : 1 - after / glowLife;
+    if (glow > 0) {
+      final r = big * (age < 2 ? 1.9 : 1.6) * (1 + after * 0.04);
+      c.drawCircle(
+          center,
+          r,
+          Paint()
+            ..shader = ui.Gradient.radial(center, r, [
+              Color.fromRGBO(255, 255, 255, 0.95 * glow),
+              Color.fromRGBO(255, 226, 120, 0.7 * glow),
+              const Color(0x00FFC040),
+            ], [0, 0.42, 1]));
+      c.drawCircle(center, big * 0.5 * glow,
+          _px(Color.fromRGBO(255, 255, 255, glow)));
+    }
+
+    // 2) Anillos que se abren: uno del color claro del que pega y otro
+    // blanco, desfasados.
+    for (var k = 0; k < (heavy ? 3 : 2); k++) {
+      final t = age - k * 3;
+      if (t < 0 || t >= 16) continue;
+      final kk = t / 16;
+      final col = k == 1 ? const Color(0xFFFFFFFF) : pal.light;
+      c.drawCircle(
+          center,
+          big * (0.7 + kk * 1.4),
+          stroke(col.withValues(alpha: (1 - kk) * 0.9), (1 - kk) * 4 + 1));
+    }
+
+    // 3) Rayos blancos largos (más y más largos en los fuertes).
+    if (age < lag + 6) {
+      final n = heavy ? 10 : 7;
+      final k = inLag ? 1.0 : 1 - after / 6;
+      for (var m = 0; m < n; m++) {
+        final a = m * 2 * math.pi / n + h(m) * 0.6;
+        final len = big * (1.3 + h(m + 20) * (heavy ? 1.6 : 0.9));
+        final d = Offset(math.cos(a), math.sin(a));
+        final w = (heavy ? 4.0 : 3.0) * k;
+        if (w < 0.5) continue;
+        final tip = center + d * len;
+        final side = Offset(-d.dy, d.dx) * w;
+        final ray = Path()
+          ..moveTo(center.dx + side.dx, center.dy + side.dy)
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(center.dx - side.dx, center.dy - side.dy)
+          ..close();
+        c.drawPath(ray, _px(Color.fromRGBO(255, 255, 255, 0.9 * k)));
+      }
+    }
+
+    // 4) Fuego en los fuertes: bolas naranjas y amarillas que se abren y
+    // suben, superpuestas, unos 16 cuadros después del impacto.
+    if (heavy && !inLag && after < 16) {
+      final k = after / 16;
+      for (var m = 0; m < 7; m++) {
+        final a = h(m + 40) * 2 * math.pi;
+        final dist = big * (0.3 + h(m + 50) * 0.9) * (0.4 + k);
+        final pos = center +
+            Offset(math.cos(a) * dist, math.sin(a) * dist - k * 10);
+        final r = big * (0.35 + h(m + 60) * 0.3) * (1 - k * 0.6);
+        c.drawCircle(pos, r,
+            _px(Color.fromRGBO(255, 150, 40, 0.75 * (1 - k))));
+        c.drawCircle(pos, r * 0.55,
+            _px(Color.fromRGBO(255, 236, 150, 0.85 * (1 - k))));
+      }
+    }
+
+    // 5) Launcher desde el suelo: cuchillas blancas hacia arriba en los
+    // pies del golpeado cuando sale disparado para arriba.
+    final launchedUp = f.vy + f.lvy > 4000 && f.lastHitY < 40 * fx;
+    if (heavy && launchedUp && age < lag + 10) {
+      final k = inLag ? 0.0 : after / 10;
+      final feet = toScreen(f.lastHitX, 0);
+      for (var m = -3; m <= 3; m++) {
+        final x = feet.dx + m * 5.0;
+        final hgt = (18 + (3 - m.abs()) * 7) * (1 - k * 0.5);
+        final blade = Path()
+          ..moveTo(x - 2.5, feet.dy)
+          ..lineTo(x + m * 1.5, feet.dy - hgt)
+          ..lineTo(x + 2.5, feet.dy)
+          ..close();
+        c.drawPath(blade, _px(Color.fromRGBO(255, 255, 255, 0.9 * (1 - k))));
+      }
+      c.drawOval(
+          Rect.fromCenter(center: feet, width: 50 * (1 + k), height: 8),
+          _px(Color.fromRGBO(220, 255, 200, 0.6 * (1 - k))));
+    }
+  }
+
+  /// Destello del súper: la pantalla se oscurece casi a negro (los
+  /// luchadores se dibujan encima, brillantes) mientras el rival está
+  /// congelado; aparece en 3 cuadros y se va en 6.
+  void _superDarken(Canvas c, MatchState s) {
+    for (final f in s.fighters) {
+      if (f.act != Act.attack || f.moveSlot != MoveSlot.superArt) continue;
+      final t = f.actFrame;
+      const freeze = Simulation.superFreeze;
+      if (t > freeze + 6) continue;
+      final k = t <= 3 ? t / 3 : (t <= freeze ? 1.0 : 1 - (t - freeze) / 6);
+      c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          _px(Color.fromRGBO(6, 6, 20, 0.82 * k)));
+    }
+  }
+
+  /// Anillo del súper que se cierra sobre el rival durante el destello,
+  /// con rayos que convergen.
+  void _superRing(Canvas c, MatchState s, int i) {
+    final f = s.fighters[i];
+    if (f.act != Act.attack || f.moveSlot != MoveSlot.superArt) return;
+    final t = f.actFrame;
+    const freeze = Simulation.superFreeze;
+    if (t > freeze + 2) return;
+    final foe = s.fighters[1 - i];
+    final center = toScreen(foe.x, foe.y + 26 * fx);
+    final k = (t / freeze).clamp(0.0, 1.0);
+    final r = 70 - 52 * k;
+    final light = PlayerPalette.of[i].light;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..color = const Color(0xFFFFFFFF);
+    // Anillo partido en 4 arcos que giran mientras se cierra.
+    for (var q = 0; q < 4; q++) {
+      final start = q * math.pi / 2 + k * 2.4;
+      c.drawArc(Rect.fromCircle(center: center, radius: r), start, 1.2,
+          false, ring);
+    }
+    c.drawCircle(
+        center,
+        r - 6,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = light.withValues(alpha: 0.9));
+    c.drawCircle(
+        center,
+        r - 6,
+        Paint()
+          ..shader = ui.Gradient.radial(center, r - 6, [
+            light.withValues(alpha: 0.05),
+            light.withValues(alpha: 0.35 * k),
+          ]));
+    for (var n = 0; n < 12; n++) {
+      final a = n * math.pi / 6 + 0.2;
+      final d = Offset(math.cos(a), math.sin(a));
+      c.drawLine(center + d * (r + 30 - 20 * k), center + d * (r + 4),
+          _line(light.withValues(alpha: 0.8), 1));
+    }
+  }
+
   void _effects(Canvas c, MatchState s, Simulation sim) {
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
       final age = s.frame - f.lastHitFrame;
-      final lag = Simulation.hitlagFor(f.lastHitDamage);
-      if (age >= 0 && age < lag + 1 && f.lastHitDamage > 0) {
-        // Impacto: durante el congelamiento, una estrella maciza blanca
-        // (contorno dorado) del tamaño del golpe; es lo que «se siente».
-        final center = toScreen(f.lastHitX, f.lastHitY);
-        final r = (5 + f.lastHitDamage / 15) * (age < 2 ? 1.15 : 1.0);
-        final star = Path();
-        for (var k = 0; k < 16; k++) {
-          final a = k * math.pi / 8 + 0.2;
-          final rr = k.isEven ? r : r * 0.42;
-          final pt = center + Offset(math.cos(a), math.sin(a)) * rr;
-          k == 0 ? star.moveTo(pt.dx, pt.dy) : star.lineTo(pt.dx, pt.dy);
-        }
-        star.close();
-        c.drawPath(star, _px(const Color(0xFFFFD34D)));
-        c.drawCircle(center, r * 0.42, _px(const Color(0xFFFFFFFF)));
-      }
-      if (age >= 0 && age < 12) {
-        // Chispa de golpe: rayos que crecen según el daño.
-        final center = toScreen(f.lastHitX, f.lastHitY);
-        final blocked = f.lastHitDamage == 0;
-        final size = blocked ? 8.0 : 6 + f.lastHitDamage / 12;
-        final grow = 0.5 + age / 12 * 0.8;
-        final col = blocked
-            ? const Color(0xFF9AD8FF)
-            : (age < 4 ? const Color(0xFFFFFFFF) : const Color(0xFFFFD34D));
-        for (var k = 0; k < 8; k++) {
-          final a = k * math.pi / 4 + (k.isEven ? 0 : 0.2);
-          final len = (k.isEven ? size : size * 0.6) * grow;
-          c.drawLine(
-            center + Offset(math.cos(a), math.sin(a)) * (len * 0.4),
-            center + Offset(math.cos(a), math.sin(a)) * len,
-            _line(col, age < 4 ? 2 : 1),
-          );
-        }
-      }
+      if (age >= 0) _hitBurst(c, s, i);
+      _superRing(c, s, i);
       // Estela de humo del lanzado: una nube cada 3 cuadros mientras vuela
       // rápido después de un golpe; se desvanecen en 24 cuadros.
       final trail = _trail[i];

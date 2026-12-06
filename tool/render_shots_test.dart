@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:saga_of_tower/features/combat/domain/fighter_state.dart';
 import 'package:saga_of_tower/features/combat/domain/input.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
 import 'package:saga_of_tower/features/combat/domain/simulation.dart';
@@ -72,6 +73,48 @@ void main() {
         r.render(s, sim).dispose();
       }
       await shot('07_lanzado');
+      // Combo aéreo alto: la cámara sube con los dos (el piso sale de
+      // cuadro).
+      s.fighters[0]
+        ..y = 150 * 1000
+        ..grounded = false;
+      s.fighters[1]
+        ..y = 160 * 1000
+        ..x = s.fighters[0].x + 20 * 1000
+        ..grounded = false;
+      for (var i = 0; i < 40; i++) {
+        s.fighters[0]
+          ..y = 150 * 1000
+          ..vy = 0;
+        s.fighters[1]
+          ..y = 160 * 1000
+          ..vy = 0
+          ..act = Act.hitstun
+          ..hitstunLeft = 30;
+        sim.step(s, 0, 0);
+        r.render(s, sim).dispose();
+      }
+      await shot('08_combo_aereo');
+      // Súper: destello (pantalla oscura + anillo) y el disparo.
+      sim.reset(s, 0, 1);
+      s.fighters[0].x = -20 * 1000;
+      s.fighters[1].x = 30 * 1000;
+      for (var i = 0; i < 20; i++) {
+        sim.step(s, 0, 0);
+        r.render(s, sim).dispose();
+      }
+      s.fighters[0].meter = FighterState.meterMax;
+      sim.step(s, Btn.strong | Btn.special, 0);
+      for (var i = 0; i < 12; i++) {
+        sim.step(s, 0, 0);
+        r.render(s, sim).dispose();
+      }
+      await shot('09_super_destello');
+      for (var i = 0; i < 16; i++) {
+        sim.step(s, 0, 0);
+        r.render(s, sim).dispose();
+      }
+      await shot('10_super_golpe');
       for (var t = 0; t < 400; t++) {
         sim.step(s, cpuA.cpuInput(s, 0), cpuB.cpuInput(s, 1));
         if (t % 100 == 99) await shot('04_cpu_$t');

@@ -73,6 +73,11 @@ class FighterState {
   /// Rounds ganados.
   int rounds = 0;
 
+  /// Medidor de súper (0..[meterMax]): se llena pegando (y un poco
+  /// recibiendo); lleno, fuerte + especial juntos = súper.
+  int meter = 0;
+  static const int meterMax = 1000;
+
   /// Último rebote contra la pared (efecto).
   int wallFrame = -1000;
   int shieldHp = shieldMax;
@@ -162,6 +167,7 @@ class FighterState {
     hp = o.hp;
     comboDamage = o.comboDamage;
     rounds = o.rounds;
+    meter = o.meter;
     wallFrame = o.wallFrame;
     shieldHp = o.shieldHp;
     jumpsLeft = o.jumpsLeft;
@@ -204,7 +210,7 @@ class FighterState {
   /// Todos los campos que afectan la simulación, para el checksum.
   List<int> get hashFields => [
         x, y, vx, vy, lvx, lvy, facing, act.index, actFrame, timer, move,
-        hitMask, regrabGuard, pummeled ? 1 : 0, hp, comboDamage, rounds, shieldHp, jumpsLeft, grounded ? 1 : 0,
+        hitMask, regrabGuard, pummeled ? 1 : 0, hp, comboDamage, rounds, meter, shieldHp, jumpsLeft, grounded ? 1 : 0,
         airDashUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,

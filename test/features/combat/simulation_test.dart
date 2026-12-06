@@ -727,4 +727,37 @@ void main() {
     final sdi = moved([Btn.left, 0, Btn.left, 0]);
     expect(sdi, lessThan(still - 5));
   });
+
+  test('súper: con el medidor lleno, fuerte + especial congela y pega', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    a.x = 0;
+    d.x = 40 * fx;
+    a.meter = FighterState.meterMax;
+    final hp0 = d.hp;
+    sim.step(s, Btn.strong | Btn.special, 0);
+    expect(a.moveSlot, MoveSlot.superArt);
+    expect(a.meter, 0);
+    expect(d.hitlag, greaterThan(15));
+    run(sim, s, 50);
+    expect(hp0 - d.hp, greaterThan(150));
+  });
+
+  test('súper: sin medidor lleno sale el ataque normal', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0];
+    a.meter = FighterState.meterMax - 1;
+    sim.step(s, Btn.strong | Btn.special, 0);
+    expect(a.moveSlot, isNot(MoveSlot.superArt));
+  });
+
+  test('medidor: pegar lo carga', () {
+    final (sim, s) = newMatch();
+    s.fighters[0].x = 0;
+    s.fighters[1].x = 22 * fx;
+    sim.step(s, Btn.weak, 0);
+    run(sim, s, 20);
+    expect(s.fighters[0].meter, greaterThan(0));
+    expect(s.fighters[1].meter, greaterThan(0));
+  });
 }

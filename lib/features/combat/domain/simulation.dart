@@ -66,10 +66,11 @@ class Simulation {
       ..clock = rules.roundFrames;
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
-      final rounds = f.rounds;
+      final rounds = f.rounds, meter = f.meter;
       f
         ..copyFrom(FighterState())
         ..rounds = rounds
+        ..meter = meter
         ..x = (i == 0 ? -stage.spawnX : stage.spawnX) * fx
         ..facing = i == 0 ? 1 : -1;
     }
@@ -204,6 +205,13 @@ class Simulation {
     f.move = slot.index;
     f.hitMask = 0;
     if (m.oncePerAir && !f.grounded) f.sideSpecialUsed = true;
+    if (slot == MoveSlot.superArt) {
+      // Súper: gasta el medidor y congela al rival mientras dura el
+      // destello (pantalla oscura); el que la tira es intangible.
+      f.meter = 0;
+      final foe = s.fighters[1 - i];
+      if (foe.hitlag < superFreeze) foe.hitlag = superFreeze;
+    }
     _moveEvents(s, i, m);
   }
 
@@ -290,6 +298,17 @@ class Simulation {
           } else {
             _enter(f, m.helplessAfter ? Act.helpless : Act.air);
           }
+          return;
+        }
+        // Súper con margen: si el fuerte (o un aéreo) y el especial no
+        // cayeron en el mismo cuadro, el segundo botón en los primeros 3
+        // cuadros convierte el ataque en el súper.
+        if (f.actFrame <= 3 &&
+            m.slot != MoveSlot.superArt &&
+            f.meter >= FighterState.meterMax &&
+            (((m.slot.isStrong || m.isAerial) && _pressed(f, Btn.special)) ||
+                (m.slot.isSpecial && _pressed(f, Btn.strong)))) {
+          _startMove(s, i, MoveSlot.superArt);
           return;
         }
         // Jab encadenado: repetir el débil desde el cuadro 10.
@@ -464,6 +483,11 @@ class Simulation {
       _enter(f, Act.jumpSquat, wave ? wavedashSquat : 0);
       return true;
     }
+    if (_superReady(f)) {
+      f.buffer = 0;
+      _startMove(s, i, MoveSlot.superArt);
+      return true;
+    }
     if (_pressed(f, Btn.grab)) {
       f.buffer = 0;
       _startMove(s, i, MoveSlot.grab);
@@ -588,6 +612,15 @@ class Simulation {
     return MoveSlot.nair;
   }
 
+  /// Fuerte + especial juntos (en el búfer) con el medidor lleno.
+  bool _superReady(FighterState f) =>
+      f.meter >= FighterState.meterMax &&
+      _pressed(f, Btn.strong) &&
+      _pressed(f, Btn.special);
+
+  /// Cuadros de destello del súper (el rival queda congelado).
+  static const int superFreeze = 24;
+
   static bool _jumpCancels(MoveDef m) =>
       m.isAerial || m.slot == MoveSlot.utilt || m.slot == MoveSlot.ustrong;
 
@@ -614,6 +647,12 @@ class Simulation {
 
     if (_pressed(f, Btn.jump) && f.jumpsLeft > 0) {
       _doubleJump(s, i, input);
+      return true;
+    }
+    if (_superReady(f)) {
+      f.buffer = 0;
+      f.tumble = false;
+      _startMove(s, i, MoveSlot.superArt);
       return true;
     }
     if (_pressed(f, Btn.grab)) f.buffer &= ~Btn.grab; // sin agarre aéreo
@@ -877,11 +916,25 @@ class Simulation {
       // Gravedad de juggle: el golpeado en el aire cae más lento mientras
       // dura el hitstun (como en los juegos de pelea 2D), así los combos
       // de abajo hacia arriba salen aunque el movimiento normal pese.
+      // Combo aéreo (el que pega también está en el aire): el golpeado casi
+      // flota en el sitio mientras recibe golpe tras golpe.
       final juggled = f.act == Act.hitstun;
-      if (juggled) g = g * juggleGravityPct ~/ 100;
+      // Solo frena la caída: si sube, sube como siempre (no se escapa).
+      // Si el que pega hace caída rápida, el combo aéreo terminó.
+      final foe = s.fighters[1 - i];
+      final airCombo = juggled && !foe.grounded && !foe.fastFall && f.vy <= 0;
+      if (airCombo) {
+        g = g * airComboGravityPct ~/ 100;
+      } else if (juggled) {
+        g = g * juggleGravityPct ~/ 100;
+      }
       f.vy -= g;
       var maxFall = f.fastFall ? st.fastFall : st.maxFall;
-      if (juggled) maxFall = maxFall * juggleFallPct ~/ 100;
+      if (airCombo) {
+        maxFall = maxFall * airComboFallPct ~/ 100;
+      } else if (juggled) {
+        maxFall = maxFall * juggleFallPct ~/ 100;
+      }
       if (f.vy < -maxFall) f.vy = -maxFall;
     }
 
@@ -1287,6 +1340,9 @@ class Simulation {
   /// Gravedad y caída máxima del golpeado en hitstun (porcentaje).
   static const int juggleGravityPct = 75, juggleFallPct = 80;
 
+  /// Lo mismo cuando el que pega también está en el aire (combo aéreo).
+  static const int airComboGravityPct = 15, airComboFallPct = 35;
+
   /// Intangibilidad del tech en pared.
   static const int wallTechInvuln = 20;
 
@@ -1370,6 +1426,12 @@ class Simulation {
       if (a.actFrame < m.total - restWakeOnHit) a.actFrame = m.total - restWakeOnHit;
     }
     d.comboDamage += dmg;
+    // Medidor: el que pega gana lo que hizo de daño; el que recibe, la
+    // mitad. El súper no carga medidor.
+    if (h.projectile || a.moveSlot != MoveSlot.superArt) {
+      a.meter = math.min(FighterState.meterMax, a.meter + dmg);
+      d.meter = math.min(FighterState.meterMax, d.meter + dmg ~/ 2);
+    }
     d.hp -= dmg;
     if (d.hp <= 0) d.hp = rules.training ? FighterState.maxHp : 0;
     d.lastHitFrame = s.frame;

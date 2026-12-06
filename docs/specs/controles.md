@@ -45,6 +45,7 @@ teclado 2, XInput, y uno por nombre de mando genérico). Se guarda en
 | Agarre | RB | Z | O | Num 6 |
 | Dash (en el aire = esquiva) | LT, LB | L | U | — |
 | Mover | stick / cruceta | stick | WASD | flechas |
+| Súper (medidor lleno) | Y + B | Y + B | K + L | Num 2 + Num 3 |
 
 Stick derecho / stick C = fuerte direccional. El GameCube por Mayflash
 es un punto de partida (cada marca numera distinto).

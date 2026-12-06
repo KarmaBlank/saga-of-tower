@@ -201,6 +201,28 @@ Aterrizar durante un aéreo da su lag de aterrizaje, **salvo** que caiga
 en su ventana de autocancel (al principio o al final): ahí es lag normal
 (3). Con fast fall se busca llegar al suelo dentro de esa ventana.
 
+## 9.0 Medidor y súper
+
+- **Medidor** (`meter`, 0–1000, barra abajo de cada lado): el que pega
+  suma el daño que hizo; el que recibe, la mitad. Se mantiene entre
+  rounds. El súper no carga medidor.
+- **Súper «ASSAULT»**: con el medidor lleno, **fuerte + especial**
+  juntos (en el suelo o en el aire; si no salieron en el mismo cuadro,
+  el segundo botón en los primeros 3 cuadros del ataque lo convierte).
+  Gasta todo el medidor.
+  - Cuadros 1–24: **destello**. La pantalla se oscurece, un anillo se
+    cierra sobre el rival y el rival queda **congelado**. El que la tira es
+    intangible del cuadro 1 al 36.
+  - Cuadro 25: sale disparado hacia adelante (7,6 px/cuadro, sin
+    gravedad). La caja de golpe (radio 18) está activa del 25 al 36: 26 de
+    daño, ángulo 38°, empuje fuerte, +20 de hitstun.
+  - Total 60 cuadros.
+- **Combo aéreo**: si el que pega también está en el aire (y no hizo
+  caída rápida), el golpeado en hitstun que va cayendo cae con el **15 %**
+  de su gravedad (caída máxima 35 %). **Casi flota** mientras recibe
+  golpe tras golpe; subiendo sube normal. La cámara sube con ellos hasta
+  centrarlos.
+
 ## 9.1 Tabla de cuadros (competitivo)
 
 Cuánto tarda cada cosa (a 60 Hz). «Actuable» = primer cuadro en que se

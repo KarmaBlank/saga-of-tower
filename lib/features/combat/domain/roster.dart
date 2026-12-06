@@ -50,6 +50,29 @@ abstract final class Roster {
 
   /// Agarre y los 4 lanzamientos (los lanzamientos no chocan: su caja
   /// golpea al agarrado en el cuadro start). [power] escala el empuje.
+  /// Súper «ASSAULT» (igual para todos por ahora): destello de 24 cuadros
+  /// con el rival congelado y el que la tira intangible; después sale
+  /// disparado hacia adelante y el que toca sale volando lejos.
+  static const MoveDef superArt = MoveDef(
+    slot: MoveSlot.superArt,
+    name: 'ASSAULT (súper)',
+    total: 60,
+    intangibleFrom: 1,
+    intangibleTo: 36,
+    allowDrift: false,
+    gravityScale: 0,
+    landingLag: 10,
+    events: [
+      MoveEvent(1, MoveEventKind.setVelocity, vx: 0, vy: 0),
+      MoveEvent(25, MoveEventKind.setVelocity, vx: 7600, vy: 0),
+      MoveEvent(37, MoveEventKind.setVelocity, vx: 1200),
+    ],
+    hitboxes: [
+      HitboxDef(start: 25, end: 36, x: 14, y: 26, r: 18, damage: 260,
+          angle: 38, baseKb: 6200, growth: 30, hitstunBonus: 20),
+    ],
+  );
+
   static Map<MoveSlot, MoveDef> grabSet({required int grabRange, int power = 100}) => {
         MoveSlot.grab: MoveDef(slot: MoveSlot.grab, name: 'Agarre', total: 30,
             hitboxes: [
@@ -211,6 +234,7 @@ abstract final class Roster {
                 angle: 150, baseKb: 2200, growth: 20),
           ]),
       ...grabSet(grabRange: 18),
+        MoveSlot.superArt: superArt,
     },
   );
 
@@ -344,6 +368,7 @@ abstract final class Roster {
                 angle: 150, baseKb: 2100, growth: 18),
           ]),
       ...grabSet(grabRange: 16, power: 95),
+        MoveSlot.superArt: superArt,
     },
   );
 
@@ -485,6 +510,7 @@ abstract final class Roster {
                 angle: 150, baseKb: 2100, growth: 18),
           ]),
       ...grabSet(grabRange: 14, power: 90),
+        MoveSlot.superArt: superArt,
     },
   );
 }
