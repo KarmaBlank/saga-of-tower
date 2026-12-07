@@ -43,6 +43,18 @@ empezar, como en el jab reset). Se marca ✓ cada paso que
 pasos de movimiento cuentan al hacerlos con el rival todavía en el
 combo); si el combo se corta, vuelve a
 empezar. Al completarlo: «¡LOGRADO!» y se reinicia la posición.
+Los retos tienen **nivel**: **principiante** (cadenas cortas, juggles),
+**avanzado** y **experto** (combos largos de 8 a 10 pasos con cadena en el
+suelo, cancel en salto, series en el aire y remate). Avanzado y experto
+son **verdaderos**: el contador de combo nunca se corta (el seguimiento
+vuelve a empezar si se corta), probados contra DI neutro. Y siempre hay
+piedra, papel o tijera: cada reto experto tiene una prueba que exige que
+**algún DI lo saque del combo** (el DI hacia donde el atacante no lo
+esperaba). Se ordenan por nivel; el nivel sale en la lista y en la
+pausa. Cada reto puede decir contra quién sale (`against`); si no, los
+del personaje. La demostración salta **hacia el rival** (como una
+persona) y solo la corta un botón **nuevo** (el que se usó para elegirla
+en la pausa ya no la corta al instante).
 El entrenamiento abre en el reto 1; **1 / 2** (anterior / siguiente) o
 la pausa cambian de reto.
 **Demostración** (**3** / pausa): la PC hace el reto con el P1 para ver el

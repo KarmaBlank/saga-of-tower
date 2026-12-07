@@ -393,7 +393,7 @@ void main() {
     expect(d.y, greaterThan(0));
   });
 
-  test('sin cancels: un golpe conectado no se cancela en otro', () {
+  test('cadena en el suelo: un jab que conecta se cancela en un fuerte', () {
     final (sim, s) = newMatch();
     final a = s.fighters[0], d = s.fighters[1];
     a.x = 0;
@@ -403,7 +403,29 @@ void main() {
     expect(a.hitMask, isNot(0));
     sim.step(s, Btn.strong | Btn.right, 0);
     run(sim, s, 3);
-    expect(a.moveSlot, MoveSlot.jab);
+    expect(a.moveSlot, MoveSlot.fstrong);
+  });
+
+  test('cadena en el suelo: normal → especial sí, especial → normal no', () {
+    final (sim, s) = newMatch();
+    final a = s.fighters[0], d = s.fighters[1];
+    a.x = 0;
+    d.x = 26 * fx;
+    sim.step(s, Btn.weak | Btn.right, 0); // tilt adelante
+    var guard = 0;
+    while (a.hitMask == 0 && guard++ < 20) {
+      sim.step(s, Btn.right, 0);
+    }
+    sim.step(s, Btn.special | Btn.right, 0);
+    run(sim, s, 12, Btn.right); // pasa el congelamiento del impacto
+    expect(a.moveSlot, MoveSlot.sspecial);
+    guard = 0;
+    while (a.hitMask == 0 && guard++ < 30) {
+      sim.step(s, 0, 0);
+    }
+    sim.step(s, Btn.weak, 0);
+    run(sim, s, 12);
+    expect(a.moveSlot, MoveSlot.sspecial, reason: 'el especial no se cancela');
   });
 
   test('sin aéreo atrás: atrás + débil en el aire es el neutral', () {
@@ -644,7 +666,8 @@ void main() {
       run(sim, s, 4, Btn.shield);
       expect(f.act, Act.shield);
       sim.step(s, Btn.shield | btn, 0);
-      run(sim, s, 2, Btn.shield);
+      expect(f.act, Act.shieldDrop, reason: 'demora fuera del escudo');
+      run(sim, s, 6, Btn.shield);
       expect(f.act, Act.attack);
       expect(f.moveSlot, slot);
     }
@@ -773,9 +796,10 @@ void main() {
 
     // Sin tocar: no se mueve durante el congelamiento.
     final still = moved([0, 0, 0, 0]);
-    // Tres toques nuevos hacia arriba-izquierda alternando con neutro.
-    final sdi = moved([Btn.left, 0, Btn.left, 0]);
-    expect(sdi, lessThan(still - 5));
+    // Dos toques nuevos hacia afuera (lejos del que pega) alternando con
+    // neutro. Hacia el que pega lo frena su cuerpo.
+    final sdi = moved([Btn.right, 0, Btn.right, 0]);
+    expect(sdi, greaterThan(still + 5));
   });
 
   test('súper: con el medidor lleno, fuerte + especial congela y pega', () {

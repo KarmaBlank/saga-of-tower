@@ -283,7 +283,7 @@ abstract final class Roster {
     title: 'La que no toca el suelo',
     stats: const FighterStats(walk: 2300, dash: 5400, run: 4900,
         dashFrames: 10, gravity: 400, fullJump: 8000, shortHop: 5000,
-        doubleJump: 7800, airMax: 2800, airAccel: 250, weight: 85,
+        doubleJump: 7800, airMax: 2800, airAccel: 370, weight: 85,
         airDash: 5600, height: 48, width: 16, maxFall: 5600, fastFall: 8000),
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 14,
@@ -424,7 +424,7 @@ abstract final class Roster {
     title: 'La que canta y duerme',
     stats: const FighterStats(walk: 1500, dash: 3900, run: 3400,
         dashFrames: 12, gravity: 240, fullJump: 6600, shortHop: 4200,
-        doubleJump: 5600, airMax: 3000, airAccel: 300, airFriction: 60,
+        doubleJump: 5600, airMax: 3000, airAccel: 380, airFriction: 100,
         weight: 65, maxFall: 3200, fastFall: 5200, airDash: 4600,
         height: 40, width: 18, airJumps: 5),
     moves: {

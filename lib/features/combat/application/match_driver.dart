@@ -122,7 +122,11 @@ class LocalDriver extends MatchDriver {
     tracker?.reset();
     _placeForTrial();
     demo = TrialBot(t);
+    _demoAge = 0;
   }
+
+  int _prevP1 = 0;
+  int _demoAge = 0;
 
   void _placeForTrial() {
     restart();
@@ -166,12 +170,16 @@ class LocalDriver extends MatchDriver {
     if (frozen && _steps == 0) return;
     if (_steps > 0) _steps--;
     var p1 = hub.read(0);
+    final pressed = p1 & ~_prevP1 & Btn.buttons;
+    _prevP1 = p1;
     final bot = demo;
     if (bot != null) {
-      // Cualquier botón del jugador corta la demostración.
-      if (p1 & Btn.buttons != 0 && !bot.finished) {
+      // Un botón NUEVO del jugador corta la demostración (el que se usó
+      // para elegirla en la pausa sigue apretado al empezar: no cuenta).
+      if (pressed != 0 && _demoAge > 10 && !bot.finished) {
         demo = null;
       } else {
+        _demoAge++;
         p1 = bot.input(state, 0);
       }
     }

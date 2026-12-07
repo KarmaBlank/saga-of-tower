@@ -72,13 +72,13 @@ un escenario de prueba.)
 | Saltos | **2** (suelo + 1 en el aire; Pompa tiene 5 en el aire, `airJumps`). |
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
 | Mirada | **mira al rival** en el suelo (como un juego de pelea clásico). En el aire **mantiene la orientación del salto**: pasar por encima es un **cross-up** (el aéreo pega por detrás). **Al tocar el suelo se da vuelta al instante** hacia el rival (también durante el lag de aterrizaje), igual que en los juegos de pelea 2D; también con el doble salto, al levantarse y en el tech en el sitio. No hay aéreo atrás: atrás + ataque en el aire es el neutral |
-| Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque. **Inercia**: caminar y correr aceleran (0,26 px/cuadro²) y al revertir patina con la fricción del piso |
+| Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque. **Inercia**: caminar y correr aceleran (0,42 px/cuadro²) y al revertir patina con la fricción del piso |
 | Velocidades (Kael) | caminar 1,9 px/cuadro, dash 4,7, correr 4,2, fricción del piso 0,3. Brisa 2,3 / 5,4 / 4,9; Pompa 1,5 / 3,9 / 3,4 (punto medio entre la v0.3 y la v0.4.0, que se sentía demasiado rápida). Correr es claramente más rápido que caminar (antes parecía «caminar rápido») |
 | Backdash | stick al fondo hacia atrás: dash corto sin darse vuelta |
 | Dash dance | durante el dash, el stick al fondo hacia el otro lado arranca **al instante** un dash nuevo para ese lado (adelante / paso atrás), como en Melee |
 | Peso (Kael) | gravedad 0,42 px/cuadro², caída máx. 6,0 (rápida 8,4), salto 8,2 / corto 5,2 / doble 7,6. Salto completo ≈ 40 cuadros, corto ≈ 25. **Se cae más rápido de lo que se sube** (como en Melee y Rivals); antes caía a 4,2 y se sentía «globo» |
 | Esquiva / dash aéreo | **escudo + dirección** en el aire: dash intangible (cuadros 2-10) en esa de las 8 direcciones, sin gravedad. **Escudo solo**: esquiva en el sitio (intangible 3-18). **1 por salto** (entre las dos); se recupera al tocar suelo o recibir golpe. El botón de dash en el aire hace lo mismo (sin dirección: adelante) |
-| Control aéreo | **con peso**: acelera 0,21 px/cuadro² (máximo en ~14 cuadros) y frena 0,07 al soltar el stick (~40 cuadros); cambiar de dirección acelera ×1,5. Los aéreos se pueden mover mientras salen |
+| Control aéreo | **con peso**: acelera 0,32 px/cuadro² (máximo en ~8 cuadros) y frena 0,12 al soltar el stick (~20 cuadros); cambiar de dirección acelera ×1,8 (antes 0,21 / 0,07 / ×1,5: se sentía «tanque»). Brisa 0,37, Pompa 0,38. Los aéreos se pueden mover mientras salen |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
 | Wavedash | **salto + escudo + lado a la vez** (o escudo durante el jump squat): desliza por el piso hacia ese lado, intangible 8 cuadros, 10 de lag de aterrizaje. También a mano: saltar y escudo + diagonal abajo apenas despega (el resto del dash intangible sigue en el deslizamiento) |
 | Especial arriba | sube (antiaéreo / escape) y queda en **caída indefensa** hasta tocar suelo |
@@ -132,8 +132,21 @@ un juggle; abajo lo deja cerca para seguir en el suelo.
 
 ### 6.2 Cancels
 
-En el suelo un ataque no se cancela en otro (solo el jab se repite desde
-el cuadro 10). **En el aire, combos de juego de pelea 2D**:
+**En el suelo, cadena** (como en los juegos de pelea 2D): un golpe que
+**conectó** (golpe o escudo, hasta 12 cuadros después) se cancela en uno
+de **rango mayor**: jab → tilt (o ataque en carrera) → fuerte →
+especial. Normal → especial sí; especial → normal nunca. Cada golpe una
+vez por cadena; la cadena se reinicia cuando el golpe termina sin
+cancelar. El jab además se repite desde el cuadro 10. En escudo la
+cadena es presión, pero los fuertes y especiales quedan cortos de
+ventaja: el rival castiga fuera del escudo (§8).
+
+**Paso adelante**: los golpes de suelo empiezan con un impulso hacia
+adelante que la fricción frena (jab ~2 px, tilt adelante ~8, tilt abajo
+~3, fuerte adelante ~17; `groundLunge`). Una cadena empuja al rival hacia
+la pared (*carry*, como en Tekken) y el que pega no queda clavado.
+
+**En el aire, combos de juego de pelea 2D**:
 
 - **Cadena aérea**: un aéreo o especial que **conectó** (el rival está en
   hitstun o tumble, hasta **12 cuadros** después del golpe, contando el
@@ -202,8 +215,10 @@ sobre el rival en el aire.
   aéreo neutral, 16): si caés con el rival enganchado queda aturdido a tu
   lado → agarre, fuerte o jab reset.
 - **Counter**: golpear al rival mientras arranca su ataque (antes de su
-  primera caja de golpe) da **10 cuadros más de hitstun** y el cartel
-  COUNTER.
+  primera caja de golpe) da **10 cuadros más de hitstun**, un
+  congelamiento **12 cuadros más largo para los dos** (como en Guilty
+  Gear: se nota el golpe que cortó el ataque), el cartel **COUNTER**
+  grande y su sonido.
 - **Contador de combo**: del lado de quien pega, «N HITS» y el daño del
   combo.
 - **Lanzamiento abajo**: arrastra al rival por el piso hacia adelante
@@ -234,9 +249,12 @@ en su ventana de autocancel (al principio o al final): ahí es lag normal
 
 ## 9.0 Medidor y súper
 
-- **Medidor** (`meter`, 0–1000, barra abajo de cada lado): el que pega
-  suma el daño que hizo; el que recibe, la mitad. Se mantiene entre
-  rounds. El súper no carga medidor.
+- **Medidor** (`meter`, 0–1000): el que pega suma el daño que hizo; el
+  que recibe, la mitad. Se mantiene entre rounds. El súper no carga
+  medidor. **Barra** abajo de cada lado, grande (300 × 22), con
+  «SÚPER N %» y marcas de cuarto. Llena: «SÚPER LISTO», brillo que late
+  (~1 por segundo) y arriba un aviso que late con qué apretar:
+  «¡SÚPER! FUERTE + ESPECIAL (Y+B · K+L)».
 - **Súper «ASSAULT»**: con el medidor lleno, **fuerte + especial**
   juntos (en el suelo o en el aire; si no salieron en el mismo cuadro,
   el segundo botón en los primeros 3 cuadros del ataque lo convierte).
@@ -289,15 +307,29 @@ puede hacer otra cosa.
 | Pummel | 16 | — | — |
 | Especial abajo desde el suelo | jump squat 7 | — | sale en el aire |
 
-Fuera del escudo todo sale **sin** los 7 cuadros de soltarlo (agarre,
-salto, fuerte arriba, especial arriba): esa es la ventaja de defender.
+**Fuera del escudo (OoS)**, como el «out of block» de los juegos de pelea
+2D, cada opción tiene su demora (piedra, papel o tijera para el que
+defiende):
+
+| Opción OoS | Demora | Sale en | Riesgo |
+|---|---|---|---|
+| Salto → aéreo | 0 (jump squat 4) | ~4 + arranque del aéreo | aéreos flojos |
+| Especial arriba | 0 | su arranque (intangible al empezar) | queda indefenso si falla |
+| Fuerte arriba | 3 | 3 + su arranque | lento, castigable si falla |
+| Agarre | 4 | 4 + 6 | pierde contra el que se aleja |
+| Roll / esquiva | 0 | — | castigable al terminar |
+| Todo lo demás (jab, tilts, especiales) | soltar escudo 7 | 7 + arranque | el más lento |
+
+Un golpe es **seguro en escudo** si el aturdimiento de escudo
+(`2 + daño × 0,8`) cubre lo que le queda de animación menos la opción
+OoS más rápida del rival.
 
 ## 10. Personajes especiales
 
 ### 10.1 Pompa (la que canta y duerme)
 
 Liviana (peso 65), flotante a propósito (gravedad 0,24 px/cuadro², caída máx. 3,2 px/cuadro), **5 saltos en el
-aire** y el mejor control aéreo (0,30). Muy buena para presionar por aire,
+aire** y el mejor control aéreo (0,38). Muy buena para presionar por aire,
 mala para aguantar golpes.
 
 - **Nana** (especial arriba): canta alrededor (radio 24, cuadros 14-30).

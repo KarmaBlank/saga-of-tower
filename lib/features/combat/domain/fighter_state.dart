@@ -81,6 +81,14 @@ class FighterState {
   /// ya usados en la cadena actual. Cada uno una vez por cadena; se borra
   /// al tocar el suelo o cuando el combo termina.
   int chainUsed = 0;
+
+  /// Golpe que sale fuera del escudo tras su demora (índice de
+  /// `MoveSlot`), o -1.
+  int oosSlot = -1;
+
+  /// Cuadro del último cancel (cadena o salto) de este luchador: la vista
+  /// dibuja la estela azul del combo.
+  int cancelFrame = -1000;
   static const int meterMax = 1000;
 
   /// Último rebote contra la pared (efecto).
@@ -174,6 +182,8 @@ class FighterState {
     rounds = o.rounds;
     meter = o.meter;
     chainUsed = o.chainUsed;
+    oosSlot = o.oosSlot;
+    cancelFrame = o.cancelFrame;
     wallFrame = o.wallFrame;
     shieldHp = o.shieldHp;
     jumpsLeft = o.jumpsLeft;
@@ -216,7 +226,7 @@ class FighterState {
   /// Todos los campos que afectan la simulación, para el checksum.
   List<int> get hashFields => [
         x, y, vx, vy, lvx, lvy, facing, act.index, actFrame, timer, move,
-        hitMask, regrabGuard, pummeled ? 1 : 0, hp, comboDamage, rounds, meter, chainUsed, shieldHp, jumpsLeft, grounded ? 1 : 0,
+        hitMask, regrabGuard, pummeled ? 1 : 0, hp, comboDamage, rounds, meter, chainUsed, oosSlot, cancelFrame, shieldHp, jumpsLeft, grounded ? 1 : 0,
         airDashUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,

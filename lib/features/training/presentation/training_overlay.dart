@@ -5,6 +5,7 @@ import '../../combat/application/match_driver.dart';
 import '../../combat/domain/input.dart';
 import '../../combat/domain/move.dart';
 import '../../combat/domain/roster.dart';
+import '../domain/combo_trial.dart';
 import '../domain/dummy.dart';
 import '../domain/frame_data.dart';
 import '../domain/frame_meter.dart';
@@ -179,7 +180,13 @@ class TrainingOverlay extends StatelessWidget {
         Row(children: [
           Text('RETO /  ',
               style: Px.t(9, Px.dim)),
-          Expanded(child: Text(trial.name, style: Px.t(10, Px.gold))),
+          Expanded(
+                child: Text('${trial.level.label} · ${trial.name}',
+                    style: Px.t(10, switch (trial.level) {
+                      TrialLevel.principiante => Px.gold,
+                      TrialLevel.avanzado => const Color(0xFF6FD0FF),
+                      TrialLevel.experto => const Color(0xFFFF6A7A),
+                    }))),
           if (demo) Text('DEMOSTRACIÓN', style: Px.t(8, Px.red)),
         ]),
         const SizedBox(height: 6),

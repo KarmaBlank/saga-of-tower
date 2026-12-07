@@ -190,6 +190,7 @@ class Simulation {
     f.act = act;
     f.actFrame = 1;
     f.timer = timer;
+    f.oosSlot = -1;
     if (act != Act.attack) {
       f.move = -1;
       f.hitMask = 0;
@@ -212,8 +213,28 @@ class Simulation {
       final foe = s.fighters[1 - i];
       if (foe.hitlag < superFreeze) foe.hitlag = superFreeze;
     }
+    f.oosSlot = -1;
+    // Los golpes de suelo dan un paso adelante (como en Tekken): una
+    // cadena empuja al rival hacia la pared (carry) y no se pega en el
+    // sitio. La fricción del piso lo frena.
+    final lunge = groundLunge(slot);
+    if (f.grounded && lunge != 0) f.vx = f.facing * lunge;
     _moveEvents(s, i, m);
   }
+
+  /// Paso adelante al empezar un golpe de suelo (milésimas de px/cuadro):
+  /// con la fricción del piso, jab ~2 px, tilt adelante ~8, fuerte
+  /// adelante ~17.
+  static int groundLunge(MoveSlot s) => switch (s) {
+        MoveSlot.jab => 1200,
+        MoveSlot.ftilt => 2200,
+        MoveSlot.dtilt => 1400,
+        MoveSlot.utilt => 800,
+        MoveSlot.fstrong => 3200,
+        MoveSlot.ustrong => 1000,
+        MoveSlot.dstrong => 600,
+        _ => 0,
+      };
 
   // ==================================================================
   // Máquina de estados
@@ -293,6 +314,7 @@ class Simulation {
         final m = c.move(f.moveSlot!);
         if (f.actFrame > m.total) {
           if (f.grounded) {
+            f.chainUsed = 0; // terminó sin cancelar: cadena nueva
             _enter(f, Act.idle);
             _groundActions(s, i, input, false);
           } else {
@@ -321,10 +343,11 @@ class Simulation {
         // Cadena aérea (como en los juegos de pelea 2D): en el aire, un
         // aéreo o especial que CONECTÓ se cancela en otro aéreo o especial
         // que no se haya usado en esta cadena.
+        // Un aéreo fuerte (remate) solo se cancela en un especial.
         if (!f.grounded &&
             f.hitMask != 0 &&
             _chainable(m) &&
-            !m.slot.isStrongAerial) {
+            (!m.slot.isStrongAerial || _pressed(f, Btn.special))) {
           final foe = s.fighters[1 - i];
           // Ventana corta después del golpe: apretar más tarde (p. ej. un
           // tilt que querés al aterrizar) no encadena por accidente.
@@ -342,7 +365,42 @@ class Simulation {
                 _chainable(c.move(next)) &&
                 !(next == MoveSlot.sspecial && f.sideSpecialUsed)) {
               f.chainUsed |= 1 << m.slot.index;
+              f.cancelFrame = s.frame;
               _startMove(s, i, next);
+              return;
+            }
+          }
+        }
+        // Cadena en el suelo (como en los juegos de pelea 2D): un golpe
+        // que CONECTÓ (golpe o escudo) se cancela en uno de rango mayor:
+        // jab → tilt → fuerte → especial (normal → especial, nunca al
+        // revés). Cada uno una vez por cadena.
+        if (f.grounded && f.hitMask != 0 && _groundRank(m.slot) >= 0) {
+          final foe = s.fighters[1 - i];
+          if ((foe.act == Act.hitstun ||
+                  foe.act == Act.tumble ||
+                  foe.act == Act.shieldStun) &&
+              s.frame - foe.lastHitFrame <= chainWindow) {
+            MoveSlot? next;
+            if (_pressed(f, Btn.special)) {
+              next = _specialSlot(input);
+            } else if (_pressed(f, Btn.strong)) {
+              next = _strongSlot(input);
+            } else if (_pressed(f, Btn.weak)) {
+              next = _weakSlot(input, false);
+            }
+            if (next != null &&
+                _groundRank(next) > _groundRank(m.slot) &&
+                f.chainUsed & (1 << next.index) == 0 &&
+                !(next == MoveSlot.sspecial && f.sideSpecialUsed)) {
+              f.chainUsed |= 1 << m.slot.index;
+              f.cancelFrame = s.frame;
+              f.buffer = 0;
+              if (next == MoveSlot.dspecial && c.move(next).hopFromGround) {
+                _enter(f, Act.jumpSquat, autoStompSquat);
+              } else {
+                _startMove(s, i, next);
+              }
               return;
             }
           }
@@ -355,6 +413,7 @@ class Simulation {
           final hit = foe.act == Act.hitstun || foe.act == Act.tumble;
           if (hit && f.grounded) {
             f.buffer = 0;
+            f.cancelFrame = s.frame;
             _enter(f, Act.jumpSquat);
             return;
           }
@@ -362,6 +421,7 @@ class Simulation {
             // El primer salto en el aire reinicia la cadena (serie,
             // salto, serie); los siguientes no (Pompa no hace infinitos).
             if (f.jumpsLeft == c.stats.airJumps) f.chainUsed = 0;
+            f.cancelFrame = s.frame;
             _doubleJump(s, i, input);
             // Salto corto de persecución: no se pasa de largo del rival.
             if (f.vy > airComboJump) f.vy = airComboJump;
@@ -407,19 +467,23 @@ class Simulation {
           _shieldBreak(f);
           break;
         }
-        // Opciones fuera del escudo (OoS) sin soltarlo: saltar (y desde el
-        // salto, aéreo o wavedash), agarrar, fuerte arriba y especial
-        // arriba, como en Melee/Ultimate.
+        // Opciones fuera del escudo (OoS) sin soltarlo, cada una con su
+        // demora (como el «out of block» de los juegos de pelea 2D): saltar
+        // (y desde el salto, aéreo o wavedash) y especial arriba salen ya;
+        // el agarre tarda [oosGrabDelay] y el fuerte arriba
+        // [oosStrongDelay]. Todo lo demás: soltar el escudo (7).
         final dy = Btn.dy(input);
         if (_pressed(f, Btn.jump)) {
           f.buffer = 0;
           _enter(f, Act.jumpSquat);
         } else if (_pressed(f, Btn.grab)) {
           f.buffer = 0;
-          _startMove(s, i, MoveSlot.grab);
+          _enter(f, Act.shieldDrop, oosGrabDelay);
+          f.oosSlot = MoveSlot.grab.index;
         } else if (_pressed(f, Btn.strong) && dy > 0) {
           f.buffer = 0;
-          _startMove(s, i, MoveSlot.ustrong);
+          _enter(f, Act.shieldDrop, oosStrongDelay);
+          f.oosSlot = MoveSlot.ustrong.index;
         } else if (_pressed(f, Btn.special) && dy > 0) {
           f.buffer = 0;
           _startMove(s, i, MoveSlot.uspecial);
@@ -438,6 +502,12 @@ class Simulation {
       case Act.land:
       case Act.parried:
         if (f.act == Act.land && f.grounded) _faceFoe(s, i);
+        if (f.act == Act.shieldDrop &&
+            f.oosSlot >= 0 &&
+            f.actFrame > f.timer) {
+          _startMove(s, i, MoveSlot.values[f.oosSlot]);
+          break;
+        }
         f.vx = towardZero(f.vx, st.groundFriction);
         if (!f.grounded) _drift(f, st, input);
         if (f.actFrame > f.timer) {
@@ -623,6 +693,24 @@ class Simulation {
     return MoveSlot.jab;
   }
 
+  /// Rango en la cadena del suelo: jab 0, tilts y ataque en carrera 1,
+  /// fuertes 2, especiales 3; -1 = no encadena (agarres, súper, aéreos).
+  static int _groundRank(MoveSlot s) => switch (s) {
+        MoveSlot.jab => 0,
+        MoveSlot.ftilt ||
+        MoveSlot.utilt ||
+        MoveSlot.dtilt ||
+        MoveSlot.dashAttack =>
+          1,
+        MoveSlot.fstrong || MoveSlot.ustrong || MoveSlot.dstrong => 2,
+        MoveSlot.nspecial ||
+        MoveSlot.sspecial ||
+        MoveSlot.uspecial ||
+        MoveSlot.dspecial =>
+          3,
+        _ => -1,
+      };
+
   static MoveSlot _strongSlot(int input) {
     final dy = Btn.dy(input);
     if (dy > 0) return MoveSlot.ustrong;
@@ -756,7 +844,7 @@ class Simulation {
       if ((dx > 0 && f.vx < target) || (dx < 0 && f.vx > target)) {
         // Cambiar de dirección en el aire acelera x1,5: responde, pero
         // el impulso que traías pesa.
-        final turn = f.vx * dx < 0 ? 150 : 100;
+        final turn = f.vx * dx < 0 ? 180 : 100;
         f.vx += dx * st.airAccel * accelPct * turn ~/ 10000;
         if ((dx > 0 && f.vx > target) || (dx < 0 && f.vx < target)) {
           f.vx = target;
@@ -1355,7 +1443,7 @@ class Simulation {
   static const int autoStompSquat = 7;
 
   /// Aceleración al caminar/correr (milésimas de px por cuadro²).
-  static const int groundAccel = 260;
+  static const int groundAccel = 420;
 
   /// Acerca [v] a [target] como mucho [step].
   static int approach(int v, int target, int step) => v < target
@@ -1368,6 +1456,9 @@ class Simulation {
   /// Cuadros extra de hitstun de un counter (golpear en el arranque de
   /// un ataque del rival).
   static const int counterHitstun = 10;
+
+  /// Congelamiento extra de un counter (para los dos luchadores).
+  static const int counterHitlag = 12;
 
   /// SDI (Smash DI, como en Melee): durante el congelamiento del golpe,
   /// cada toque NUEVO del stick (dirección distinta a la del cuadro
@@ -1398,6 +1489,10 @@ class Simulation {
 
   /// Combo aéreo: cuánto del empuje se aplica (el rival queda cerca).
   static const int airComboKbPct = 55;
+
+  /// Demora fuera del escudo: agarre y fuerte arriba (el salto y el
+  /// especial arriba salen ya; lo demás espera a soltar el escudo, 7).
+  static const int oosGrabDelay = 4, oosStrongDelay = 3;
 
   /// Combo aéreo: velocidad hacia arriba que recibe el que pega al
   /// conectar (flota junto al rival, como en los juegos de pelea 2D).
@@ -1585,6 +1680,12 @@ class Simulation {
     _enter(d, Act.hitstun);
     d.hitlag = d.hp <= 0 ? 24 : lag;
     if (!h.projectile) a.hitlag = d.hitlag;
+    // Counter (como en Guilty Gear): congelamiento largo para los dos,
+    // se nota el golpe que cortó el ataque.
+    if (counter) {
+      d.hitlag += counterHitlag;
+      a.hitlag = d.hitlag;
+    }
   }
 
   /// Daño con escalado de combo: los 3 primeros golpes completos, luego

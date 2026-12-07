@@ -126,9 +126,28 @@ class ComboStep {
       };
 }
 
+/// Nivel de un reto. Avanzado y experto son combos largos y verdaderos
+/// (el contador nunca se corta), contra DI neutro: con el DI justo hacia
+/// donde el atacante no lo esperaba, el rival se escapa (piedra, papel o
+/// tijera).
+enum TrialLevel {
+  principiante('PRINCIPIANTE'),
+  avanzado('AVANZADO'),
+  experto('EXPERTO');
+
+  const TrialLevel(this.label);
+  final String label;
+}
+
 class ComboTrial {
-  const ComboTrial(this.name, this.tip, this.steps);
+  const ComboTrial(this.name, this.tip, this.steps,
+      {this.level = TrialLevel.principiante, this.against});
   final String name;
+  final TrialLevel level;
+
+  /// Contra qué muñecos sale (ids). `null` = los del personaje
+  /// ([ComboTrials.designedAgainst]).
+  final List<String>? against;
 
   /// Consejo de timing que se muestra arriba de la lista.
   final String tip;
@@ -141,7 +160,7 @@ abstract final class ComboTrials {
   static const Map<String, List<ComboTrial>> byCharacter = {
     'kael': [
       ComboTrial('Tilts y carrera',
-          'Sin cancels: cada golpe tiene que salir antes de que el rival se recupere. Después del tilt adelante, stick al fondo y débil.',
+          'Sin cancelar: cada golpe tiene que salir antes de que el rival se recupere. Después del tilt adelante, stick al fondo y débil.',
           [
             ComboStep(MoveSlot.dtilt, Btn.weak, StepDir.down),
             ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
@@ -177,7 +196,7 @@ abstract final class ComboTrials {
             ComboStep.dash(),
             ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
           ]),
-      ComboTrial('Chaingrab',
+      ComboTrial(level: TrialLevel.avanzado, 'Chaingrab',
           'Lanzá abajo y apenas te puedas mover, agarrá de nuevo sin moverte (queda aturdido ~11 cuadros). Hasta 3 agarres por combo; después aparece el candado. Contra rivales livianos: dash y agarre.',
           [
             ComboStep(MoveSlot.grab, Btn.grab),
@@ -188,7 +207,7 @@ abstract final class ComboTrials {
             ComboStep.pummel(),
             ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
           ]),
-      ComboTrial('Jab reset',
+      ComboTrial(level: TrialLevel.avanzado, 'Jab reset',
           'Si no tecnea y queda tirado, un jab lo obliga a levantarse sin protección: seguí el combo.',
           [
             ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
@@ -196,14 +215,34 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.jab, Btn.weak),
             ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
           ]),
-      ComboTrial('Serie, salto, serie',
-          'En el aire, cada aéreo que conecta se cancela en otro distinto. Saltá en medio para empezar otra serie y rematá con fuerte arriba.',
+      ComboTrial('Cadena básica',
+          'En el suelo un golpe que conecta se cancela en uno más fuerte: jab, débil adelante y especial adelante (normal → especial, nunca al revés).',
           [
-            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+          ]),
+      ComboTrial(level: TrialLevel.avanzado, 'Agarre y serie',
+          'Lanzá arriba, salto corto hacia él, neutral y arriba; salto otra vez (nueva serie), neutral y rematá con fuerte arriba.',
+          [
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
             ComboStep.shortHop(),
             ComboStep(MoveSlot.nair, Btn.weak),
             ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
+            ComboStep(MoveSlot.uairStrong, Btn.strong, StepDir.up),
+          ]),
+      ComboTrial(level: TrialLevel.experto, 'Diez golpes',
+          'Jab, débil arriba y cancelá en salto. En el aire: neutral, adelante, arriba; salto (serie nueva): neutral, arriba y arriba fuerte de remate. Mantené hacia él al saltar.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
             ComboStep(MoveSlot.fair, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
             ComboStep.shortHop(),
             ComboStep(MoveSlot.nair, Btn.weak),
             ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
@@ -228,7 +267,7 @@ abstract final class ComboTrials {
             ComboStep.dash(),
             ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
           ]),
-      ComboTrial('Agarre al aire',
+      ComboTrial(level: TrialLevel.avanzado, 'Agarre al aire',
           'Lanzá arriba, débil arriba para levantarlo más, salto corto y aéreo arriba (juggle: en el aire casi flota).',
           [
             ComboStep(MoveSlot.grab, Btn.grab),
@@ -237,7 +276,7 @@ abstract final class ComboTrials {
             ComboStep.shortHop(),
             ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
           ]),
-      ComboTrial('Salto corto y autocancel',
+      ComboTrial(level: TrialLevel.avanzado, 'Salto corto y autocancel',
           'Desde el lanzamiento arriba: salto corto, aéreo neutral, caída rápida y débil arriba al aterrizar.',
           [
             ComboStep(MoveSlot.grab, Btn.grab),
@@ -246,6 +285,25 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.nair, Btn.weak),
             ComboStep.fastFall(),
             ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+          ]),
+      ComboTrial('Cadena básica',
+          'Jab, débil adelante y especial adelante: cada golpe que conecta se cancela en uno más fuerte.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+          ]),
+      ComboTrial(level: TrialLevel.experto, 'Viento arriba',
+          'Lanzá arriba y perseguí: salto corto, neutral, arriba; salto (serie nueva), neutral y arriba fuerte de remate.',
+          [
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
+            ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
+            ComboStep(MoveSlot.uairStrong, Btn.strong, StepDir.up),
           ]),
     ],
     'pompa': [
@@ -258,17 +316,50 @@ abstract final class ComboTrials {
             ComboStep.shortHop(),
             ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
           ]),
-      ComboTrial('Nana y Descanso',
+      ComboTrial(level: TrialLevel.avanzado, 'Nana y Descanso',
           'Especial arriba (Nana) aturde: corre hasta quedar encima y Descanso (especial abajo) quita el 60 %. Si fallas, te quedas dormida.',
           [
             ComboStep(MoveSlot.uspecial, Btn.special, StepDir.up),
             ComboStep.dash(),
             ComboStep(MoveSlot.dspecial, Btn.special, StepDir.down),
           ]),
+      ComboTrial(level: TrialLevel.avanzado, against: ['kael'], 'Globo',
+          'Lanzá arriba, débil arriba y salto corto: neutral, arriba, adelante y arriba fuerte de remate.',
+          [
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
+            ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
+            ComboStep(MoveSlot.fair, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.uairStrong, Btn.strong, StepDir.up),
+          ]),
+      ComboTrial(level: TrialLevel.experto, against: ['kael'], 'Diez de Pompa',
+          'Con tus saltos: lanzá arriba, débil arriba, salto corto, neutral, arriba; salto, neutral, arriba y arriba fuerte.',
+          [
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
+            ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nair, Btn.weak),
+            ComboStep(MoveSlot.uair, Btn.weak, StepDir.up),
+            ComboStep(MoveSlot.uairStrong, Btn.strong, StepDir.up),
+          ]),
     ],
   };
-  static List<ComboTrial> of(String characterId) =>
-      byCharacter[characterId] ?? const [];
+
+  /// Retos del personaje ordenados por nivel (principiante primero).
+  static List<ComboTrial> of(String characterId) {
+    final list = [...?byCharacter[characterId]];
+    final sorted = <ComboTrial>[
+      for (final l in TrialLevel.values) ...list.where((t) => t.level == l),
+    ];
+    return sorted;
+  }
 
   /// Contra qué muñecos están pensados los retos de cada personaje (los
   /// combos dependen del peso y del tamaño del rival, como en cualquier
@@ -452,7 +543,9 @@ class TrialBot {
       StepKind.wait => 0,
       StepKind.dash => st.dir.bits(f.facing) | Btn.run,
       StepKind.fastFall => odd && f.vy <= 0 ? Btn.down : 0,
-      StepKind.shortHop => odd ? Btn.jump : 0,
+      // Salta hacia el rival (como haría una persona: adelante + salto).
+      StepKind.shortHop =>
+        StepDir.forward.bits(f.facing) | (odd ? Btn.jump : 0),
       // Un golpe de suelo se aprieta al tocar el piso (en el aire
       // encadenaría un aéreo).
       StepKind.attack when !f.grounded && f.y > 8 * fx && _groundMove(st.slot) => 0,

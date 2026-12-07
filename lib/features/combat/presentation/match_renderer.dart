@@ -68,6 +68,9 @@ class MatchRenderer {
   /// en que se dejó cada nube). Solo vista: si el rollback salta, se
   /// borra sola al envejecer.
   final List<List<(int, int, int)>> _trail = [[], []];
+
+  /// Cuadro del último destello de pantalla (limita la frecuencia).
+  int _lastFlash = -1000;
   ui.Image? _far, _near;
   final RenderOptions options = RenderOptions();
   int _viewFrame = 0;
@@ -205,13 +208,18 @@ class MatchRenderer {
     }
     _projectiles(c, s);
     _effects(c, s, sim);
-    // Golpe fuerte: destello blanco de pantalla en el primer cuadro.
+    // Golpe fuerte: destello suave de pantalla (accesibilidad: poco
+    // brillo y como mucho uno cada 20 cuadros, menos de 3 por segundo).
     for (final f in s.fighters) {
       final age = s.frame - f.lastHitFrame;
-      if (age >= 0 && age < 2 && f.lastHitDamage >= 120) {
-        c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-            _px(Color.fromRGBO(255, 255, 255, age == 0 ? 0.35 : 0.15)));
+      if (age < 0 || age >= 2 || f.lastHitDamage < 120) continue;
+      // Uno nuevo solo si el anterior fue hace 20 cuadros o más.
+      if (f.lastHitFrame != _lastFlash) {
+        if ((f.lastHitFrame - _lastFlash).abs() < 20) continue;
+        _lastFlash = f.lastHitFrame;
       }
+      c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          _px(Color.fromRGBO(255, 255, 255, age == 0 ? 0.14 : 0.06)));
     }
     if (options.showTrajectory) _trajectories(c, s, sim);
     if (options.showBoxes) _boxes(c, s, sim);
@@ -236,62 +244,39 @@ class MatchRenderer {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec);
     const w = _farW, h = _farH;
-    // Cielo en franjas con tramado (dither) entre cada una.
-    const bands = [
-      Color(0xFF2B1B4A), Color(0xFF45276A), Color(0xFF6B3480), //
-      Color(0xFF9C4589),
-      Color(0xFFCB5F7E),
-      Color(0xFFEA8A6B),
-      Color(0xFFF7B66B),
-    ];
-    const bandH = 34.0;
-    for (var b = 0; b < bands.length; b++) {
-      c.drawRect(Rect.fromLTWH(0, b * bandH, w, bandH), _px(bands[b]));
-      if (b + 1 < bands.length) {
-        final pts = <Offset>[];
-        final y0 = (b + 1) * bandH - 4;
-        for (var y = 0; y < 4; y++) {
-          for (var x = (y & 1); x < w; x += y < 2 ? 4 : 2) {
-            pts.add(Offset(x + 0.5, y0 + y + 0.5));
-          }
-        }
-        c.drawPoints(
-          ui.PointMode.points,
-          pts,
-          _px(bands[b + 1])..strokeWidth = 1,
-        );
-      }
-    }
-    c.drawRect(Rect.fromLTWH(0, bands.length * bandH, w, h), _px(bands.last));
-    // Sol.
-    c.drawCircle(const Offset(380, 190), 30, _px(const Color(0xFFFFD98A)));
-    c.drawCircle(const Offset(380, 190), 23, _px(const Color(0xFFFFEDB8)));
-    // Torres lejanas (siluetas con ventanas).
+    // Fondo accesible: colores apagados, fríos y de poco contraste entre
+    // sí, para que los luchadores (saturados, naranja y azul) se lean
+    // siempre encima (contraste ≥ 3:1). Sin franjas ni tramados que
+    // vibren y sin naranjas ni azules fuertes que se confundan con ellos.
+    final sky = Paint()
+      ..shader = ui.Gradient.linear(const Offset(0, 0), const Offset(0, h), const [
+        Color(0xFF1B1F2C),
+        Color(0xFF262B3B),
+        Color(0xFF353A4C),
+      ], const [0, 0.55, 1]);
+    c.drawRect(const Rect.fromLTWH(0, 0, w, h), sky);
+    // Luna pálida y chica (sin halo fuerte).
+    c.drawCircle(const Offset(400, 70), 14, _px(const Color(0xFF8E93A6)));
+    c.drawCircle(const Offset(404, 67), 11, _px(const Color(0xFF9EA3B5)));
+    // Torres lejanas: apenas más claras que el cielo, ventanas tenues.
     final rnd = math.Random(4);
     for (var i = 0; i < 14; i++) {
       final tw = 16.0 + rnd.nextInt(22);
       final x = i * 42.0 + rnd.nextInt(18) - 9;
-      final th = 50.0 + rnd.nextInt(110);
+      final th = 40.0 + rnd.nextInt(80);
       final top = h - 30 - th;
-      c.drawRect(
-        Rect.fromLTWH(x, top, tw, th + 30),
-        _px(const Color(0xFF3A2350)),
-      );
-      c.drawRect(
-        Rect.fromLTWH(x + tw / 2 - 3, top - 8, 6, 8),
-        _px(const Color(0xFF3A2350)),
-      );
+      const tower = Color(0xFF2C3142);
+      c.drawRect(Rect.fromLTWH(x, top, tw, th + 30), _px(tower));
+      c.drawRect(Rect.fromLTWH(x + tw / 2 - 3, top - 8, 6, 8), _px(tower));
       for (var wy = top + 6; wy < h - 30; wy += 12) {
-        if (rnd.nextInt(3) == 0) {
-          c.drawRect(
-            Rect.fromLTWH(x + 4, wy, 3, 4),
-            _px(const Color(0xFFF7C96B)),
-          );
+        if (rnd.nextInt(4) == 0) {
+          c.drawRect(Rect.fromLTWH(x + 4, wy, 3, 4),
+              _px(const Color(0xFF5A5A58)));
         }
       }
     }
-    // Neblina baja.
-    c.drawRect(Rect.fromLTWH(0, h - 40, w, 40), _px(const Color(0x664A2A60)));
+    // Neblina baja (une las torres con el piso, sin cortes duros).
+    c.drawRect(Rect.fromLTWH(0, h - 46, w, 46), _px(const Color(0x55353A4C)));
     final pic = rec.endRecording();
     final img = pic.toImageSync(w.toInt(), h.toInt());
     pic.dispose();
@@ -307,8 +292,8 @@ class MatchRenderer {
     const w = _nearHalfW * 2, h = _nearTop + _nearFloor;
     const top = _nearTop;
     final wl = _nearHalfW + st.wallLeft, wr = _nearHalfW + st.wallRight;
-    c.drawRect(const Rect.fromLTRB(0, top, w, h), _px(const Color(0xFF5E5266)));
-    final mortar = _px(const Color(0xFF443A4C));
+    c.drawRect(const Rect.fromLTRB(0, top, w, h), _px(const Color(0xFF3E4150)));
+    final mortar = _px(const Color(0xFF363845));
     for (var row = 0; top + 4 + row * 10.0 < h; row++) {
       final y = top + 4 + row * 10.0;
       c.drawRect(Rect.fromLTRB(0, y, w, y + 1), mortar);
@@ -319,20 +304,20 @@ class MatchRenderer {
     // Borde iluminado del piso.
     c.drawRect(
       const Rect.fromLTRB(0, top - 1, w, top + 3),
-      _px(const Color(0xFF8C7E96)),
+      _px(const Color(0xFF5C6072)),
     );
     c.drawRect(
       const Rect.fromLTRB(0, top - 2, w, top - 1),
-      _px(const Color(0xFFCDBFD6)),
+      _px(const Color(0xFF8A8FA2)),
     );
     // Paredes: columnas de la Torre a cada lado (los límites de la arena).
     for (final (x0, x1, lit) in [(0.0, wl, wl - 3), (wr, w, wr)]) {
-      c.drawRect(Rect.fromLTRB(x0, 0, x1, top), _px(const Color(0xFF4A3F55)));
+      c.drawRect(Rect.fromLTRB(x0, 0, x1, top), _px(const Color(0xFF30333F)));
       for (var y = 6.0; y < top; y += 14) {
         c.drawRect(Rect.fromLTRB(x0, y, x1, y + 1), mortar);
       }
       // Cara iluminada que mira a la arena.
-      c.drawRect(Rect.fromLTWH(lit, 0, 3, top), _px(const Color(0xFF8C7E96)));
+      c.drawRect(Rect.fromLTWH(lit, 0, 3, top), _px(const Color(0xFF5C6072)));
     }
     final pic = rec.endRecording();
     final img = pic.toImageSync(w.toInt(), h.toInt());
@@ -342,7 +327,7 @@ class MatchRenderer {
 
   void _clouds(Canvas c, double camX) {
     final t = _viewFrame * 0.08 - camX * 0.3;
-    final paint = _px(const Color(0x55FFE6D0));
+    final paint = _px(const Color(0x1FC8CCDA));
     for (var i = 0; i < 5; i++) {
       final x = ((i * 157 + t * (0.5 + i * 0.15)) % 500) - 60;
       final y = 18.0 + i * 15 + _camY * 0.3;
@@ -445,6 +430,27 @@ class MatchRenderer {
         }
         c.drawCircle(g[Skeleton.head], 7 * scale,
             _px(pal.light.withValues(alpha: 0.38 - k * 0.1)));
+      }
+    }
+    // Cancel (cadena o salto): estela azul mientras dura el golpe
+    // cancelado; se lee «estoy en combo».
+    final sinceCancel = s.frame - f.cancelFrame;
+    final cancelled = !intang &&
+        sinceCancel < 40 &&
+        sinceCancel <= f.actFrame + 1 &&
+        (f.act == Act.attack || f.act == Act.jumpSquat || f.act == Act.air);
+    if (cancelled) {
+      const blue = Color(0xFF3FA2FF);
+      final fade = 1 - sinceCancel / 40;
+      for (var k = anim.history.length - 1; k >= 0; k--) {
+        final g = anim.history[k].points;
+        final a = (0.55 - k * 0.12) * fade;
+        if (a <= 0) continue;
+        final ghost = _limb(blue.withValues(alpha: a), 7 * scale);
+        for (final (p0, p1) in _bones) {
+          c.drawLine(g[p0], g[p1], ghost);
+        }
+        c.drawCircle(g[Skeleton.head], 8 * scale, _px(blue.withValues(alpha: a)));
       }
     }
     anim.remember(sk, _viewFrame);
@@ -936,33 +942,89 @@ class MatchRenderer {
               _line(const Color(0x88FFFFFF), 1));
         }
       }
-      final dust = _px(const Color(0xAAC4C8E4));
       // Rebote contra la pared: polvo y grietas de luz en la pared.
       final wAge = s.frame - f.wallFrame;
-      if (wAge >= 0 && wAge < 14) {
+      final techOk = s.frame - f.techFrame < 30;
+      if (wAge >= 0 && wAge < 24 && !techOk) {
+        // Golpe contra la pared (sin tech): onda aplastada sobre la
+        // pared, grietas, cascotes y polvo.
         final st = sim.stage;
         final wx = toScreen((f.x > 0 ? st.wallRight : st.wallLeft) * fx, 0).dx;
         final cy = toScreen(f.x, f.y + 24 * fx).dy;
-        final col = Color.fromRGBO(255, 240, 200, 1 - wAge / 14);
-        for (var k = -2; k <= 2; k++) {
-          final len = 6 + wAge * 1.2 - k.abs() * 2;
-          final dir = f.x > 0 ? -1.0 : 1.0;
-          c.drawLine(
-            Offset(wx, cy + k * 6),
-            Offset(wx + dir * len, cy + k * 8),
-            _line(col, 1),
-          );
+        final dir = f.x > 0 ? -1.0 : 1.0;
+        final k = wAge / 24;
+        final a = 1 - k;
+        c.drawOval(
+            Rect.fromCenter(
+                center: Offset(wx + dir * 2, cy),
+                width: 10 + k * 18,
+                height: 26 + k * 60),
+            _line(Color.fromRGBO(255, 240, 200, a), 3));
+        for (var j = -3; j <= 3; j++) {
+          final len = 10 + wAge * 1.6 - j.abs() * 3;
+          c.drawLine(Offset(wx, cy + j * 7),
+              Offset(wx + dir * len, cy + j * 11), _line(Color.fromRGBO(255, 250, 230, a), 2));
+        }
+        // Grietas en la pared (zigzag fijo por golpe).
+        final seed = f.wallFrame * 7;
+        for (var j = 0; j < 4; j++) {
+          var p = Offset(wx, cy);
+          for (var q = 0; q < 4; q++) {
+            final n = Offset(-dir * 0.0, (j - 1.5) * 9 + ((seed + j * 5 + q * 3) % 7 - 3) * 2.0);
+            final np = p + n * 0.5 + Offset(0, (j - 1.5) * 4);
+            c.drawLine(p, np, _line(Color.fromRGBO(30, 20, 40, a), 2));
+            p = np;
+          }
+        }
+        for (var j = 0; j < 6; j++) {
+          final ang = (j / 6 - 0.5) * 2.2;
+          final sp = 1.5 + (seed + j) % 3;
+          final pos = Offset(wx + dir * (wAge * sp * math.cos(ang)),
+              cy + wAge * sp * math.sin(ang) + 0.08 * wAge * wAge);
+          c.drawRect(Rect.fromCenter(center: pos, width: 3, height: 3),
+              _px(Color.fromRGBO(200, 196, 220, a)));
         }
       }
-      if ((f.act == Act.knockdown || f.act == Act.ko) && f.actFrame < 10) {
-        c.drawRect(
-          Rect.fromCenter(
-            center: base + Offset(0, -2),
-            width: 30.0 - f.actFrame,
-            height: 4,
-          ),
-          dust,
-        );
+      if ((f.act == Act.knockdown || f.act == Act.ko) && f.actFrame < 30) {
+        // Tech fallado: cae aplastado. Onda en el piso, polvo a los dos
+        // lados, cascotes y el cartel «SIN TECH».
+        final t = f.actFrame.toDouble();
+        final k = t / 30;
+        final a = 1 - k;
+        c.drawOval(
+            Rect.fromCenter(
+                center: base + const Offset(0, -1),
+                width: 24 + t * 4,
+                height: 5 + t * 0.6),
+            _line(Color.fromRGBO(255, 244, 214, a), 3));
+        for (final side in [-1.0, 1.0]) {
+          for (var j = 0; j < 3; j++) {
+            final d = 8 + t * (1.6 + j * 0.5);
+            c.drawCircle(base + Offset(side * d, -3 - j * 2 - t * 0.2),
+                3 + t * 0.35 + j, _px(Color.fromRGBO(196, 200, 228, 0.7 * a)));
+          }
+          for (var j = 0; j < 3; j++) {
+            final vx = side * (1.2 + j * 0.8), vy = -3.0 - j;
+            c.drawRect(
+                Rect.fromCenter(
+                    center: base + Offset(vx * t, vy * t + 0.22 * t * t),
+                    width: 3,
+                    height: 3),
+                _px(Color.fromRGBO(150, 140, 170, a)));
+          }
+        }
+        if (f.act == Act.knockdown) {
+          final tp = TextPainter(
+            text: TextSpan(
+                text: 'SIN TECH',
+                style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: Color.fromRGBO(255, 210, 90, a))),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          tp.paint(c, base + Offset(-tp.width / 2, -44 - t * 0.5));
+        }
       }
     }
   }

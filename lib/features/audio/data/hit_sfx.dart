@@ -30,6 +30,13 @@ class HitSfx {
       _heavy = _load(_hit(1.0));
       _block = _load(_tink(1300, 0.06));
       _parry = _load(_chime());
+      _counter = _load(_wav(_counterClang(), 0.85));
+      for (var w = 0; w < 3; w++) {
+        _combo[w] = [
+          for (var lvl = 0; lvl < comboLevels; lvl++)
+            _load(_wav(_mix(_hitRaw(w / 2), _pim(lvl)), 0.85)),
+        ];
+      }
     } catch (_) {
       _play = null; // sin audio: el juego sigue igual
     }
@@ -38,7 +45,12 @@ class HitSfx {
   static final HitSfx instance = HitSfx._();
 
   _PlaySound? _play;
-  Pointer<Uint8>? _light, _medium, _heavy, _block, _parry;
+  Pointer<Uint8>? _light, _medium, _heavy, _block, _parry, _counter;
+
+  /// Golpe + «pim» que sube medio tono con cada golpe del combo (como en
+  /// Killer Instinct): [peso][nivel].
+  final List<List<Pointer<Uint8>>> _combo = [[], [], []];
+  static const int comboLevels = 14;
   final List<int> _seenHit = [-1000, -1000];
   final List<int> _seenParry = [-1000, -1000];
 
@@ -58,13 +70,16 @@ class HitSfx {
       if (f.lastHitFrame != _seenHit[i] && s.frame - f.lastHitFrame < 4) {
         _seenHit[i] = f.lastHitFrame;
         final d = f.lastHitDamage;
-        _fire(d == 0
-            ? _block
-            : d >= 120
-                ? _heavy
-                : d >= 60
-                    ? _medium
-                    : _light);
+        final w = d >= 120 ? 2 : (d >= 60 ? 1 : 0);
+        if (d == 0) {
+          _fire(_block);
+        } else if (f.counterFrame == f.lastHitFrame) {
+          _fire(_counter);
+        } else if (f.combo >= 2 && _combo[w].isNotEmpty) {
+          _fire(_combo[w][(f.combo - 2).clamp(0, comboLevels - 1)]);
+        } else {
+          _fire(w == 2 ? _heavy : (w == 1 ? _medium : _light));
+        }
       }
     }
   }
@@ -86,7 +101,9 @@ class HitSfx {
 
   /// Golpe: chasquido de ruido + «thump» grave que baja de tono. [w] de
   /// 0 (flojo, seco y agudo) a 1 (fuerte, largo y grave).
-  static Uint8List _hit(double w) {
+  static Uint8List _hit(double w) => _wav(_hitRaw(w), 0.85);
+
+  static Float64List _hitRaw(double w) {
     final len = (_rate * (0.09 + 0.16 * w)).round();
     final out = Float64List(len);
     final rnd = math.Random(7);
@@ -107,7 +124,48 @@ class HitSfx {
       v = _soft(v * (1.2 + w)); // un poco de saturación: «crunch»
       out[n] = v * (1 - k * k);
     }
-    return _wav(out, 0.85);
+    return out;
+  }
+
+  /// «Pim» brillante del combo: nota que sube un semitono por nivel.
+  static Float64List _pim(int level) {
+    final f = 1046.5 * math.pow(2, level / 12); // do6 hacia arriba
+    final len = (_rate * 0.16).round();
+    final out = Float64List(len);
+    for (var n = 0; n < len; n++) {
+      final t = n / _rate;
+      out[n] = (math.sin(2 * math.pi * f * t) +
+              0.35 * math.sin(2 * math.pi * f * 2 * t)) *
+          math.exp(-t * 22) *
+          0.45;
+    }
+    return out;
+  }
+
+  /// Suma dos sonidos (el largo manda) con un poco de compresión.
+  static Float64List _mix(Float64List a, Float64List b) {
+    final out = Float64List(math.max(a.length, b.length));
+    for (var n = 0; n < out.length; n++) {
+      final v = (n < a.length ? a[n] : 0.0) + (n < b.length ? b[n] : 0.0);
+      out[n] = _soft(v * 1.1);
+    }
+    return out;
+  }
+
+  /// Counter: golpe pesado + campanazo metálico grave y largo.
+  static Float64List _counterClang() {
+    final hit = _hitRaw(1);
+    final len = (_rate * 0.45).round();
+    final bell = Float64List(len);
+    for (var n = 0; n < len; n++) {
+      final t = n / _rate;
+      bell[n] = (math.sin(2 * math.pi * 520 * t) +
+              0.6 * math.sin(2 * math.pi * 1310 * t) +
+              0.3 * math.sin(2 * math.pi * 2090 * t)) *
+          math.exp(-t * 7) *
+          0.4;
+    }
+    return _mix(hit, bell);
   }
 
   /// Bloqueo en escudo: «tink» metálico corto.

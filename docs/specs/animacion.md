@@ -116,7 +116,31 @@ duerme el Descanso.
   en hitstun o tumble, deja una nube cada 3 cuadros que sube y se
   desvanece en 24.
 - **Sonido** (ver `audio.md`).
+- **Estela de cancel**: mientras dura un golpe que salió cancelando otro
+  (cadena, salto de persecución) el luchador deja fantasmas **azules**:
+  se lee «estoy en combo». Sale de `cancelFrame`.
+- **COUNTER**: cartel enorme rojo en cursiva con borde blanco que entra
+  grande, se asienta y se desvanece (~1 s), del lado de quien pega.
+- **Tech fallado**: cae **aplastado** (brazos y piernas abiertos), rebota
+  un poco y queda tirado; onda en el piso, polvo a los dos lados,
+  cascotes y el cartel «SIN TECH». Con tech se ve como siempre (chispas
+  a los lados).
+- **Golpe contra la pared** (sin tech): onda aplastada sobre la pared,
+  grietas, rayos y cascotes.
+
 Todo derivado del estado (no hay partículas que guardar).
+
+## 4.1 Fondo y accesibilidad
+
+- El fondo usa colores **apagados y fríos** (azul pizarra), con poco
+  contraste entre sí y sin franjas ni tramados que vibren: los
+  luchadores (naranja y azul saturados) se leen encima con contraste
+  ≥ 3:1. Nada de naranjas ni azules fuertes en el fondo.
+- Luna chica y pálida; torres apenas más claras que el cielo; ventanas
+  tenues; nubes casi transparentes.
+- **Destello de pantalla** en golpes fuertes: suave (14 % el primer
+  cuadro, 6 % el segundo) y como mucho uno cada 20 cuadros (menos de 3
+  por segundo, la guía contra crisis por fotosensibilidad).
 
 ## 5. Cámara
 

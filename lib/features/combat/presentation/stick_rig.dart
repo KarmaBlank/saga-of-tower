@@ -477,9 +477,23 @@ class StickAnimator {
             footF: const Offset(4, 0), footB: const Offset(-6, 0));
       case Act.knockdown:
       case Act.ko:
-        return const Pose(hipY: 4, lean: -1.5, handF: Offset(-8, 8),
+        const lying = Pose(hipY: 4, lean: -1.5, handF: Offset(-8, 8),
             handB: Offset(-12, 4), footF: Offset(22, 2), footB: Offset(18, 4),
             headTilt: 0.3);
+        // Tech fallado: se aplasta contra el piso (brazos y piernas
+        // abiertos), rebota un poco y queda tirado.
+        const splat = Pose(hipY: 2, lean: -1.62, headTilt: 0.5,
+            handF: Offset(-4, 14), handB: Offset(-14, -2),
+            footF: Offset(24, 4), footB: Offset(20, -4));
+        final t = f.actFrame.toDouble();
+        if (t < 4) return splat;
+        if (t < 14) {
+          final k = (t - 4) / 10;
+          final hop = math.sin(k * math.pi) * 6;
+          return Pose.lerp(splat, lying, _easeInOut(k))
+              .copyWith(hipY: 2 + hop + k * 2);
+        }
+        return lying;
       case Act.getup:
         return Pose.lerp(
             const Pose(hipY: 6, lean: -1.3, footF: Offset(16, 2),

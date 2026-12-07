@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -272,7 +273,7 @@ class _MatchScreenState extends State<MatchScreen> {
         MenuItem('Reto de combo',
             value: t.trial == null
                 ? 'Ninguno'
-                : '${t.trialIndex + 1}/${t.trials.length} ${t.trial!.name}',
+                : '${t.trialIndex + 1}/${t.trials.length} ${t.trial!.level.label} · ${t.trial!.name}',
             onLeft: () => t.cycleTrial(-1),
             onRight: () => t.cycleTrial(1)),
         MenuItem('Ver demostración del reto', onSelect: () {
@@ -450,12 +451,13 @@ class _Hud extends StatelessWidget {
     final foe = s.fighters[1 - i];
     final sinceHit = s.frame - foe.lastHitFrame;
     final combo = foe.combo >= 2 && sinceHit < 70 && foe.lastHitDamage > 0;
-    final counter = s.frame - foe.counterFrame < 45;
+    final sinceCounter = s.frame - foe.counterFrame;
+    final counter = sinceCounter < 70;
     final callouts = <Widget>[
       if (combo) _HitsCounter(hits: foe.combo, pop: sinceHit < 4, right: right),
       if (combo)
         Text('${foe.comboDamage ~/ 10} de daño', style: Px.t(9, Px.text)),
-      if (counter) Text('COUNTER', style: Px.t(16, Px.red)),
+      if (counter) _CounterBanner(age: sinceCounter),
     ];
     return Transform.translate(
       offset: Offset(shake, 0),
@@ -535,6 +537,37 @@ class _HealthBarPainter extends CustomPainter {
   bool shouldRepaint(_HealthBarPainter old) => true;
 }
 
+/// Cartel de counter estilo Guilty Gear: «COUNTER» enorme en rojo, en
+/// cursiva y con borde, que entra grande, se asienta y se desvanece.
+class _CounterBanner extends StatelessWidget {
+  const _CounterBanner({required this.age});
+  final int age;
+
+  static const _outline = [
+    Shadow(color: Color(0xFFFFFFFF), offset: Offset(2, 0)),
+    Shadow(color: Color(0xFFFFFFFF), offset: Offset(-2, 0)),
+    Shadow(color: Color(0xFFFFFFFF), offset: Offset(0, 2)),
+    Shadow(color: Color(0xFFFFFFFF), offset: Offset(0, -2)),
+    Shadow(color: Color(0xFF3A0008), offset: Offset(4, 4)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final pop = age < 6 ? 1.6 - age * 0.1 : 1.0;
+    final fade = age < 55 ? 1.0 : (1 - (age - 55) / 15).clamp(0.0, 1.0);
+    return Opacity(
+      opacity: fade,
+      child: Transform(
+        transform: Matrix4.skewX(-0.25)..scaleByDouble(pop, pop, 1, 1),
+        alignment: Alignment.center,
+        child: Text('COUNTER',
+            style: Px.t(30, const Color(0xFFFF2A3C))
+                .copyWith(shadows: _outline, height: 1)),
+      ),
+    );
+  }
+}
+
 /// Contador de combo estilo pelea 2D: número grande blanco en cursiva con
 /// borde oscuro y «HITS» chico al lado; salta un poco en cada golpe.
 class _HitsCounter extends StatelessWidget {
@@ -588,44 +621,97 @@ class _MeterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = driver.state;
     final f = s.fighters[i];
-    final k = f.meter / FighterState.meterMax;
+    final k = (f.meter / FighterState.meterMax).clamp(0.0, 1.0);
     final full = f.meter >= FighterState.meterMax;
-    final blink = full && (s.frame ~/ 8).isEven;
-    const w = 150.0, h = 12.0;
+    // Latido (~1 por segundo) cuando está lleno.
+    final beat = full ? (0.5 + 0.5 * math.sin(s.frame * 0.105)) : 0.0;
+    const w = 300.0, h = 22.0;
     final right = i == 1;
-    return SizedBox(
+    final bar = SizedBox(
       width: w,
       height: h,
       child: Stack(children: [
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xCC0A1030),
-            border: Border.all(color: const Color(0xFF000000), width: 2),
+            color: const Color(0xE00A1030),
+            border: Border.all(
+                color: full
+                    ? Color.lerp(const Color(0xFF5FD0FF), const Color(0xFFFFFFFF), beat)!
+                    : const Color(0xFF000000),
+                width: 3),
+            boxShadow: full
+                ? [
+                    BoxShadow(
+                        color: const Color(0xFF3FA2FF).withValues(alpha: 0.35 + 0.45 * beat),
+                        blurRadius: 10 + 10 * beat,
+                        spreadRadius: 1 + 3 * beat),
+                  ]
+                : null,
           ),
         ),
         Align(
           alignment: right ? Alignment.centerRight : Alignment.centerLeft,
           child: FractionallySizedBox(
-            widthFactor: k.clamp(0.0, 1.0),
+            widthFactor: k,
             heightFactor: 1,
             child: Container(
-              margin: const EdgeInsets.all(2),
+              margin: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: full
-                    ? [const Color(0xFF2A7BFF), blink ? const Color(0xFFBFF4FF) : const Color(0xFF5FD0FF)]
+                    ? [const Color(0xFF2A7BFF), Color.lerp(const Color(0xFF5FD0FF), const Color(0xFFE8FBFF), beat)!]
                     : [const Color(0xFF1E3E9E), const Color(0xFF2A7BFF)]),
               ),
             ),
           ),
         ),
+        // Marcas de cuarto.
+        for (final q in [0.25, 0.5, 0.75])
+          Positioned(
+            left: w * q - 1,
+            top: 3,
+            bottom: 3,
+            child: Container(width: 2, color: const Color(0x66000000)),
+          ),
         Positioned(
-          left: right ? null : 6,
-          right: right ? 6 : null,
-          top: 2,
-          child: Text(full ? 'ASSAULT' : 'SÚPER',
-              style: Px.t(6, full ? const Color(0xFFFFFFFF) : const Color(0xAAFFFFFF))),
+          left: right ? null : 8,
+          right: right ? 8 : null,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: Text(full ? 'SÚPER LISTO' : 'SÚPER  ${(k * 100).floor()}%',
+                style: Px.t(10, const Color(0xFFFFFFFF)).copyWith(shadows: const [
+                  Shadow(color: Color(0xFF000000), offset: Offset(1, 1)),
+                ])),
+          ),
         ),
       ]),
     );
+    if (!full) return bar;
+    // Aviso que late arriba de la barra: qué apretar.
+    final scale = 1.0 + 0.06 * beat;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Transform.scale(
+          scale: scale,
+          alignment: right ? Alignment.bottomRight : Alignment.bottomLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xF0101838),
+              border: Border.all(
+                  color: Color.lerp(const Color(0xFF3FA2FF), const Color(0xFFFFFFFF), beat)!,
+                  width: 2),
+            ),
+            child: Text('¡SÚPER!  FUERTE + ESPECIAL  (Y+B · K+L)',
+                style: Px.t(9, const Color(0xFFFFFFFF))),
+          ),
+        ),
+        const SizedBox(height: 6),
+        bar,
+      ],
+    );
   }
 }
+
