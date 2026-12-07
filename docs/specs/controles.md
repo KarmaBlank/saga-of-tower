@@ -55,3 +55,19 @@ es un punto de partida (cada marca numera distinto).
 Los perfiles guardados llevan `layout` (versión de la distribución por
 defecto, hoy **2**): si no coincide se descartan y vuelven los de
 fábrica.
+
+## 6. Moverse por los menús
+
+- Teclado: flechas o WASD, Intro/Espacio/J aceptan, Esc/Retroceso/K
+  vuelven (cada tecla al apretarla).
+- Mandos (`MenuNavFilter`, probado):
+  - **Se combinan todos antes de mirar la pulsación**: un mando de Xbox
+    aparece dos veces en Windows (XInput y DirectInput); antes cada copia
+    daba su «arriba» y un toque saltaba dos opciones.
+  - **Histéresis**: el stick cuenta al pasar de 0,6 y se suelta al bajar
+    de 0,35; si tiembla cerca del umbral no repite.
+  - **Solo el eje dominante**: subir con el stick un poco ladeado no
+    cambia el valor de la opción.
+  - **Mantener repite**: a los 24 cuadros, una vez cada 7.
+  - Aceptar: débil o pausa; volver: especial. Lo que ya estaba apretado
+    al abrir el menú no cuenta.

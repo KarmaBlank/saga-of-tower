@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 
 import '../../combat/domain/input.dart';
 import '../domain/bindings.dart';
+import '../domain/menu_nav_filter.dart';
 import 'windows_gamepads.dart';
 
 /// Navegación de menús (cualquier dispositivo).
@@ -34,7 +36,7 @@ class InputHub {
   final List<String> device = ['auto', 'auto'];
   final Map<String, BindingSet> profiles = {};
 
-  final Map<String, List<bool>> _padNavPrev = {};
+  final MenuNavFilter _padNav = MenuNavFilter();
   final List<int> _prevBits = [0, 0];
   final List<int> _bits = [0, 0];
   final List<bool> _pausePrev = [false, false];
@@ -232,24 +234,44 @@ class InputHub {
       _nav.add(MenuNav.confirm);
     }
     if (kp(Usb.escape) || kp(Usb.backspace) || kp(Usb.k)) _nav.add(MenuNav.back);
+    // Mandos: todos combinados en un solo stick y unos botones, y recién
+    // ahí se detecta la pulsación (un mando de Xbox sale dos veces en
+    // Windows; ver MenuNavFilter).
+    var up = 0.0, down = 0.0, left = 0.0, right = 0.0;
+    var confirm = false, back = false;
     for (final p in pads.pads) {
       final set = profile(profileKey(p.id));
-      final now = [
-        set.of(GameAction.up).any((s) => _active(p.id, s)),
-        set.of(GameAction.down).any((s) => _active(p.id, s)),
-        set.of(GameAction.left).any((s) => _active(p.id, s)),
-        set.of(GameAction.right).any((s) => _active(p.id, s)),
-        set.of(GameAction.weak).any((s) => _active(p.id, s)) ||
-            set.of(GameAction.pause).any((s) => _active(p.id, s)),
-        set.of(GameAction.special).any((s) => _active(p.id, s)),
-      ];
-      final prev = _padNavPrev[p.id] ?? List.filled(6, true);
-      for (var i = 0; i < 6; i++) {
-        if (now[i] && !prev[i]) _nav.add(MenuNav.values[i]);
+      double amount(GameAction a) {
+        var m = 0.0;
+        for (final s in set.of(a)) {
+          final v = _amount(p, s);
+          if (v > m) m = v;
+        }
+        return m;
       }
-      _padNavPrev[p.id] = now;
+
+      bool on(GameAction a) => set.of(a).any((s) => _active(p.id, s));
+      up = math.max(up, amount(GameAction.up));
+      down = math.max(down, amount(GameAction.down));
+      left = math.max(left, amount(GameAction.left));
+      right = math.max(right, amount(GameAction.right));
+      confirm |= on(GameAction.weak) || on(GameAction.pause);
+      back |= on(GameAction.special);
+    }
+    for (final i in _padNav.step(right - left, down - up, confirm, back)) {
+      _nav.add(MenuNav.values[i]);
     }
   }
+
+  /// Cuánto está apretado [s] en el mando [p] (0..1): ejes analógicos
+  /// tal cual, botones y cruceta 0 o 1.
+  double _amount(PadState p, InputSource s) => switch (s) {
+        PadAxis(:final axis, :final sign) =>
+          axis < p.axes.length ? math.max(0.0, p.axes[axis] * sign) : 0.0,
+        PadButton(:final index) => (p.buttons >> index) & 1 == 1 ? 1.0 : 0.0,
+        PadPov(:final dir) => _povHas(p.pov, dir) ? 1.0 : 0.0,
+        _ => 0.0,
+      };
 
   // ------------------------------------------------------------------
   // Reasignar: «aprieta lo que quieras usar»
