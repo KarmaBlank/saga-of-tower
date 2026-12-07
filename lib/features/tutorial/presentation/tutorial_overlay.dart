@@ -15,13 +15,13 @@ class TutorialOverlay extends StatelessWidget {
       return Center(
         child: PixelPanel(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('¡TUTORIAL COMPLETO!', style: Px.t(22, Px.green)),
-            const SizedBox(height: 12),
+            Text('¡TUTORIAL COMPLETO!', style: Px.titleStyle(Px.green)),
+            const SizedBox(height: PxSpace.md),
             Text('Ya sabes lo básico. Sigue en Entrenamiento con los retos '
-                'de combo,', style: Px.t(9)),
-            Text('o pelea contra la CPU.', style: Px.t(9)),
-            const SizedBox(height: 12),
-            Text('Pausa → Menú principal', style: Px.t(8, Px.dim)),
+                'de combo,', style: Px.body()),
+            Text('o pelea contra la CPU.', style: Px.body()),
+            const SizedBox(height: PxSpace.md),
+            const PixelKeyHint('Pausa', 'menú principal'),
           ]),
         ),
       );
@@ -38,11 +38,12 @@ class TutorialOverlay extends StatelessWidget {
         right: 0,
         child: Center(
           child: Container(
-            width: 470,
-            padding: const EdgeInsets.all(10),
+            width: 520,
+            padding: const EdgeInsets.all(PxSpace.md - 4),
             decoration: BoxDecoration(
-              color: const Color(0xDD140C1C),
+              color: const Color(0xEE121936),
               border: Border.all(color: done ? Px.green : Px.gold, width: 2),
+              boxShadow: const [BoxShadow(color: Px.shadow, offset: Offset(4, 4))],
             ),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,9 +51,9 @@ class TutorialOverlay extends StatelessWidget {
                 children: [
                   Row(children: [
                     Text('LECCIÓN ${p.lesson + 1}/${p.total}  ',
-                        style: Px.t(9, Px.dim)),
-                    Expanded(child: Text(l.title.toUpperCase(),
-                        style: Px.t(11, Px.gold))),
+                        style: Px.detail()),
+                    Expanded(child: Text(Px.caps(l.title),
+                        style: Px.sub(Px.title))),
                     for (var i = 0; i < l.goal; i++)
                       Container(
                         width: 12,
@@ -61,17 +62,17 @@ class TutorialOverlay extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: i < p.progress ? Px.green : const Color(0x00000000),
                           border: Border.all(
-                              color: i < p.progress ? Px.green : Px.dim, width: 2),
+                              color: i < p.progress ? Px.green : Px.control, width: 2),
                         ),
                       ),
                   ]),
-                  const SizedBox(height: 8),
-                  Text(l.text, style: Px.t(9)),
-                  const SizedBox(height: 6),
-                  Text(l.why, style: Px.t(8, const Color(0xFF6FD0FF))),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: PxSpace.sm),
+                  Text(l.text, style: Px.body()),
+                  const SizedBox(height: PxSpace.xs),
+                  Text(l.why, style: Px.detail(Px.subtitle)),
+                  const SizedBox(height: PxSpace.sm),
                   Text('Pausa: repetir, saltar o volver a una lección',
-                      style: Px.t(7, Px.dim)),
+                      style: Px.detail()),
                 ]),
           ),
         ),
@@ -80,8 +81,8 @@ class TutorialOverlay extends StatelessWidget {
         Center(
           child: Transform.scale(
             scale: 0.7 + 0.3 * pop,
-            child: Text('¡BIEN!', style: Px.t(48, Px.green).copyWith(
-                shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(4, 4))])),
+            child: Text('¡BIEN!',
+                style: Px.display(Px.green).copyWith(shadows: Px.outline(4))),
           ),
         ),
     ]);

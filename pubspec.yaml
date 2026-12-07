@@ -24,10 +24,17 @@ flutter:
   assets:
     - docs/release_notes/
 
-  # Fuente pixel (SIL OFL 1.1: assets/fonts/OFL.txt), de Ecos del Tiempo.
+  # Fuentes pixel de Ecos del Tiempo (SIL OFL 1.1: assets/fonts/OFL.txt y
+  # OFL-VT323.txt). Press Start 2P: títulos y cifras; VT323: lectura
+  # (docs/specs/sistema_diseno.md §4).
   fonts:
     - family: PressStart2P
       fonts:
         - asset: assets/fonts/PressStart2P-Regular.ttf
         - asset: assets/fonts/PressStart2P-Regular.ttf
+          weight: 700
+    - family: VT323
+      fonts:
+        - asset: assets/fonts/VT323-Regular.ttf
+        - asset: assets/fonts/VT323-Regular.ttf
           weight: 700

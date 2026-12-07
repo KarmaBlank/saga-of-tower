@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_version.dart';
+import '../../../app/ui/pixel_ui.dart';
 import '../data/patch_notes_store.dart';
 import '../data/update_service.dart';
 import '../domain/patch_notes.dart';
@@ -123,8 +124,8 @@ class _UpdateCornerState extends State<UpdateCorner> {
       constraints: const BoxConstraints(maxWidth: 360),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(12),
+          color: Px.panel,
+          border: Border.all(color: Px.border, width: 2),
         ),
         child: Padding(
           padding: const EdgeInsets.all(10),
@@ -155,7 +156,7 @@ class _UpdateCornerState extends State<UpdateCorner> {
     );
   }
 
-  static const _dim = TextStyle(color: Colors.white60, fontSize: 12);
+  static final _dim = Px.detail();
 
   List<Widget> _update(BuildContext context) {
     final current = 'v$appVersion';
@@ -204,7 +205,7 @@ class _UpdateCornerState extends State<UpdateCorner> {
       Text('Hay una versión nueva: ${rel.version}',
           key: const ValueKey('update-available'),
           style: theme.textTheme.titleSmall
-              ?.copyWith(color: const Color(0xFFFFD27A))),
+              ?.copyWith(color: Px.title)),
       Text('Tienes la $current', style: _dim),
       if (blocks.isNotEmpty) ...[
         const SizedBox(height: 6),
@@ -224,13 +225,13 @@ class _UpdateCornerState extends State<UpdateCorner> {
                 child: LinearProgressIndicator(value: _c.progress)),
           ],
         UpdatePhase.installing => [
-            const Text('Instalando: el juego se cierra y se vuelve a abrir solo.',
-                key: ValueKey('update-installing'),
-                style: TextStyle(color: Color(0xFFA6E3A1), fontSize: 12)),
+            Text('Instalando: el juego se cierra y se vuelve a abrir solo.',
+                key: const ValueKey('update-installing'),
+                style: Px.detail(Px.green)),
           ],
         UpdatePhase.failed => [
             Text(_c.message ?? 'No se pudo actualizar.',
-                style: const TextStyle(color: Color(0xFFFFB38A), fontSize: 12)),
+                style: Px.detail(Px.red)),
             const SizedBox(height: 6),
             _applyButton('Reintentar'),
           ],
@@ -253,15 +254,8 @@ class _NewBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         key: const ValueKey('patch-notes-new'),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFB84D),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: const Text('NUEVO',
-            style: TextStyle(
-                color: Colors.black,
-                fontSize: 10,
-                fontWeight: FontWeight.bold)),
+        color: Px.gold,
+        child: Text('NUEVO', style: Px.label(Px.shadow)),
       );
 }
 
@@ -273,7 +267,7 @@ class _NoteBlocks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const body = TextStyle(color: Colors.white, fontSize: 13, height: 1.35);
+    final body = Px.detail(Px.text);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -286,14 +280,14 @@ class _NoteBlocks extends StatelessWidget {
                     style: (b.level == 1
                             ? theme.textTheme.titleMedium
                             : theme.textTheme.titleSmall)
-                        ?.copyWith(color: const Color(0xFFFFD27A))),
+                        ?.copyWith(color: Px.title)),
               ),
             NoteBlockKind.bullet => Padding(
                 padding: EdgeInsets.only(left: 12.0 * b.level, top: 2),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('•  ', style: body),
+                    Text('·  ', style: body),
                     Expanded(child: Text(b.text, style: body)),
                   ],
                 ),

@@ -62,13 +62,13 @@ class TrainingOverlay extends StatelessWidget {
     return Stack(children: [
       // Medidor abajo al centro (arriba van las barras de vida).
       Positioned(
-        bottom: 10,
+        bottom: 64,
         left: 0,
         right: 0,
         child: Center(
           child: Container(
-            padding: const EdgeInsets.all(8),
-            color: const Color(0xCC140C1C),
+            padding: const EdgeInsets.all(PxSpace.sm),
+            decoration: _cardDecoration,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               CustomPaint(
                 size: Size(FrameMeter.maxCells * 7.0 + 30, 34),
@@ -81,10 +81,10 @@ class TrainingOverlay extends StatelessWidget {
                   FrameKind.landing, FrameKind.hitstun, FrameKind.blockstun,
                   FrameKind.dodge, FrameKind.knockdown,
                 ]) ...[
-                  Container(width: 8, height: 8, color: frameColors[k]),
-                  const SizedBox(width: 4),
-                  Text(frameNames[k]!, style: Px.t(7, Px.dim)),
-                  const SizedBox(width: 10),
+                  Container(width: 10, height: 10, color: frameColors[k]),
+                  const SizedBox(width: PxSpace.xs),
+                  Text(frameNames[k]!, style: Px.detail()),
+                  const SizedBox(width: PxSpace.sm),
                 ],
               ]),
             ]),
@@ -96,12 +96,12 @@ class TrainingOverlay extends StatelessWidget {
         top: 120,
         left: 12,
         child: _card([
-          Text('ÚLTIMO ATAQUE (P1)', style: Px.t(9, Px.gold)),
+          Text('ÚLTIMO ATAQUE (P1)', style: Px.detail(Px.subtitle)),
           const SizedBox(height: 6),
           if (fd == null)
-            Text('—', style: Px.t(9))
+            Text('—', style: Px.detail(Px.text))
           else ...[
-            Text(fd.move.name, style: Px.t(9)),
+            Text(fd.move.name, style: Px.body()),
             _kv('Inicio', '${fd.startup}'),
             _kv('Activo', fd.activeText),
             _kv('Recuperación', '${fd.recovery}'),
@@ -122,28 +122,28 @@ class TrainingOverlay extends StatelessWidget {
         top: 120,
         right: 12,
         child: _card([
-          Text('ENTRADAS', style: Px.t(9, Px.gold)),
+          Text('ENTRADAS', style: Px.detail(Px.subtitle)),
           const SizedBox(height: 6),
           for (final e in driver.history.reversed.take(14))
             Text('${e.frames.toString().padLeft(3)} ${Btn.describe(e.input)}',
-                style: Px.t(8)),
+                style: Px.detail(Px.text)),
         ]),
       ),
       // Muñeco y teclas.
       Positioned(
         left: 12,
-        bottom: 110,
+        bottom: 150,
         child: _card([
           Text('MUÑECO: ${d.stance.label}${driver.recording ? ' (GRABANDO)' : ''}',
-              style: Px.t(8, driver.recording ? Px.red : Px.text)),
+              style: Px.detail(driver.recording ? Px.red : Px.text)),
           Text('${d.di.label} · ${d.tech.label} · vida ${driver.dummyHp}',
-              style: Px.t(8)),
-          if (driver.frozen) Text('CONGELADO (F7 avanza)', style: Px.t(8, Px.gold)),
+              style: Px.detail(Px.text)),
+          if (driver.frozen) Text('CONGELADO (F7 avanza)', style: Px.detail(Px.gold)),
           const SizedBox(height: 4),
-          Text('F1 cajas  F2 muñeco  F3 DI  F4 tech  F5 grabar', style: Px.t(7, Px.dim)),
+          Text('F1 cajas  F2 muñeco  F3 DI  F4 tech  F5 grabar', style: Px.detail()),
           Text('F6 congelar  F7 cuadro  F9 reiniciar  F10 tabla  RePág/AvPág vida',
-              style: Px.t(7, Px.dim)),
-          Text('1 / 2 RETOS DE COMBO  3 DEMOSTRACIÓN', style: Px.t(7, Px.gold)),
+              style: Px.detail()),
+          Text('1 / 2 retos de combo  3 demostración', style: Px.detail(Px.subtitle)),
         ]),
       ),
       if (driver.trial != null)
@@ -155,8 +155,8 @@ class TrainingOverlay extends StatelessWidget {
         ),
       if (driver.tracker?.complete ?? false)
         Center(
-          child: Text('¡LOGRADO!', style: Px.t(48, Px.green).copyWith(
-              shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(4, 4))])),
+          child: Text('¡LOGRADO!',
+              style: Px.display(Px.green).copyWith(shadows: Px.outline(4))),
         ),
       if (showTable) Center(child: _FrameTable(characterIndex: s.characters[0])),
     ]);
@@ -169,52 +169,61 @@ class TrainingOverlay extends StatelessWidget {
     final tr = driver.tracker!;
     final demo = driver.demo != null;
     return Container(
-      width: 430,
-      padding: const EdgeInsets.all(10),
+      width: 460,
+      padding: const EdgeInsets.all(PxSpace.md - 4),
       decoration: BoxDecoration(
-        color: const Color(0xDD140C1C),
+        color: const Color(0xEE121936),
         border: Border.all(color: demo ? Px.red : Px.gold, width: 2),
+        boxShadow: const [BoxShadow(color: Px.shadow, offset: Offset(4, 4))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Text('RETO /  ',
-              style: Px.t(9, Px.dim)),
+          Text('RETO ${driver.trialIndex + 1}/${driver.trials.length}  ',
+              style: Px.detail()),
           Expanded(
                 child: Text('${trial.level.label} · ${trial.name}',
-                    style: Px.t(10, switch (trial.level) {
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Px.detail(switch (trial.level) {
                       TrialLevel.principiante => Px.gold,
-                      TrialLevel.avanzado => const Color(0xFF6FD0FF),
-                      TrialLevel.experto => const Color(0xFFFF6A7A),
+                      TrialLevel.avanzado => Px.subtitle,
+                      TrialLevel.experto => Px.red,
                     }))),
-          if (demo) Text('DEMOSTRACIÓN', style: Px.t(8, Px.red)),
+          if (demo) Text('DEMOSTRACIÓN', style: Px.detail(Px.red)),
         ]),
         const SizedBox(height: 6),
-        Text(trial.tip, style: Px.t(8, Px.text)),
+        Text(trial.tip, style: Px.detail(Px.text)),
         const SizedBox(height: 8),
         for (var i = 0; i < trial.steps.length; i++)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 2),
             child: Text(
-              ' '
-              '. ',
-              style: Px.t(9, i < tr.done
+              '${i < tr.done ? '✓' : (i == tr.done ? '▶' : '·')} '
+              '${i + 1}. ${trial.steps[i].label}',
+              style: Px.detail(i < tr.done
                   ? Px.green
                   : (i == tr.done ? Px.text : Px.dim)),
             ),
           ),
         const SizedBox(height: 8),
-        Text('1 / 2 cambiar reto · 3 ver demostración · mando: pausa · mejor: /',
-            style: Px.t(7, Px.dim)),
+        Text('1 / 2 cambiar reto · 3 ver demostración · mando: pausa · '
+            'mejor: ${tr.best}/${trial.steps.length}',
+            style: Px.detail()),
       ]),
     );
   }
 
   static String _signed(int v) => v > 0 ? '+$v' : '$v';
 
+  static final _cardDecoration = BoxDecoration(
+    color: const Color(0xDD121936),
+    border: Border.all(color: Px.border, width: 2),
+  );
+
   Widget _card(List<Widget> children) => Container(
-        padding: const EdgeInsets.all(8),
-        color: const Color(0xCC140C1C),
+        padding: const EdgeInsets.all(PxSpace.sm),
+        decoration: _cardDecoration,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min, children: children),
       );
@@ -222,8 +231,8 @@ class TrainingOverlay extends StatelessWidget {
   Widget _kv(String k, String v, {Color color = Px.text}) => Padding(
         padding: const EdgeInsets.only(top: 3),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(width: 120, child: Text(k, style: Px.t(8, Px.dim))),
-          Text(v, style: Px.t(8, color)),
+          SizedBox(width: 130, child: Text(k, style: Px.detail())),
+          Text(v, style: Px.detail(color)),
         ]),
       );
 }
@@ -238,7 +247,7 @@ class _MeterPainter extends CustomPainter {
     final tp = TextPainter(textDirection: TextDirection.ltr);
     for (var r = 0; r < 2; r++) {
       final y = r * (rowH + 4);
-      tp.text = TextSpan(text: 'P${r + 1}', style: Px.t(8, r == 0 ? Px.red : Px.blue));
+      tp.text = TextSpan(text: 'P${r + 1}', style: Px.label(r == 0 ? Px.p1Text : Px.p2Text));
       tp.layout();
       tp.paint(canvas, Offset(0, y + 2));
       final row = meter.rows[r];
@@ -282,17 +291,17 @@ class _FrameTable extends StatelessWidget {
             for (final c in cells)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                child: Text(c, style: Px.t(8, color)),
+                child: Text(c, style: Px.detail(color)),
               ),
           ],
         );
     return PixelPanel(
       padding: 10,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('DATOS DE FRAMES — ${ch.name}', style: Px.t(11, Px.gold)),
+        Text(Px.caps('DATOS DE FRAMES — ${ch.name}'), style: Px.sub(Px.title)),
         const SizedBox(height: 8),
         Table(defaultColumnWidth: const IntrinsicColumnWidth(), children: [
-          row(headers, color: Px.gold),
+          row(headers, color: Px.subtitle),
           for (final fd in rows)
             row([
               fd.move.name,

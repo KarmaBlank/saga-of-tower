@@ -113,33 +113,32 @@ class _ReplaysScreenState extends State<ReplaysScreen> {
         InputHub.instance.poll();
         _menu.currentState?.handle(InputHub.instance);
       },
-      child: PixelBackdrop(
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('REPLAYS', style: Px.t(24, Px.gold)),
-            const SizedBox(height: 18),
-            if (entries == null)
-              Text('Cargando...', style: Px.t(10, Px.dim))
-            else if (entries.isEmpty)
-              Text('Todavía no hay partidas grabadas.\n'
-                  'Se graban solas: versus, contra la CPU y en línea.',
-                  textAlign: TextAlign.center, style: Px.t(10, Px.dim)),
-            const SizedBox(height: 14),
-            PixelPanel(
-                child: MenuList(key: _menu, items: items, width: 880,
-                    fontSize: 11, onBack: () => Navigator.of(context).pop())),
-            const SizedBox(height: 12),
-            if (hasOld)
-              Text('! = grabado en otra versión: la simulación pudo cambiar '
-                  'y verse distinto.', style: Px.t(8, Px.red)),
-            if (_message != null) ...[
-              const SizedBox(height: 8),
-              Text(_message!, style: Px.t(9, Px.red)),
-            ],
-            const SizedBox(height: 8),
-            Text(store.dir.path, style: Px.t(7, Px.dim)),
-          ]),
-        ),
+      child: PixelScreen(
+        title: 'REPLAYS',
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (entries == null)
+            Text('Cargando…', style: Px.detail())
+          else if (entries.isEmpty) ...[
+            Text('Todavía no hay partidas grabadas.', style: Px.body()),
+            Text('Se graban solas: versus, contra la CPU y en línea.',
+                style: Px.detail()),
+          ],
+          const SizedBox(height: PxSpace.md),
+          PixelPanel(
+              padding: PxSpace.sm,
+              child: MenuList(key: _menu, items: items, width: 900,
+                  onBack: () => Navigator.of(context).pop())),
+          const SizedBox(height: PxSpace.md),
+          if (hasOld)
+            Text('! = grabado en otra versión: la simulación pudo cambiar '
+                'y verse distinto.', style: Px.detail(Px.red)),
+          if (_message != null) ...[
+            const SizedBox(height: PxSpace.sm),
+            Text(_message!, style: Px.detail(Px.red)),
+          ],
+          const SizedBox(height: PxSpace.sm),
+          Text(store.dir.path, style: Px.detail()),
+        ]),
       ),
     );
   }
