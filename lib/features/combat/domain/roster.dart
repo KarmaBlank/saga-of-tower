@@ -1,11 +1,19 @@
 import 'character.dart';
+import 'forged_characters.dart';
 import 'move.dart';
 
 /// Los luchadores del juego (docs/specs/personajes.md). Todos sus números
 /// viven aquí: cambiar un cuadro de un ataque es cambiar esta tabla (y el
 /// entrenamiento lo muestra solo, porque lee estos mismos datos).
 abstract final class Roster {
-  static final List<CharacterDef> all = [kael, brisa, pompa];
+  static final List<CharacterDef> all = [
+    kael,
+    brisa,
+    pompa,
+    ForgedCharacters.bruno,
+    ForgedCharacters.hollin,
+    ForgedCharacters.acero,
+  ];
 
   static CharacterDef byId(String id) =>
       all.firstWhere((c) => c.id == id, orElse: () => kael);
@@ -145,6 +153,7 @@ abstract final class Roster {
     id: 'kael',
     name: 'KAEL',
     title: 'El escalador',
+    archetype: Archetype.allRounder,
     stats: const FighterStats(),
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 18,
@@ -281,6 +290,8 @@ abstract final class Roster {
     id: 'brisa',
     name: 'BRISA',
     title: 'La que no toca el suelo',
+    archetype: Archetype.aerial,
+    look: const CharacterLook(accessory: Accessory.ponytail),
     stats: const FighterStats(walk: 2300, dash: 5400, run: 4900,
         dashFrames: 10, gravity: 400, fullJump: 8000, shortHop: 5000,
         doubleJump: 7800, airMax: 2800, airAccel: 370, weight: 85,
@@ -364,6 +375,7 @@ abstract final class Roster {
       MoveSlot.nspecial: const MoveDef(slot: MoveSlot.nspecial,
           name: 'Cuchilla de viento', total: 32, landingLag: 8,
           projectile: ProjectileDef(vx: 5200, life: 45, spawnX: 20, spawnY: 28,
+              look: ProjectileLook.wind,
               hitbox: HitboxDef(start: 0, end: 0, x: 0, y: 0, r: 6,
                   damage: 40, angle: 40, baseKb: 1500, growth: 10)),
           events: [MoveEvent(10, MoveEventKind.projectile)]),
@@ -422,6 +434,8 @@ abstract final class Roster {
     id: 'pompa',
     name: 'POMPA',
     title: 'La que canta y duerme',
+    archetype: Archetype.specialist,
+    look: const CharacterLook(accessory: Accessory.curl, headR: 11),
     stats: const FighterStats(walk: 1500, dash: 3900, run: 3400,
         dashFrames: 12, gravity: 240, fullJump: 6600, shortHop: 4200,
         doubleJump: 5600, airMax: 3000, airAccel: 380, airFriction: 100,

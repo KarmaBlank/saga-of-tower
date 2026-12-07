@@ -12,8 +12,8 @@ TrialTracker runTrial(int char, int dummyChar, ComboTrial trial,
   final sim = Simulation(rules: MatchRules.practice);
   final s = MatchState();
   sim.reset(s, char, dummyChar);
-  s.fighters[0].x = 0;
-  s.fighters[1].x = 26 * fx;
+  s.fighters[0].x = trial.startX * fx;
+  s.fighters[1].x = (trial.startX + 26) * fx;
   final bot = TrialBot(trial);
   final tracker = TrialTracker(trial);
   for (var i = 0; i < 300 && !tracker.complete; i++) {

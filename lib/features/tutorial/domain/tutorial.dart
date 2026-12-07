@@ -97,7 +97,8 @@ HitKind? hitKindOf(MoveSlot s) {
     MoveSlot.fstrong || MoveSlot.ustrong || MoveSlot.dstrong =>
       HitKind.strong,
     MoveSlot.nspecial || MoveSlot.sspecial || MoveSlot.uspecial ||
-    MoveSlot.dspecial =>
+    MoveSlot.dspecial || MoveSlot.cmdThrowA || MoveSlot.cmdThrowB ||
+    MoveSlot.cmdThrowC =>
       HitKind.special,
     _ => null,
   };

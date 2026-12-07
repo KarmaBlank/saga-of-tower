@@ -42,6 +42,43 @@ class FighterStats {
   final int height, width;
 }
 
+/// Arquetipo de juego (docs/specs/personajes.md §2). Cada uno gana y
+/// pierde contra otros: el piedra, papel o tijera también va entre
+/// personajes.
+enum Archetype {
+  allRounder('EQUILIBRADO', 'De todo un poco: buen punto de partida.'),
+  aerial('AÉREO', 'Combos en el aire y acarreo a la pared volando.'),
+  specialist('ESPECIALISTA', 'Un golpe que decide la partida si entra.'),
+  grappler('AGARRADOR', 'Agarres de comando: rompe escudos y castiga.'),
+  trapper('TRAMPERO', 'Granadas, misiles y cargas: controla la pantalla.'),
+  pressure('PRESIÓN EN EL SUELO', 'Cadenas en el suelo, armadura y pared.');
+
+  const Archetype(this.label, this.blurb);
+  final String label;
+  final String blurb;
+}
+
+/// Accesorio de la cabeza (lo único que distingue a los muñecos además
+/// del tamaño y el color del jugador).
+enum Accessory { bandana, ponytail, curl, mohawk, cap, cropped }
+
+/// Aspecto de un personaje: lo lee la vista, nunca la simulación.
+class CharacterLook {
+  const CharacterLook({
+    this.accessory = Accessory.bandana,
+    this.headR = 7,
+    this.torso = 8,
+    this.limb = 5,
+    this.fist = 3.2,
+  });
+
+  final Accessory accessory;
+
+  /// Radio de la cabeza, grosor del torso y de brazos/piernas y tamaño
+  /// del puño, en px a escala 1 (altura 52).
+  final double headR, torso, limb, fist;
+}
+
 /// Un personaje jugable: números + set de ataques.
 class CharacterDef {
   const CharacterDef({
@@ -50,10 +87,14 @@ class CharacterDef {
     required this.title,
     required this.stats,
     required this.moves,
+    this.archetype = Archetype.allRounder,
+    this.look = const CharacterLook(),
   });
 
   final String id;
   final String name;
+  final Archetype archetype;
+  final CharacterLook look;
 
   /// Subtítulo para la selección.
   final String title;

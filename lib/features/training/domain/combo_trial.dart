@@ -3,6 +3,7 @@ import '../../combat/domain/fighter_state.dart';
 import '../../combat/domain/input.dart';
 import '../../combat/domain/match_state.dart';
 import '../../combat/domain/move.dart';
+import '../../combat/domain/roster.dart';
 
 /// Dirección de un paso, relativa a la mirada (docs/specs/entrenamiento.md
 /// §5).
@@ -141,8 +142,12 @@ enum TrialLevel {
 
 class ComboTrial {
   const ComboTrial(this.name, this.tip, this.steps,
-      {this.level = TrialLevel.principiante, this.against});
+      {this.level = TrialLevel.principiante, this.against, this.startX = -13});
   final String name;
+
+  /// Dónde empieza el P1 (px; el rival, 26 px adelante). Los de acarreo
+  /// a la pared empiezan lejos de ella y la alcanzan con el combo.
+  final int startX;
   final TrialLevel level;
 
   /// Contra qué muñecos sale (ids). `null` = los del personaje
@@ -234,6 +239,16 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.nair, Btn.weak),
             ComboStep(MoveSlot.uairStrong, Btn.strong, StepDir.up),
           ]),
+      ComboTrial(level: TrialLevel.avanzado, startX: 190,
+          against: ['kael', 'bruno', 'acero'], 'Acarreo a la pared (suelo)',
+          'Cada golpe de suelo da un paso: jab, débil adelante y especial adelante lo llevan a la pared. Ahí no tiene a dónde ir: débil adelante y débil arriba.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+          ]),
       ComboTrial(level: TrialLevel.experto, 'Diez golpes',
           'Jab, débil arriba y cancelá en salto. En el aire: neutral, adelante, arriba; salto (serie nueva): neutral, arriba y arriba fuerte de remate. Mantené hacia él al saltar.',
           [
@@ -293,6 +308,16 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
             ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
           ]),
+      ComboTrial(level: TrialLevel.avanzado, startX: 250,
+          'Acarreo aéreo a la pared',
+          'Débil arriba, salto corto y en el aire adelante + especial adelante: lo llevás volando hasta la pared y lo rematás arriba con fuerte.',
+          [
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.fair, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+            ComboStep(MoveSlot.uairStrong, Btn.strong, StepDir.up),
+          ]),
       ComboTrial(level: TrialLevel.experto, 'Viento arriba',
           'Lanzá arriba y perseguí: salto corto, neutral, arriba; salto (serie nueva), neutral y arriba fuerte de remate.',
           [
@@ -350,6 +375,93 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.uairStrong, Btn.strong, StepDir.up),
           ]),
     ],
+    'bruno': [
+      ComboTrial('Martinete',
+          'Un jab que conecta y enseguida abajo + especial: el Martinete agarra aunque se cubra. Es el golpe que más saca sin medidor.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.dspecial, Btn.special, StepDir.down),
+          ]),
+      ComboTrial('Hombrazo con armadura',
+          'Jab, débil adelante y fuerte adelante: el Hombrazo aguanta un golpe sin cortarse (contorno naranja).',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.fstrong, Btn.strong, StepDir.forward),
+          ]),
+      ComboTrial('Atrapa al vuelo',
+          'Débil arriba lo levanta; especial solo lo atrapa en el aire y lo estrella. Contra el que salta, es tu respuesta.',
+          [
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep(MoveSlot.nspecial, Btn.special),
+          ]),
+      ComboTrial(level: TrialLevel.avanzado, against: ['bruno', 'acero'],
+          'Oso que no suelta',
+          'Agarre, lanzá abajo, agarrá de nuevo, abajo otra vez y cerrá con el Martinete (abajo + especial) antes de que se recupere.',
+          [
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
+            ComboStep(MoveSlot.grab, Btn.grab),
+            ComboStep.throwTo(MoveSlot.dthrow, StepDir.down),
+            ComboStep(MoveSlot.dspecial, Btn.special, StepDir.down),
+          ]),
+    ],
+    'hollin': [
+      ComboTrial('Barrida y granada',
+          'Jab, débil abajo (barrida larga) y especial: la granada sale pegada y explota encima.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.dtilt, Btn.weak, StepDir.down),
+            ComboStep(MoveSlot.nspecial, Btn.special),
+          ]),
+      ComboTrial('Misil de cierre',
+          'Jab, débil adelante y adelante + especial: el misil arranca lento y lo busca.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+          ]),
+      ComboTrial('Misil antiaéreo',
+          'Débil arriba lo levanta y el misil sube a buscarlo.',
+          [
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+          ]),
+    ],
+    'acero': [
+      ComboTrial('Uno-dos y directo',
+          'Jab, débil adelante (directo al cuerpo) y adelante + especial: el Directo volador lo manda lejos.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+          ]),
+      ComboTrial(startX: 200, 'A la pared',
+          'Cerca de la pared: jab, débil adelante y Directo volador lo estampan contra ella; corré y rematá con la carrera.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+            ComboStep.dash(),
+            ComboStep(MoveSlot.dashAttack, Btn.weak, StepDir.forward),
+          ]),
+      ComboTrial('Barrida y serpiente',
+          'Débil abajo (barrida) y abajo + especial: la Serpiente es un lanzador bajo.',
+          [
+            ComboStep(MoveSlot.dtilt, Btn.weak, StepDir.down),
+            ComboStep(MoveSlot.dspecial, Btn.special, StepDir.down),
+          ]),
+      ComboTrial(level: TrialLevel.avanzado, startX: 200,
+          against: ['kael', 'brisa', 'acero'], 'Pared y serpiente',
+          'Llevalo a la pared con jab, débil adelante y Directo; contra la pared, débil adelante y la Serpiente para levantarlo.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.dspecial, Btn.special, StepDir.down),
+          ]),
+    ],
   };
 
   /// Retos del personaje ordenados por nivel (principiante primero).
@@ -368,6 +480,9 @@ abstract final class ComboTrials {
     'kael': ['kael', 'brisa'],
     'brisa': ['kael', 'brisa'],
     'pompa': ['kael', 'brisa'],
+    'bruno': ['kael', 'brisa', 'bruno', 'acero'],
+    'hollin': ['kael', 'brisa', 'bruno', 'acero'],
+    'acero': ['kael', 'brisa', 'bruno', 'acero'],
   };
 }
 
@@ -403,6 +518,19 @@ class TrialTracker {
       d.act == Act.grabbed ||
       (d.act == Act.getup && d.timer == 1) || // jab reset
       d.hitlag > 0;
+
+  /// El lanzamiento de un agarre de comando cuenta como el especial que
+  /// agarró (el reto dice «→ + Especial», no el lanzamiento).
+  static MoveSlot? _origin(MatchState s, MoveSlot? slot) {
+    if (slot == null || !slot.isCommandThrow) return slot;
+    final ch = Roster.all[s.characters[0]];
+    for (final m in ch.moves.values) {
+      for (final hb in m.hitboxes) {
+        if (hb.throwInto == slot) return m.slot;
+      }
+    }
+    return slot;
+  }
 
   void reset() {
     done = 0;
@@ -458,7 +586,7 @@ class TrialTracker {
     } else if (done < steps.length &&
         d.lastHitFrame == s.frame &&
         d.lastHitDamage > 0) {
-      final slot = a.moveSlot;
+      final slot = _origin(s, a.moveSlot);
       final afterGrab = done > 0 && steps[done - 1].slot == MoveSlot.grab;
       // Tras una espera (p. ej. que no tecnee) la cadena sigue aunque el
       // contador de combo del juego haya vuelto a empezar.

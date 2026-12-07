@@ -31,6 +31,11 @@ Grabar: el control del P1 maneja al muñeco; al detener, lo repite.
 
 ## 5. Retos de combo
 
+Cada reto puede fijar dónde empieza (`startX`): los de **acarreo a la
+pared** empiezan cerca de ella y la alcanzan con el combo (en el suelo:
+Kael y Acero; en el aire: Brisa). El lanzamiento de un agarre de comando
+cuenta como el especial que agarró.
+
 Para aprender a combear: cada personaje trae retos (`combo_trial.dart`),
 una lista de pasos con botón y dirección («↓ + Débil (A / J)») y un
 consejo de timing, arriba al centro. Como en el suelo no hay cancels, los pasos

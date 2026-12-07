@@ -21,7 +21,7 @@ class HitSfx {
       for (var w = 0; w < 3; w++) {
         _combo[w] = [
           for (var lvl = 0; lvl < comboLevels; lvl++)
-            _load(_wav(_mix(_hitRaw(w / 2), _pim(lvl)), 0.85)),
+            _load(_wav(_comboHit(w / 2, lvl), 0.85)),
         ];
       }
     } catch (_) {
@@ -34,8 +34,9 @@ class HitSfx {
   AudioEngine? _engine;
   int? _light, _medium, _heavy, _block, _parry, _counter;
 
-  /// Golpe + «pim» que sube medio tono con cada golpe del combo (como en
-  /// Killer Instinct): [peso][nivel].
+  /// El mismo golpe con una variante por nivel de combo: sube apenas de
+  /// tono y suma un segundo chasquido corto («ta-tak»). Nada de notas
+  /// agudas aparte, que distraían: [peso][nivel].
   final List<List<int>> _combo = [[], [], []];
   static const int comboLevels = 14;
   final List<int> _seenHit = [-1000, -1000];
@@ -91,12 +92,12 @@ class HitSfx {
   /// 0 (flojo, seco y agudo) a 1 (fuerte, largo y grave).
   static Uint8List _hit(double w) => _wav(_hitRaw(w), 0.85);
 
-  static Float64List _hitRaw(double w) {
+  static Float64List _hitRaw(double w, {double pitch = 1, int seed = 7}) {
     final len = (_rate * (0.09 + 0.16 * w)).round();
     final out = Float64List(len);
-    final rnd = math.Random(7);
+    final rnd = math.Random(seed);
     var lp = 0.0, phase = 0.0;
-    final f0 = 210 - 120 * w, f1 = 55 - 10 * w;
+    final f0 = (210 - 120 * w) * pitch, f1 = (55 - 10 * w) * pitch;
     for (var n = 0; n < len; n++) {
       final t = n / _rate;
       final k = n / len;
@@ -115,17 +116,19 @@ class HitSfx {
     return out;
   }
 
-  /// «Pim» brillante del combo: nota que sube un semitono por nivel.
-  static Float64List _pim(int level) {
-    final f = 1046.5 * math.pow(2, level / 12); // do6 hacia arriba
-    final len = (_rate * 0.16).round();
-    final out = Float64List(len);
-    for (var n = 0; n < len; n++) {
-      final t = n / _rate;
-      out[n] = (math.sin(2 * math.pi * f * t) +
-              0.35 * math.sin(2 * math.pi * f * 2 * t)) *
-          math.exp(-t * 22) *
-          0.45;
+  /// Golpe de combo: el golpe normal medio semitono más arriba por nivel
+  /// (tope de 4 semitonos) más un eco seco a los ~28 ms, más suave.
+  static Float64List _comboHit(double w, int level) {
+    final pitch = math.pow(2, math.min(level, 8) * 0.5 / 12).toDouble();
+    final main = _hitRaw(w, pitch: pitch);
+    final echo = _hitRaw(0, pitch: pitch * 1.15, seed: 11 + level);
+    final delay = (_rate * 0.028).round();
+    final out = Float64List(math.max(main.length, delay + echo.length));
+    for (var n = 0; n < out.length; n++) {
+      var v = n < main.length ? main[n] : 0.0;
+      final e = n - delay;
+      if (e >= 0 && e < echo.length) v += echo[e] * 0.35;
+      out[n] = _soft(v);
     }
     return out;
   }

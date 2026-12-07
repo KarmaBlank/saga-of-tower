@@ -13,7 +13,7 @@ archivos: todo se sintetiza por código al arrancar
 | Golpe fuerte (≥ 12) | largo, grave y saturado («crunch») |
 | Bloqueo en escudo | «tink» metálico |
 | Parry | campanazo brillante que sube |
-| Golpe dentro de un combo (golpe 2 en adelante) | el golpe + un «pim» que sube **un semitono por golpe** (do6 hacia arriba, 14 niveles), como en Killer Instinct: se oye que el combo sigue |
+| Golpe dentro de un combo (golpe 2 en adelante) | **el mismo golpe** con una variante: sube medio semitono por golpe (tope de 4 semitonos) y suma un eco seco a los ~28 ms («ta-tak»). Se oye que el combo sigue sin notas agudas aparte (el «pim» anterior molestaba) |
 | Counter | golpe fuerte + campanazo metálico grave y largo |
 
 ## 2. Cómo

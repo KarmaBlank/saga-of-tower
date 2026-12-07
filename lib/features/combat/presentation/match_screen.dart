@@ -573,21 +573,71 @@ class _CounterBanner extends StatelessWidget {
     Shadow(color: Color(0xFF3A0008), offset: Offset(4, 4)),
   ];
 
+  /// El cartel se compone UNA vez como imagen (a 2x): escalar y
+  /// desvanecer texto con sombras cada cuadro rearmaba el párrafo y
+  /// pasaba por una capa de opacidad → bajones de FPS al salir el counter.
+  static ui.Image? _img;
+  static const double _res = 2;
+
+  static ui.Image _image() => _img ??= _render();
+
+  static ui.Image _render() {
+    final tp = TextPainter(
+      text: TextSpan(
+          text: 'COUNTER',
+          style: Px.t(30, const Color(0xFFFF2A3C))
+              .copyWith(shadows: _outline, height: 1)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    const pad = 6.0;
+    final w = tp.width + pad * 2, h = tp.height + pad * 2;
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec)..scale(_res);
+    tp.paint(c, const Offset(pad, pad));
+    tp.dispose();
+    return rec
+        .endRecording()
+        .toImageSync((w * _res).ceil(), (h * _res).ceil());
+  }
+
   @override
   Widget build(BuildContext context) {
     final pop = age < 6 ? 1.6 - age * 0.1 : 1.0;
     final fade = age < 55 ? 1.0 : (1 - (age - 55) / 15).clamp(0.0, 1.0);
-    return Opacity(
-      opacity: fade,
-      child: Transform(
-        transform: Matrix4.skewX(-0.25)..scaleByDouble(pop, pop, 1, 1),
-        alignment: Alignment.center,
-        child: Text('COUNTER',
-            style: Px.t(30, const Color(0xFFFF2A3C))
-                .copyWith(shadows: _outline, height: 1)),
-      ),
+    final img = _image();
+    return SizedBox(
+      width: img.width / _res,
+      height: img.height / _res,
+      child: CustomPaint(painter: _BannerPainter(img, pop, fade)),
     );
   }
+}
+
+class _BannerPainter extends CustomPainter {
+  _BannerPainter(this.img, this.pop, this.fade);
+  final ui.Image img;
+  final double pop, fade;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ctr = size.center(Offset.zero);
+    canvas
+      ..save()
+      ..translate(ctr.dx, ctr.dy)
+      ..transform((Matrix4.skewX(-0.25)..scaleByDouble(pop, pop, 1, 1)).storage);
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromCenter(center: Offset.zero, width: size.width, height: size.height),
+      Paint()
+        ..color = Color.fromRGBO(255, 255, 255, fade)
+        ..filterQuality = FilterQuality.low,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BannerPainter old) => old.pop != pop || old.fade != fade;
 }
 
 /// Contador de combo estilo pelea 2D: número grande blanco en cursiva con

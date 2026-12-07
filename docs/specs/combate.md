@@ -106,6 +106,26 @@ Cada ataque es datos (`roster.dart`): cuadros, cajas de golpe circulares
 (cuadros activos, daño, ángulo, empuje base y crecimiento), eventos
 (impulsos, proyectiles), lag de aterrizaje y ventanas de autocancel.
 
+**Armadura** (`armorFrom..armorTo`, como el power crush de Tekken): en
+esos cuadros recibe el daño pero no se interrumpe (medio congelamiento).
+No para agarres ni el súper, y no salva de un golpe que mata. Piedra,
+papel o tijera: armadura le gana al golpe, el agarre le gana a la
+armadura.
+
+**Agarres de comando** (`HitboxDef.throwInto`): un especial cuya caja
+agarra (pasa el escudo) y dispara enseguida su lanzamiento propio
+(`MoveSlot.cmdThrowA/B/C`), sin elegir dirección. Con `grabAir` atrapa
+también al rival en el aire (antiaéreo). Pierden contra el salto y los
+golpes; si fallan, quedan muy expuestos.
+
+**Proyectiles** (`ProjectileDef`): cada ataque puede tener el suyo (el
+estado guarda de qué ataque salió). Pueden tener gravedad y rebote
+(granadas), aceleración y búsqueda de altura (misil), explosión (radio
+grande, golpea una vez, `explosionFrames`), explotar o no al tocar
+(`contactExplodes`), ser a distancia (`remote`: repetir el ataque
+detona la carga puesta) y un tope por dueño (`maxActive`). Todo entero,
+en el estado del rollback (`ProjectileState`).
+
 ### 6.1 Agarre, lanzamientos y re-agarre
 
 Botón agarre (RB / Z / O). **Pasa el escudo**. Agarra a un rival en el
@@ -242,6 +262,10 @@ sobre el rival en el aire.
 - Aturdimiento en escudo: `2 + daño × 0,8`.
 
 ## 9. Aterrizaje y autocancel
+
+**Aterrizar de un salto** (sin ataque): depende del stick al tocar el
+piso. A fondo hacia el rival → sigue **corriendo** (no queda «sembrado»);
+apenas inclinado → **camina**; suelto → cae quieto (lag normal de 3).
 
 Aterrizar durante un aéreo da su lag de aterrizaje, **salvo** que caiga
 en su ventana de autocancel (al principio o al final): ahí es lag normal

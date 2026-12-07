@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import '../../../core/fixed/fx.dart';
+import '../domain/character.dart';
 import '../domain/fighter_state.dart';
 import '../domain/match_state.dart';
 import '../domain/move.dart';
@@ -463,7 +464,8 @@ class MatchRenderer {
         .withValues(alpha: alpha);
     // Cuerpo de tubos gruesos de un solo color (lo de atrás apenas más
     // oscuro, para leer las piernas cruzadas).
-    final limbW = 5 * scale;
+    final look = ch.look;
+    final limbW = look.limb * scale;
     final back = _limb(Color.lerp(main, dark, 0.45)!, limbW);
     final front = _limb(main, limbW);
 
@@ -474,16 +476,31 @@ class MatchRenderer {
     final sway = math.sin(s.frame * 0.25) * 1.5;
     final tailDir = -facing.toDouble();
     final trail = 6 + vel.abs() * 1.6;
-    final accent = _line(
-      ch.id == 'brisa' ? pal.light : const Color(0xFFFFE08A),
-      1,
-    );
-    if (ch.id == 'pompa') {
+    final accent = _line(const Color(0xFFFFE08A), 1);
+    if (look.accessory == Accessory.curl) {
       // Mechón enrulado arriba de la cabeza (no se mueve con la velocidad).
       final top = head + Offset(facing * 1.0, -9.5);
       c.drawCircle(top, 2.5, _px(main));
       c.drawCircle(top + Offset(facing * 2.0, 1), 1.2, _px(dark));
-    } else if (ch.id == 'brisa') {
+    } else if (look.accessory == Accessory.mohawk) {
+      // Cresta: tres picos que se inclinan con la velocidad.
+      for (var k = -1; k <= 1; k++) {
+        final b = head + Offset(k * 3.0 * scale, -look.headR * scale + 1);
+        c.drawLine(b, b + Offset(tailDir * vel.abs() * 0.4, -4.5 * scale + k.abs() * 1.0),
+            _line(dark, 2.5));
+      }
+    } else if (look.accessory == Accessory.cap) {
+      // Gorra con visera hacia adelante.
+      final top = head + Offset(0, -look.headR * scale * 0.55);
+      c.drawRect(Rect.fromCenter(center: top, width: look.headR * 2 * scale, height: 4 * scale),
+          _px(dark));
+      c.drawRect(Rect.fromLTWH(top.dx + (facing > 0 ? look.headR * scale - 1 : -look.headR * scale - 5 * scale + 1),
+          top.dy + 1 * scale, 5 * scale, 2 * scale), _px(dark));
+    } else if (look.accessory == Accessory.cropped) {
+      // Pelo al ras: casquete oscuro, sin cola.
+      c.drawArc(Rect.fromCircle(center: head, radius: look.headR * scale + 0.5),
+          math.pi * 1.05, math.pi * 0.9, false, _line(dark, 2.5));
+    } else if (look.accessory == Accessory.ponytail) {
       final a = head + Offset(tailDir * 4, -3);
       final b = a + Offset(tailDir * trail * 0.6, 3 + sway);
       final d = b + Offset(tailDir * trail * 0.5, 4 - sway);
@@ -500,14 +517,14 @@ class MatchRenderer {
     c.drawLine(p[Skeleton.elbowB], p[Skeleton.handB], back);
     c.drawLine(p[Skeleton.hip], p[Skeleton.kneeB], back);
     c.drawLine(p[Skeleton.kneeB], p[Skeleton.footB], back);
-    c.drawLine(p[Skeleton.hip], p[Skeleton.neck], _limb(main, 8 * scale));
+    c.drawLine(p[Skeleton.hip], p[Skeleton.neck], _limb(main, look.torso * scale));
     c.drawLine(p[Skeleton.hip], p[Skeleton.kneeF], front);
     c.drawLine(p[Skeleton.kneeF], p[Skeleton.footF], front);
     c.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowF], front);
     c.drawLine(p[Skeleton.elbowF], p[Skeleton.handF], front);
     // Cabeza: círculo relleno + ojo.
     // Pompa: cabeza-globo (casi todo el personaje es la cabeza).
-    final hr = (ch.id == 'pompa' ? 11 : 7) * scale;
+    final hr = look.headR * scale;
     c.drawCircle(head, hr, _px(main));
     final eye = head + Offset(facing * 3 * scale, -1);
     c.drawRect(
@@ -515,7 +532,7 @@ class MatchRenderer {
       _px(const Color(0xFF1A1020)),
     );
     // Puños: apenas más grandes que el tubo.
-    c.drawCircle(p[Skeleton.handF], 3.2 * scale, _px(main));
+    c.drawCircle(p[Skeleton.handF], look.fist * scale, _px(main));
     // Candado: tiene protección de re-agarre (no se lo puede agarrar).
     if (f.regrabGuard > 0 && (f.regrabGuard > 20 || (s.frame ~/ 3).isEven)) {
       final q = head + Offset(0, -hr - 9);
@@ -535,6 +552,19 @@ class MatchRenderer {
       final col = f.parryWindow > 0 ? const Color(0xFFFFFFFF) : pal.light;
       c.drawCircle(center, r, _px(col.withValues(alpha: 0.35)));
       c.drawCircle(center, r, _line(col.withValues(alpha: 0.9), 1));
+    }
+    // Armadura: contorno naranja mientras aguanta golpes; al recibir uno,
+    // un anillo que se abre (se lee «no lo interrumpiste»).
+    if (attacking && ch.move(f.moveSlot!).armoredAt(f.actFrame)) {
+      final center = toScreen(f.x, f.y + ch.stats.height * fx ~/ 2);
+      c.drawCircle(center, ch.stats.height * 0.62,
+          _line(const Color(0xAAFFA040), 2));
+    }
+    final armorAge = s.frame - f.armorFrame;
+    if (armorAge >= 0 && armorAge < 14) {
+      final center = toScreen(f.x, f.y + ch.stats.height * fx ~/ 2);
+      c.drawCircle(center, ch.stats.height * 0.62 + armorAge * 2.0,
+          _line(Color.fromRGBO(255, 190, 90, 1 - armorAge / 14), 3));
     }
     if (f.act == Act.shieldBreak || f.act == Act.parried) {
       // Estrellitas de mareo.
@@ -589,7 +619,50 @@ class MatchRenderer {
       final pos = toScreen(pr.x, pr.y);
       final pal = PlayerPalette.of[pr.owner];
       final dir = pr.vx >= 0 ? 1.0 : -1.0;
-      if (Roster.all[pr.character].id == 'brisa') {
+      final def = Simulation.projectileDef(pr);
+      if (pr.boom > 0) {
+        _explosion(c, pos, def, pr);
+        continue;
+      }
+      if (def.look == ProjectileLook.grenade) {
+        // Granada: bola oscura con anillo del jugador y luz que parpadea
+        // más rápido cuando le falta poco.
+        c.drawCircle(pos, 4, _px(const Color(0xFF2E3B2A)));
+        c.drawCircle(pos, 4, _line(pal.light, 1));
+        final fast = pr.life < 30;
+        if (((pr.age ~/ (fast ? 3 : 8)) & 1) == 0) {
+          c.drawRect(Rect.fromCenter(center: pos + const Offset(0, -4), width: 2, height: 2),
+              _px(const Color(0xFFFF4040)));
+        }
+        continue;
+      }
+      if (def.look == ProjectileLook.missile) {
+        // Misil: cuerpo largo inclinado según su vuelo + llama atrás.
+        final ang = math.atan2(-pr.vy.toDouble(), pr.vx.toDouble());
+        c.save();
+        c.translate(pos.dx, pos.dy);
+        c.rotate(ang);
+        c.drawRect(const Rect.fromLTWH(-7, -2, 12, 4), _px(const Color(0xFFD8D8E0)));
+        c.drawRect(const Rect.fromLTWH(5, -2, 3, 4), _px(pal.main));
+        final flick = (pr.age & 1) == 0 ? 6.0 : 4.0;
+        c.drawRect(Rect.fromLTWH(-7 - flick, -1.5, flick, 3), _px(const Color(0xFFFFB030)));
+        c.drawRect(Rect.fromLTWH(-7 - flick * 0.5, -1, flick * 0.5, 2), _px(const Color(0xFFFFF2B0)));
+        c.restore();
+        continue;
+      }
+      if (def.look == ProjectileLook.charge) {
+        // Carga: bloque con luz roja; parpadea siempre (está armada).
+        c.drawRect(Rect.fromCenter(center: pos + const Offset(0, -3), width: 10, height: 6),
+            _px(const Color(0xFF6B5A3A)));
+        c.drawRect(Rect.fromCenter(center: pos + const Offset(0, -3), width: 10, height: 6),
+            _line(pal.light, 1));
+        if (((pr.age ~/ 15) & 1) == 0) {
+          c.drawRect(Rect.fromCenter(center: pos + const Offset(2, -5), width: 2, height: 2),
+              _px(const Color(0xFFFF3030)));
+        }
+        continue;
+      }
+      if (def.look == ProjectileLook.wind) {
         final path = Path()
           ..moveTo(pos.dx + dir * 6, pos.dy)
           ..quadraticBezierTo(
@@ -627,6 +700,29 @@ class MatchRenderer {
         c.drawCircle(pos, pulse, _px(const Color(0xFFFFD34D)));
         c.drawCircle(pos, 3, _px(const Color(0xFFFFFFFF)));
       }
+    }
+  }
+
+  /// Explosión de granada, misil o carga: bola que se abre y se apaga,
+  /// anillo y chispas (sin destellos de pantalla completa).
+  void _explosion(Canvas c, Offset pos, ProjectileDef def, ProjectileState pr) {
+    final hb = def.explosion!;
+    final k = 1 - pr.boom / def.explosionFrames; // 0 → 1
+    final r = hb.r * (0.45 + 0.65 * k);
+    final center = pos + Offset(0, -hb.y.toDouble());
+    final a = (1 - k).clamp(0.0, 1.0);
+    c.drawCircle(center, r, _px(Color.fromRGBO(255, 150, 40, 0.55 * a + 0.2)));
+    c.drawCircle(center, r * 0.6, _px(Color.fromRGBO(255, 236, 160, a)));
+    c.drawCircle(center, r * 1.15, _line(Color.fromRGBO(255, 255, 255, a), 2));
+    for (var j = 0; j < 8; j++) {
+      final ang = j * math.pi / 4 + pr.x % 7 * 0.1;
+      final d = r * (0.9 + 0.6 * k);
+      c.drawRect(
+          Rect.fromCenter(
+              center: center + Offset(math.cos(ang) * d, math.sin(ang) * d),
+              width: 3,
+              height: 3),
+          _px(Color.fromRGBO(60, 40, 40, a)));
     }
   }
 
@@ -965,6 +1061,7 @@ class MatchRenderer {
           c.drawLine(Offset(wx, cy + j * 7),
               Offset(wx + dir * len, cy + j * 11), _line(Color.fromRGBO(255, 250, 230, a), 2));
         }
+        _splash(c, Offset(wx, cy), Offset(dir, 0), wAge.toDouble(), f.wallFrame);
         // Grietas en la pared (zigzag fijo por golpe).
         final seed = f.wallFrame * 7;
         for (var j = 0; j < 4; j++) {
@@ -1013,19 +1110,55 @@ class MatchRenderer {
                 _px(Color.fromRGBO(150, 140, 170, a)));
           }
         }
-        if (f.act == Act.knockdown) {
-          final tp = TextPainter(
-            text: TextSpan(
-                text: 'SIN TECH',
-                style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: Color.fromRGBO(255, 210, 90, a))),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          tp.paint(c, base + Offset(-tp.width / 2, -44 - t * 0.5));
-        }
+        _splash(c, base, const Offset(0, -1), t, f.actFrame + f.x ~/ fx);
       }
+    }
+  }
+
+  /// Splash de «no hizo tech» (reemplaza al cartel «SIN TECH»): una
+  /// corona de gotas que salta desde el impacto hacia [out] (arriba en el
+  /// suelo, hacia el centro en la pared) y cae con gravedad, más una
+  /// mancha aplastada que se encoge. [t] en cuadros desde el golpe.
+  void _splash(Canvas c, Offset at, Offset out, double t, int seed) {
+    if (t >= 26) return;
+    final a = 1 - t / 26;
+    final ground = out.dy != 0;
+    // Dirección «afuera» (perpendicular a la superficie) y «a lo largo».
+    final n = ground ? const Offset(0, -1) : Offset(out.dx, 0);
+    final along = ground ? const Offset(1, 0) : const Offset(0, 1);
+    // Mancha aplastada sobre la superficie.
+    final splat = (1 - t / 26) * 22 + 8;
+    c.drawOval(
+        Rect.fromCenter(
+            center: at + n * 1.5,
+            width: ground ? splat * 2 : 5,
+            height: ground ? 5 : splat * 2),
+        _px(Color.fromRGBO(255, 246, 225, 0.55 * a)));
+    // Corona: 11 gotas en abanico, rápidas al centro y bajas a los lados.
+    for (var j = 0; j < 11; j++) {
+      final u = j / 10 * 2 - 1; // -1..1 a lo largo de la superficie
+      final jitter = ((seed * 31 + j * 17) % 7 - 3) * 0.12;
+      final spOut = 3.4 - 1.9 * u.abs() + jitter;
+      final spAlong = u * 2.6;
+      // Gravedad: en el suelo tira hacia abajo (contra «afuera»); en la
+      // pared las gotas caen hacia el piso.
+      final g = 0.2 * t * t;
+      final p = at +
+          n * (spOut * t) +
+          along * (spAlong * t) +
+          (ground ? Offset(0, g) : Offset(0, g * 0.8));
+      if (ground && p.dy > at.dy) continue; // ya volvió al piso
+      final size = 4.0 - 2.5 * (t / 26) - u.abs();
+      c.drawRect(
+          Rect.fromCenter(center: p, width: size.clamp(1.5, 4), height: (size * 1.6).clamp(2, 6)),
+          _px(Color.fromRGBO(255, 255, 255, a)));
+    }
+    // Destello corto del impacto (primeros 5 cuadros).
+    if (t < 5) {
+      final r = 10 + t * 5;
+      final col = _line(Color.fromRGBO(255, 255, 255, 1 - t / 5), 2);
+      c.drawLine(at - along * r, at + along * r, col);
+      c.drawLine(at, at + n * (r * 0.8), col);
     }
   }
 
@@ -1103,11 +1236,8 @@ class MatchRenderer {
     }
     for (final pr in s.projectiles) {
       if (!pr.active) continue;
-      final r = Roster.all[pr.character]
-          .move(MoveSlot.nspecial)
-          .projectile!
-          .hitbox
-          .r;
+      final def = Simulation.projectileDef(pr);
+      final r = pr.boom > 0 ? def.explosion!.r : def.hitbox.r;
       c.drawCircle(
         toScreen(pr.x, pr.y),
         r.toDouble(),

@@ -130,8 +130,9 @@ class LocalDriver extends MatchDriver {
 
   void _placeForTrial() {
     restart();
-    state.fighters[0].x = -13 * fx;
-    state.fighters[1].x = 13 * fx;
+    final x = trial?.startX ?? -13;
+    state.fighters[0].x = x * fx;
+    state.fighters[1].x = (x + 26) * fx;
   }
   @override
   final Simulation sim;

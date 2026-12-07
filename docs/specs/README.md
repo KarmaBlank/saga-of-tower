@@ -12,3 +12,4 @@
 | [audio.md](audio.md) | Borrador |
 | [replays.md](replays.md) | Borrador |
 | [tutorial.md](tutorial.md) | Borrador |
+| [personajes.md](personajes.md) | Borrador |

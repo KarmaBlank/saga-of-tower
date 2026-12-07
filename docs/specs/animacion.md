@@ -120,13 +120,25 @@ duerme el Descanso.
   (cadena, salto de persecución) el luchador deja fantasmas **azules**:
   se lee «estoy en combo». Sale de `cancelFrame`.
 - **COUNTER**: cartel enorme rojo en cursiva con borde blanco que entra
-  grande, se asienta y se desvanece (~1 s), del lado de quien pega.
+  grande, se asienta y se desvanece (~1 s), del lado de quien pega. Se
+  compone **una vez** como imagen y solo se escala y desvanece esa imagen
+  (rearmar el texto con sombras cada cuadro bajaba ~40 FPS).
 - **Tech fallado**: cae **aplastado** (brazos y piernas abiertos), rebota
   un poco y queda tirado; onda en el piso, polvo a los dos lados,
-  cascotes y el cartel «SIN TECH». Con tech se ve como siempre (chispas
-  a los lados).
+  cascotes y un **splash**: corona de gotas blancas que salta del
+  impacto y cae, una mancha aplastada que se encoge y un destello corto.
+  Sin cartel de texto. Con tech se ve como siempre (chispas a los lados).
 - **Golpe contra la pared** (sin tech): onda aplastada sobre la pared,
-  grietas, rayos y cascotes.
+  grietas, rayos, cascotes y el mismo splash, saliendo de la pared.
+- **Armadura**: contorno naranja mientras dura; al aguantar un golpe, un
+  anillo naranja que se abre.
+- **Proyectiles**: orbe, cuchilla de viento, granada (luz que parpadea
+  más rápido cuando le falta poco), misil (inclinado según su vuelo, con
+  llama) y carga (bloque con luz roja). Las explosiones son una bola que
+  se abre, anillo y chispas, sin destellos de pantalla completa.
+- **Aspecto por personaje**: accesorio (bandana, coleta, rulo, cresta,
+  gorra, pelo al ras), radio de cabeza, grosor de torso, brazos y puño
+  salen de `CharacterLook` (datos del personaje, solo vista).
 
 Todo derivado del estado (no hay partículas que guardar).
 

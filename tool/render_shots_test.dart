@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:saga_of_tower/features/combat/domain/fighter_state.dart';
 import 'package:saga_of_tower/features/combat/domain/input.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
+import 'package:saga_of_tower/features/combat/domain/roster.dart';
 import 'package:saga_of_tower/features/combat/domain/simulation.dart';
 import 'package:saga_of_tower/features/combat/presentation/match_renderer.dart';
 import 'package:saga_of_tower/features/training/domain/dummy.dart';
@@ -119,6 +120,68 @@ void main() {
         sim.step(s, cpuA.cpuInput(s, 0), cpuB.cpuInput(s, 1));
         if (t % 100 == 99) await shot('04_cpu_$t');
       }
+
+      // Personajes nuevos (docs/specs/personajes.md).
+      Future<void> steps(int n, [int p1 = 0, int p2 = 0]) async {
+        for (var i = 0; i < n; i++) {
+          sim.step(s, p1, p2);
+          r.render(s, sim).dispose();
+        }
+      }
+
+      sim.reset(s, Roster.indexOf('bruno'), Roster.indexOf('hollin'));
+      s.fighters[0].x = -30 * 1000;
+      s.fighters[1].x = 30 * 1000;
+      await steps(20);
+      await shot('11_bruno_vs_hollin');
+      sim.reset(s, Roster.indexOf('acero'), Roster.indexOf('kael'));
+      s.fighters[0].x = -30 * 1000;
+      s.fighters[1].x = 30 * 1000;
+      await steps(20);
+      await shot('12_acero_vs_kael');
+      // Hollín: granada en vuelo, explosión, carga y misil.
+      sim.reset(s, Roster.indexOf('hollin'), Roster.indexOf('kael'));
+      s.fighters[0].x = -60 * 1000;
+      s.fighters[1].x = 60 * 1000;
+      await steps(1, Btn.special);
+      await steps(20);
+      await shot('13_granada');
+      var g = 0;
+      while (!s.projectiles.any((p) => p.active && p.boom > 0) && g++ < 120) {
+        await steps(1);
+      }
+      await steps(3);
+      await shot('14_explosion');
+      sim.reset(s, Roster.indexOf('hollin'), Roster.indexOf('kael'));
+      s.fighters[0].x = -120 * 1000;
+      s.fighters[1].x = 100 * 1000;
+      await steps(1, Btn.down | Btn.special);
+      await steps(40);
+      await steps(1, Btn.right | Btn.special);
+      await steps(40);
+      await shot('15_carga_y_misil');
+      // Armadura de Acero aguantando un jab.
+      sim.reset(s, Roster.indexOf('acero'), Roster.indexOf('kael'));
+      s.fighters[0].x = 0;
+      s.fighters[1].x = 30 * 1000;
+      await steps(1, Btn.special);
+      await steps(1, 0, Btn.weak);
+      await steps(6);
+      await shot('16_armadura');
+      // Bruno: Martinete (agarre de comando) en curso.
+      sim.reset(s, Roster.indexOf('bruno'), Roster.indexOf('kael'));
+      s.fighters[0].x = 0;
+      s.fighters[1].x = 26 * 1000;
+      await steps(1, Btn.down | Btn.special);
+      await steps(30, 0, Btn.shield);
+      await shot('17_martinete');
+      // Sin tech: splash en el piso.
+      g = 0;
+      while (s.fighters[1].act != Act.knockdown && g++ < 120) {
+        await steps(1);
+      }
+      await steps(4);
+      await shot('18_splash_sin_tech');
     });
   });
 }

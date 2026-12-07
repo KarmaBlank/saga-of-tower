@@ -143,6 +143,9 @@ class FighterState {
   /// Cuadro del último counter recibido (golpe en el arranque).
   int counterFrame = -1000;
 
+  /// Cuadro del último golpe aguantado con armadura (vista).
+  int armorFrame = -1000;
+
   /// Agarres seguidos recibidos en el combo actual (tope de chaingrab).
   int grabChain = 0;
   int lastHitX = 0, lastHitY = 0;
@@ -213,6 +216,7 @@ class FighterState {
     combo = o.combo;
     lastHitFrame = o.lastHitFrame;
     counterFrame = o.counterFrame;
+    armorFrame = o.armorFrame;
     grabChain = o.grabChain;
     lastHitX = o.lastHitX;
     lastHitY = o.lastHitY;
@@ -230,7 +234,7 @@ class FighterState {
         airDashUsed ? 1 : 0, sideSpecialUsed ? 1 : 0,
         fastFall ? 1 : 0, shortHop ? 1 : 0, tumble ? 1 : 0, hitlag,
         pendingKb, pendingAngle, pendingAutolink ? 1 : 0, hitstunLeft,
-        invuln, counterFrame, fastFallFrame, grabChain, platform, downFrames, parryWindow, parryLock, techWindow, techLock,
+        invuln, counterFrame, armorFrame, fastFallFrame, grabChain, platform, downFrames, parryWindow, parryLock, techWindow, techLock,
         prevInput, buffer, bufferAge, tapDir, tapAge,
       ];
 }
@@ -244,7 +248,19 @@ class ProjectileState {
   int life = 0;
   int age = 0;
 
+  /// Ataque que lo disparó (`MoveSlot.index`): de ahí sale su definición.
+  int slot = MoveSlot.nspecial.index;
+
+  /// Cuadros de explosión que quedan (0 = vuela).
+  int boom = 0;
+
+  /// La explosión ya golpeó (golpea una sola vez).
+  bool boomHit = false;
+
   void copyFrom(ProjectileState o) {
+    slot = o.slot;
+    boom = o.boom;
+    boomHit = o.boomHit;
     active = o.active;
     owner = o.owner;
     character = o.character;
@@ -257,5 +273,6 @@ class ProjectileState {
   }
 
   List<int> get hashFields =>
-      [active ? 1 : 0, owner, character, x, y, vx, vy, life, age];
+      [active ? 1 : 0, owner, character, x, y, vx, vy, life, age, slot,
+          boom, boomHit ? 1 : 0];
 }

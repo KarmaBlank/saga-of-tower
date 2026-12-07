@@ -882,22 +882,59 @@ class Simulation {
         case MoveEventKind.projectile:
           final def = m.projectile;
           if (def == null) break;
-          for (final p in s.projectiles) {
-            if (p.active) continue;
-            p
-              ..active = true
-              ..owner = i
-              ..character = s.characters[i]
-              ..x = f.x + f.facing * def.spawnX * fx
-              ..y = f.y + def.spawnY * fx
-              ..vx = f.facing * def.vx
-              ..vy = def.vy
-              ..life = def.life
-              ..age = 0;
-            break;
-          }
+          _spawnProjectile(s, i, m.slot, def);
       }
     }
+  }
+
+  /// Dispara el proyectil de [slot] (o detona la carga puesta, si es a
+  /// distancia y ya hay una). Respeta el tope [ProjectileDef.maxActive].
+  void _spawnProjectile(MatchState s, int i, MoveSlot slot, ProjectileDef def) {
+    final f = s.fighters[i];
+    var mine = 0;
+    for (final p in s.projectiles) {
+      if (!p.active || p.owner != i || p.slot != slot.index) continue;
+      if (def.remote && p.boom == 0) {
+        // Detonar: la carga explota donde esté.
+        _explode(p, def);
+        return;
+      }
+      mine++;
+    }
+    if (mine >= def.maxActive) return;
+    for (final p in s.projectiles) {
+      if (p.active) continue;
+      p
+        ..active = true
+        ..owner = i
+        ..character = s.characters[i]
+        ..slot = slot.index
+        ..x = f.x + f.facing * def.spawnX * fx
+        ..y = f.y + def.spawnY * fx
+        ..vx = f.facing * def.vx
+        ..vy = def.vy
+        ..life = def.life
+        ..age = 0
+        ..boom = 0
+        ..boomHit = false;
+      return;
+    }
+  }
+
+  /// Definición del proyectil (sale del ataque que lo disparó).
+  static ProjectileDef projectileDef(ProjectileState p) =>
+      Roster.all[p.character].move(MoveSlot.values[p.slot]).projectile!;
+
+  void _explode(ProjectileState p, ProjectileDef def) {
+    if (def.explosion == null) {
+      p.active = false;
+      return;
+    }
+    p
+      ..boom = def.explosionFrames
+      ..boomHit = false
+      ..vx = 0
+      ..vy = 0;
   }
 
   // ==================================================================
@@ -928,7 +965,7 @@ class Simulation {
       ..vy = 0
       ..lvx = 0
       ..lvy = 0
-      ..grounded = true
+      ..grounded = a.grounded
       ..fastFall = false
       ..parryWindow = 0;
     _enter(d, Act.grabbed);
@@ -1303,7 +1340,17 @@ class Simulation {
         _enter(f, Act.land, 10);
         if (left > 0) f.invuln = left;
       case Act.air:
-        _enter(f, Act.land, normalLandingLag);
+        // Caer con el stick: a fondo hacia el rival sigue corriendo (sin
+        // quedar «sembrado»), apenas inclinado camina, suelto cae quieto
+        // (docs/specs/combate.md, «Aterrizar»).
+        _faceFoe(s, i);
+        if (dx != 0 && dx == f.facing && _held(input, Btn.run)) {
+          _enter(f, Act.run);
+        } else if (dx != 0) {
+          _enter(f, Act.walk);
+        } else {
+          _enter(f, Act.land, normalLandingLag);
+        }
       case Act.shieldBreak:
       case Act.parried:
         f.vx = 0;
@@ -1322,14 +1369,61 @@ class Simulation {
   void _projectiles(MatchState s) {
     for (final p in s.projectiles) {
       if (!p.active) continue;
+      final def = projectileDef(p);
+      p.age++;
+      if (p.boom > 0) {
+        // Explotando: no se mueve; se apaga al terminar.
+        if (--p.boom == 0) p.active = false;
+        continue;
+      }
+      // Misil: acelera y corrige la altura hacia el rival.
+      if (def.accel != 0) {
+        final dir = p.vx >= 0 ? 1 : -1;
+        final sp = math.min(def.maxSpeed, p.vx.abs() + def.accel);
+        p.vx = dir * sp;
+      }
+      if (def.homing != 0) {
+        // Busca la altura del pecho del rival: [homing] es la velocidad
+        // vertical máxima; gira de a poco.
+        final foe = s.fighters[1 - p.owner];
+        final ty = foe.y + charOf(s, 1 - p.owner).stats.height * fx ~/ 2;
+        final target = clampInt((ty - p.y) ~/ 16, -def.homing, def.homing);
+        p.vy = approach(p.vy, target, def.homing ~/ 8 + 1);
+      }
+      p.vy -= def.gravity;
       p.x += p.vx;
       p.y += p.vy;
-      p.age++;
-      if (--p.life <= 0 ||
-          p.x < stage.wallLeft * fx ||
-          p.x > stage.wallRight * fx) {
-        p.active = false;
+      // Piso: rebota, se queda (carga) o explota (misil).
+      if (p.y < 0) {
+        p.y = 0;
+        if (def.gravity == 0) {
+          _explode(p, def);
+          continue;
+        }
+        if (def.bouncePct > 0) {
+          p.vy = -p.vy * def.bouncePct ~/ 100;
+          p.vx = p.vx * def.bouncePct ~/ 100;
+          if (p.vy < 600) p.vy = 0;
+        } else {
+          p.vx = 0;
+          p.vy = 0;
+        }
       }
+      final wl = stage.wallLeft * fx, wr = stage.wallRight * fx;
+      if (p.x < wl || p.x > wr) {
+        if (def.bouncePct > 0 && def.gravity > 0) {
+          p.x = p.x < wl ? wl : wr;
+          p.vx = -p.vx * def.bouncePct ~/ 100;
+        } else if (def.explosion != null) {
+          p.x = p.x < wl ? wl : wr;
+          _explode(p, def);
+          continue;
+        } else {
+          p.active = false;
+          continue;
+        }
+      }
+      if (--p.life <= 0) _explode(p, def);
     }
   }
 
@@ -1400,7 +1494,7 @@ class Simulation {
       final def = s.fighters[d];
       for (final hb in m.hitboxes) {
         if (!hb.activeAt(f.actFrame)) continue;
-        if (hb.grab && !_grabbable(def)) continue;
+        if (hb.grab && !_grabbable(def, air: hb.grabAir)) continue;
         if (f.hitMask & (1 << hb.group) != 0) continue;
         final cx = f.x + hb.x * f.facing * fx;
         final cy = f.y + hb.y * fx;
@@ -1415,9 +1509,24 @@ class Simulation {
       if (!p.active) continue;
       final d = 1 - p.owner;
       if (intangible(s, d)) continue;
-      final hb = Roster.all[p.character].move(MoveSlot.nspecial).projectile!
-          .hitbox;
+      final def = projectileDef(p);
+      if (p.boom > 0) {
+        // Explosión: golpea una vez, empuja hacia afuera del centro.
+        final hb = def.explosion!;
+        if (p.boomHit) continue;
+        if (_circleRect(p.x, p.y + hb.y * fx, hb.r * fx, hurtbox(s, d))) {
+          p.boomHit = true;
+          final dir = s.fighters[d].x >= p.x ? 1 : -1;
+          hits.add(_Hit(p.owner, d, hb, dir, p.x, p.y, projectile: true));
+        }
+        continue;
+      }
+      final hb = def.hitbox;
       if (_circleRect(p.x, p.y, hb.r * fx, hurtbox(s, d))) {
+        if (def.explosion != null) {
+          if (def.contactExplodes) _explode(p, def);
+          continue; // la explosión es la que golpea
+        }
         p.active = false;
         hits.add(_Hit(p.owner, d, hb, p.vx >= 0 ? 1 : -1, p.x, p.y,
             projectile: true));
@@ -1512,8 +1621,8 @@ class Simulation {
 
   /// Se agarra a quien está en el suelo (también con escudo o en hitstun,
   /// como en Melee: re-agarres), salvo que tenga protección de re-agarre.
-  static bool _grabbable(FighterState d) =>
-      d.grounded &&
+  static bool _grabbable(FighterState d, {bool air = false}) =>
+      (d.grounded || air) &&
       d.regrabGuard == 0 &&
       d.act != Act.knockdown &&
       d.act != Act.ko &&
@@ -1528,6 +1637,33 @@ class Simulation {
     // --- Agarre: el escudo no lo para.
     if (hb.grab) {
       _grab(s, h);
+      // Agarre de comando: el lanzamiento sale solo, enseguida.
+      if (hb.throwInto != null) {
+        _startMove(s, h.attacker, hb.throwInto!);
+        a.vx = 0;
+      }
+      return;
+    }
+
+    // --- Armadura: recibe el daño pero sigue con su ataque (no para
+    // agarres ni el súper).
+    if (d.act == Act.attack &&
+        d.moveSlot != null &&
+        charOf(s, h.defender).move(d.moveSlot!).armoredAt(d.actFrame) &&
+        (h.projectile || a.moveSlot != MoveSlot.superArt) &&
+        (rules.training || d.hp > hb.damage)) {
+      // (Si el golpe lo mata, la armadura no lo salva.)
+      final dmg = hb.damage;
+      d.hp -= dmg;
+      if (d.hp <= 0) d.hp = FighterState.maxHp; // solo entrenamiento
+      d.lastHitFrame = s.frame;
+      d.lastHitX = h.cx;
+      d.lastHitY = h.cy;
+      d.lastHitDamage = dmg;
+      d.armorFrame = s.frame;
+      d.meter = math.min(FighterState.meterMax, d.meter + dmg ~/ 2);
+      d.hitlag = lag ~/ 2;
+      if (!h.projectile) a.hitlag = lag ~/ 2;
       return;
     }
 

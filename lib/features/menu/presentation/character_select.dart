@@ -140,9 +140,13 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
           Text(ch.name, style: Px.t(16, pal.main)),
           Text(ch.title, style: Px.t(8, Px.dim)),
           const SizedBox(height: 8),
+          Text(ch.archetype.label, style: Px.t(10, Px.gold)),
+          const SizedBox(height: 2),
+          Text(ch.archetype.blurb, style: Px.t(8), textAlign: TextAlign.center),
+          const SizedBox(height: 6),
           Text('Peso ${st.weight} · Carrera ${st.run ~/ 100 / 10}',
               style: Px.t(8)),
-          Text('Saltos 2 · Dash aéreo 1', style: Px.t(8)),
+          Text('Saltos ${st.airJumps + 1} · Dash aéreo 1', style: Px.t(8)),
         ]),
       ),
     );
@@ -161,9 +165,13 @@ class _PortraitPainter extends CustomPainter {
     final f = FighterState()
       ..act = Act.idle
       ..facing = facing;
-    final pose = StickAnimator().target(f, Roster.byId(id), frame);
+    final ch = Roster.byId(id);
+    final pose = StickAnimator().target(f, ch, frame);
     const k = 2.0;
-    final sk = StickAnimator.solve(pose, Offset(size.width / 2 / k, (size.height - 6) / k), facing, 1);
+    final sc = ch.stats.height / 52;
+    final sk = StickAnimator.solve(pose, Offset(size.width / 2 / k, (size.height - 6) / k), facing, sc);
+    // Proporciones del personaje (más fino que en la partida: retrato).
+    final limb = ch.look.limb * 0.42 * sc, torso = ch.look.torso * 0.38 * sc;
     canvas.scale(k);
     Paint line(Color c, double w) => Paint()
       ..color = c
@@ -171,16 +179,16 @@ class _PortraitPainter extends CustomPainter {
       ..isAntiAlias = false
       ..strokeCap = StrokeCap.square;
     final p = sk.points;
-    canvas.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowB], line(pal.dark, 2));
-    canvas.drawLine(p[Skeleton.elbowB], p[Skeleton.handB], line(pal.dark, 2));
-    canvas.drawLine(p[Skeleton.hip], p[Skeleton.kneeB], line(pal.dark, 2));
-    canvas.drawLine(p[Skeleton.kneeB], p[Skeleton.footB], line(pal.dark, 2));
-    canvas.drawLine(p[Skeleton.hip], p[Skeleton.neck], line(pal.main, 3));
-    canvas.drawLine(p[Skeleton.hip], p[Skeleton.kneeF], line(pal.main, 2));
-    canvas.drawLine(p[Skeleton.kneeF], p[Skeleton.footF], line(pal.main, 2));
-    canvas.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowF], line(pal.main, 2));
-    canvas.drawLine(p[Skeleton.elbowF], p[Skeleton.handF], line(pal.main, 2));
-    canvas.drawCircle(p[Skeleton.head], 5, Paint()..color = pal.main..isAntiAlias = false);
+    canvas.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowB], line(pal.dark, limb));
+    canvas.drawLine(p[Skeleton.elbowB], p[Skeleton.handB], line(pal.dark, limb));
+    canvas.drawLine(p[Skeleton.hip], p[Skeleton.kneeB], line(pal.dark, limb));
+    canvas.drawLine(p[Skeleton.kneeB], p[Skeleton.footB], line(pal.dark, limb));
+    canvas.drawLine(p[Skeleton.hip], p[Skeleton.neck], line(pal.main, torso));
+    canvas.drawLine(p[Skeleton.hip], p[Skeleton.kneeF], line(pal.main, limb));
+    canvas.drawLine(p[Skeleton.kneeF], p[Skeleton.footF], line(pal.main, limb));
+    canvas.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowF], line(pal.main, limb));
+    canvas.drawLine(p[Skeleton.elbowF], p[Skeleton.handF], line(pal.main, limb));
+    canvas.drawCircle(p[Skeleton.head], ch.look.headR * 0.72 * sc, Paint()..color = pal.main..isAntiAlias = false);
   }
 
   @override

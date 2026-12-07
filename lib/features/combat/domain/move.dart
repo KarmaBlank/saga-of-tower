@@ -34,7 +34,13 @@ enum MoveSlot {
   nairStrong,
   fairStrong,
   uairStrong,
-  dairStrong;
+  dairStrong,
+
+  /// Lanzamientos de los agarres de comando (los dispara el golpe que
+  /// agarra, sin elegir dirección).
+  cmdThrowA,
+  cmdThrowB,
+  cmdThrowC;
 
   /// Aéreo fuerte (remate).
   bool get isStrongAerial =>
@@ -50,11 +56,21 @@ enum MoveSlot {
         fairStrong => fair,
         uairStrong => uair,
         dairStrong => dair,
+        cmdThrowA => bthrow,
+        cmdThrowB => dthrow,
+        cmdThrowC => dthrow,
         _ => this,
       };
 
   bool get isThrow =>
-      this == fthrow || this == bthrow || this == uthrow || this == dthrow;
+      this == fthrow ||
+      this == bthrow ||
+      this == uthrow ||
+      this == dthrow ||
+      isCommandThrow;
+
+  bool get isCommandThrow =>
+      this == cmdThrowA || this == cmdThrowB || this == cmdThrowC;
 
   bool get isAerial =>
       this == nair ||
@@ -90,9 +106,18 @@ class HitboxDef {
     this.hitstunBonus = 0,
     this.meteorOnGroundBounces = false,
     this.grab = false,
+    this.grabAir = false,
+    this.throwInto,
     this.fixedDamage = false,
     this.rest = false,
   });
+
+  /// Agarre de comando que también atrapa al rival en el aire (antiaéreo).
+  final bool grabAir;
+
+  /// Agarre de comando: al agarrar dispara este lanzamiento enseguida
+  /// (no se elige dirección). `null` = agarre normal.
+  final MoveSlot? throwInto;
 
   /// Daño sin escalado de combo (el Descanso de Pompa).
   final bool fixedDamage;
@@ -155,7 +180,11 @@ class MoveEvent {
   final int? vy;
 }
 
-/// Proyectil que dispara un ataque.
+/// Cómo se ve un proyectil (solo vista).
+enum ProjectileLook { orb, wind, grenade, missile, charge }
+
+/// Proyectil que dispara un ataque (docs/specs/combate.md §7). Todo en
+/// enteros: milésimas de px por cuadro.
 class ProjectileDef {
   const ProjectileDef({
     required this.vx,
@@ -164,17 +193,58 @@ class ProjectileDef {
     required this.hitbox,
     this.spawnX = 20,
     this.spawnY = 30,
+    this.look = ProjectileLook.orb,
+    this.gravity = 0,
+    this.bouncePct = 0,
+    this.accel = 0,
+    this.maxSpeed = 0,
+    this.homing = 0,
+    this.explosion,
+    this.explosionFrames = 10,
+    this.contactExplodes = true,
+    this.remote = false,
+    this.maxActive = 3,
   });
 
   final int vx;
   final int vy;
+
+  /// Cuadros de vida; al terminar explota si tiene [explosion].
   final int life;
 
-  /// Su caja de golpe (x/y/start/end se ignoran: va centrada y siempre
-  /// activa).
+  /// Su caja de golpe en vuelo (x/y/start/end se ignoran: va centrada y
+  /// siempre activa).
   final HitboxDef hitbox;
   final int spawnX;
   final int spawnY;
+  final ProjectileLook look;
+
+  /// Gravedad por cuadro (granadas). 0 = vuela recto.
+  final int gravity;
+
+  /// Rebote contra piso y paredes (% de la velocidad que conserva).
+  /// 0 = se queda pegado al piso (cargas) o se apaga en la pared.
+  final int bouncePct;
+
+  /// Aceleración hacia adelante por cuadro hasta [maxSpeed] (misiles).
+  final int accel, maxSpeed;
+
+  /// Corrección vertical hacia el rival por cuadro (misil que busca).
+  final int homing;
+
+  /// Explosión (radio grande, golpea una vez). `null` = no explota.
+  final HitboxDef? explosion;
+  final int explosionFrames;
+
+  /// ¿Explota al tocar al rival? (las cargas no: se detonan a mano).
+  final bool contactExplodes;
+
+  /// Carga a distancia: repetir el ataque con una puesta la detona en vez
+  /// de poner otra.
+  final bool remote;
+
+  /// Cuántos del mismo tipo puede tener el dueño a la vez.
+  final int maxActive;
 }
 
 class MoveDef {
@@ -197,7 +267,16 @@ class MoveDef {
     this.keepOnLand = false,
     this.hopFromGround = false,
     this.holdStrike = false,
+    this.armorFrom = 0,
+    this.armorTo = 0,
   });
+
+  /// Armadura (como el power crush de Tekken): en estos cuadros recibe el
+  /// daño pero no se interrumpe. No para agarres. 0 = sin armadura.
+  final int armorFrom, armorTo;
+
+  bool armoredAt(int frame) =>
+      armorTo > 0 && frame >= armorFrom && frame <= armorTo;
 
   /// Sigue al tocar el suelo (no se corta con lag de aterrizaje).
   final bool keepOnLand;
