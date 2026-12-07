@@ -390,10 +390,31 @@ abstract final class ComboTrials {
             ComboStep(MoveSlot.fstrong, Btn.strong, StepDir.forward),
           ]),
       ComboTrial('Atrapa al vuelo',
-          'Débil arriba lo levanta; especial solo lo atrapa en el aire y lo estrella. Contra el que salta, es tu respuesta.',
+          'Débil arriba lo levanta; especial lo atrapa y, con el stick, elegís hacia dónde tirarlo: arriba lo lanza alto.',
           [
             ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
             ComboStep(MoveSlot.nspecial, Btn.special),
+            ComboStep.throwTo(MoveSlot.uthrow, StepDir.up),
+          ]),
+      ComboTrial('Bomba al piso',
+          'Débil arriba, salto, atrapalo en el aire (especial) y tirá abajo: lo clava en el piso, rebota hasta vos y le das el Panzazo (débil). Si lo atrapás alto, cerrá con el Sentón (abajo + débil).',
+          [
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nspecial, Btn.special),
+            ComboStep.throwTo(MoveSlot.airThrowD, StepDir.down),
+            ComboStep(MoveSlot.nair, Btn.weak),
+          ]),
+      ComboTrial(level: TrialLevel.avanzado, 'Catapulta y otra vez',
+          'En el aire: atrapalo, tiralo arriba, doble salto y atrapalo de nuevo; la segunda vez estrellalo abajo.',
+          [
+            ComboStep(MoveSlot.utilt, Btn.weak, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nspecial, Btn.special),
+            ComboStep.throwTo(MoveSlot.airThrowU, StepDir.up),
+            ComboStep.shortHop(),
+            ComboStep(MoveSlot.nspecial, Btn.special),
+            ComboStep.throwTo(MoveSlot.airThrowD, StepDir.down),
           ]),
       ComboTrial(level: TrialLevel.avanzado, against: ['bruno', 'acero'],
           'Oso que no suelta',
@@ -429,6 +450,32 @@ abstract final class ComboTrials {
           ]),
     ],
     'acero': [
+      ComboTrial('Ráfaga 1-2-3',
+          'Débil tres veces: jab, directo y gancho al hígado. Es la base de todos sus combos en el suelo.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.jab2, Btn.weak),
+            ComboStep(MoveSlot.jab3, Btn.weak),
+          ]),
+      ComboTrial('Ráfaga y directo',
+          'Débil, débil, débil, débil adelante y adelante + especial: cada golpe se cancela en uno más fuerte y el Directo volador lo manda lejos.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.jab2, Btn.weak),
+            ComboStep(MoveSlot.jab3, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+          ]),
+      ComboTrial(level: TrialLevel.avanzado, 'Cadena completa',
+          'Ráfaga 1-2-3, débil adelante, fuerte adelante (Puño taladro) y adelante + especial: jab → tilt → fuerte → especial, el combo más largo en el suelo.',
+          [
+            ComboStep(MoveSlot.jab, Btn.weak),
+            ComboStep(MoveSlot.jab2, Btn.weak),
+            ComboStep(MoveSlot.jab3, Btn.weak),
+            ComboStep(MoveSlot.ftilt, Btn.weak, StepDir.forward),
+            ComboStep(MoveSlot.fstrong, Btn.strong, StepDir.forward),
+            ComboStep(MoveSlot.sspecial, Btn.special, StepDir.forward),
+          ]),
       ComboTrial('Uno-dos y directo',
           'Jab, débil adelante (directo al cuerpo) y adelante + especial: el Directo volador lo manda lejos.',
           [
@@ -519,6 +566,16 @@ class TrialTracker {
       (d.act == Act.getup && d.timer == 1) || // jab reset
       d.hitlag > 0;
 
+  /// ¿El paso es un agarre que sujeta (el agarre o un especial que agarra
+  /// sin lanzar solo, como el agarre aéreo de Bruno)?
+  static bool _grabs(MatchState s, MoveSlot? slot) {
+    if (slot == null) return false;
+    if (slot == MoveSlot.grab) return true;
+    final ch = Roster.all[s.characters[0]];
+    return ch.has(slot) &&
+        ch.move(slot).hitboxes.any((h) => h.grab && h.throwInto == null);
+  }
+
   /// El lanzamiento de un agarre de comando cuenta como el especial que
   /// agarró (el reto dice «→ + Especial», no el lanzamiento).
   static MoveSlot? _origin(MatchState s, MoveSlot? slot) {
@@ -558,7 +615,7 @@ class TrialTracker {
     final holding = d.act == Act.grabbed && a.act == Act.grabbing;
     if (holding && !_wasHolding && done < steps.length &&
         steps[done].kind == StepKind.attack &&
-        steps[done].slot == MoveSlot.grab) {
+        _grabs(s, steps[done].slot)) {
       done++;
     }
     _wasHolding = holding;
@@ -587,7 +644,7 @@ class TrialTracker {
         d.lastHitFrame == s.frame &&
         d.lastHitDamage > 0) {
       final slot = _origin(s, a.moveSlot);
-      final afterGrab = done > 0 && steps[done - 1].slot == MoveSlot.grab;
+      final afterGrab = done > 0 && _grabs(s, steps[done - 1].slot);
       // Tras una espera (p. ej. que no tecnee) la cadena sigue aunque el
       // contador de combo del juego haya vuelto a empezar.
       final afterWait = done > 0 && steps[done - 1].kind == StepKind.wait;

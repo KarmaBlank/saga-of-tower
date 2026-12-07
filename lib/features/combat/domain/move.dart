@@ -40,7 +40,19 @@ enum MoveSlot {
   /// agarra, sin elegir dirección).
   cmdThrowA,
   cmdThrowB,
-  cmdThrowC;
+  cmdThrowC,
+
+  /// Ráfaga del débil (como las cadenas de Tekken): débil, débil, débil.
+  /// Solo los personajes que las tienen; los demás repiten el jab.
+  jab2,
+  jab3,
+
+  /// Lanzamientos de un agarre en el aire: se elige la dirección con el
+  /// stick mientras se lo sujeta (docs/specs/personajes.md).
+  airThrowF,
+  airThrowB,
+  airThrowU,
+  airThrowD;
 
   /// Aéreo fuerte (remate).
   bool get isStrongAerial =>
@@ -59,6 +71,11 @@ enum MoveSlot {
         cmdThrowA => bthrow,
         cmdThrowB => dthrow,
         cmdThrowC => dthrow,
+        jab2 || jab3 => jab,
+        airThrowF => fthrow,
+        airThrowB => bthrow,
+        airThrowU => uthrow,
+        airThrowD => dthrow,
         _ => this,
       };
 
@@ -67,7 +84,17 @@ enum MoveSlot {
       this == bthrow ||
       this == uthrow ||
       this == dthrow ||
-      isCommandThrow;
+      isCommandThrow ||
+      isAirThrow;
+
+  bool get isAirThrow =>
+      this == airThrowF ||
+      this == airThrowB ||
+      this == airThrowU ||
+      this == airThrowD;
+
+  /// Golpes de la ráfaga del débil.
+  bool get isJabString => this == jab || this == jab2 || this == jab3;
 
   bool get isCommandThrow =>
       this == cmdThrowA || this == cmdThrowB || this == cmdThrowC;
@@ -269,7 +296,35 @@ class MoveDef {
     this.holdStrike = false,
     this.armorFrom = 0,
     this.armorTo = 0,
+    this.carry = const [],
   });
+
+  /// Recorrido del agarrado durante un lanzamiento (vacío = queda quieto
+  /// donde lo agarró). Ver [CarryKey].
+  final List<CarryKey> carry;
+
+  /// Dónde va el agarrado en [frame]: (x adelante, y arriba) en px
+  /// relativos al que lanza, o `null` si es «al piso» en y; más el alto
+  /// del salto del que lanza ([CarryKey.hop]) y el giro del agarrado.
+  /// Todo entero (se interpola entre claves).
+  ({int x, int y, bool ground, int hop, int spin}) carryAt(int frame) {
+    final ks = carry;
+    if (frame <= ks.first.frame) return ks.first._v;
+    for (var k = 1; k < ks.length; k++) {
+      final a = ks[k - 1], b = ks[k];
+      if (frame > b.frame) continue;
+      final n = frame - a.frame, d = b.frame - a.frame;
+      int l(int p, int q) => p + (q - p) * n ~/ d;
+      return (
+        x: l(a.x, b.x),
+        y: l(a.y, b.y),
+        ground: b.ground && n * 2 >= d || a.ground && n * 2 < d,
+        hop: l(a.hop, b.hop),
+        spin: l(a.spin, b.spin),
+      );
+    }
+    return ks.last._v;
+  }
 
   /// Armadura (como el power crush de Tekken): en estos cuadros recibe el
   /// daño pero no se interrumpe. No para agarres. 0 = sin armadura.
@@ -324,8 +379,28 @@ class MoveDef {
 
   bool get isAerial => slot.isAerial;
 
+  /// Último cuadro con caja de golpe (0 si no tiene).
+  int get lastActive =>
+      hitboxes.fold(0, (a, h) => h.end > a ? h.end : a);
+
   /// ¿Aterrizar en [frame] autocancela?
   bool autoCancelsAt(int frame) =>
       (autoCancelEarly > 0 && frame <= autoCancelEarly) ||
       (autoCancelLate > 0 && frame >= autoCancelLate);
+}
+
+/// Una clave del recorrido de un lanzamiento: en el cuadro [frame] el
+/// agarrado está a [x] px adelante y [y] px arriba del que lanza (o en el
+/// piso si [ground]), girado [spin] grados (solo vista), y el que lanza
+/// saltó [hop] px (solo vista: su cuerpo sube, sus pies siguen en el
+/// suelo para la simulación). Así un agarre deja de ser «agarra y tira»:
+/// lo levanta, lo da vuelta y lo azota.
+class CarryKey {
+  const CarryKey(this.frame, this.x, this.y,
+      {this.spin = 0, this.hop = 0, this.ground = false});
+  final int frame, x, y, spin, hop;
+  final bool ground;
+
+  ({int x, int y, bool ground, int hop, int spin}) get _v =>
+      (x: x, y: y, ground: ground, hop: hop, spin: spin);
 }

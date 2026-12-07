@@ -102,4 +102,6 @@ class CharacterDef {
   final Map<MoveSlot, MoveDef> moves;
 
   MoveDef move(MoveSlot s) => moves[s]!;
+
+  bool has(MoveSlot s) => moves.containsKey(s);
 }

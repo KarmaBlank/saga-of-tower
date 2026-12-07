@@ -333,12 +333,26 @@ class Simulation {
           _startMove(s, i, MoveSlot.superArt);
           return;
         }
-        // Jab encadenado: repetir el débil desde el cuadro 10.
-        if (m.slot == MoveSlot.jab && f.actFrame >= 10 &&
+        // Jab encadenado: repetir el débil desde el cuadro 10. Quien tiene
+        // ráfaga (jab2, jab3) sigue la cadena 1-2-3 apenas termina el
+        // golpe; después del tercero sigue con tilt → fuerte → especial.
+        if (m.slot.isJabString &&
             _pressed(f, Btn.weak) && Btn.dx(input) == 0 && Btn.dy(input) == 0) {
-          _startMove(s, i, MoveSlot.jab);
-          return;
+          final next = switch (m.slot) {
+            MoveSlot.jab when c.has(MoveSlot.jab2) => MoveSlot.jab2,
+            MoveSlot.jab2 when c.has(MoveSlot.jab3) => MoveSlot.jab3,
+            MoveSlot.jab => MoveSlot.jab,
+            _ => null,
+          };
+          final from = next == MoveSlot.jab ? 10 : m.lastActive + 1;
+          if (next != null && f.actFrame >= from) {
+            f.buffer = 0;
+            if (f.hitMask != 0) f.chainUsed |= 1 << m.slot.index;
+            _startMove(s, i, next);
+            return;
+          }
         }
+        if (m.carry.isNotEmpty) _carry(s, i, m);
         if (m.slot.isThrow) _throwHits(s, i, m);
         // Cadena aérea (como en los juegos de pelea 2D): en el aire, un
         // aéreo o especial que CONECTÓ se cancela en otro aéreo o especial
@@ -696,7 +710,7 @@ class Simulation {
   /// Rango en la cadena del suelo: jab 0, tilts y ataque en carrera 1,
   /// fuertes 2, especiales 3; -1 = no encadena (agarres, súper, aéreos).
   static int _groundRank(MoveSlot s) => switch (s) {
-        MoveSlot.jab => 0,
+        MoveSlot.jab || MoveSlot.jab2 || MoveSlot.jab3 => 0,
         MoveSlot.ftilt ||
         MoveSlot.utilt ||
         MoveSlot.dtilt ||
@@ -946,12 +960,29 @@ class Simulation {
   static const int grabMinFrames = 6;
   static const int grabMaxFrames = 50;
 
+  /// Agarre en el aire: lo sostiene flotando poco tiempo.
+  static const int airGrabMinFrames = 3;
+  static const int airGrabMaxFrames = 20;
+
+  /// Lleva al agarrado por el recorrido del lanzamiento ([MoveDef.carry]).
+  void _carry(MatchState s, int i, MoveDef m) {
+    final f = s.fighters[i];
+    final d = s.fighters[1 - i];
+    if (d.act != Act.grabbed) return;
+    final k = m.carryAt(f.actFrame);
+    d.x = f.x + f.facing * k.x * fx;
+    d.y = k.ground ? 0 : math.max(0, f.y + (k.y + k.hop) * fx);
+    d.grounded = d.y == 0;
+    _walls(s, 1 - i);
+  }
+
   void _grab(MatchState s, _Hit h) {
     final a = s.fighters[h.attacker];
     final d = s.fighters[h.defender];
     final wa = charOf(s, h.attacker).stats.width;
     final wd = charOf(s, h.defender).stats.width;
     a.vx = 0;
+    if (!a.grounded) a.vy = 0; // en el aire lo sostiene flotando
     a.pummeled = false;
     // Re-agarres dentro del mismo combo (chaingrab): se cuentan.
     final chained = d.act == Act.hitstun || d.act == Act.tumble;
@@ -979,23 +1010,26 @@ class Simulation {
       f.timer--;
       return;
     }
-    if (f.actFrame < grabMinFrames) return;
-    if (_pressed(f, Btn.weak | Btn.strong)) {
+    // En el aire (agarre aéreo): se elige rápido hacia dónde tirarlo, sin
+    // pummel; si no elige, lo tira adelante.
+    final air = !f.grounded && charOf(s, i).has(MoveSlot.airThrowF);
+    if (f.actFrame < (air ? airGrabMinFrames : grabMinFrames)) return;
+    if (!air && _pressed(f, Btn.weak | Btn.strong)) {
       _pummel(s, i);
       return;
     }
     final dx = Btn.dx(input), dy = Btn.dy(input);
     MoveSlot? slot;
     if (dy > 0) {
-      slot = MoveSlot.uthrow;
+      slot = air ? MoveSlot.airThrowU : MoveSlot.uthrow;
     } else if (dy < 0) {
-      slot = MoveSlot.dthrow;
+      slot = air ? MoveSlot.airThrowD : MoveSlot.dthrow;
     } else if (dx == -f.facing) {
-      slot = MoveSlot.bthrow;
+      slot = air ? MoveSlot.airThrowB : MoveSlot.bthrow;
     } else if (dx == f.facing ||
-        _pressed(f, Btn.grab) ||
-        f.actFrame >= grabMaxFrames) {
-      slot = MoveSlot.fthrow;
+        _pressed(f, Btn.grab | Btn.special) ||
+        f.actFrame >= (air ? airGrabMaxFrames : grabMaxFrames)) {
+      slot = air ? MoveSlot.airThrowF : MoveSlot.fthrow;
     }
     if (slot == null) return;
     if (slot == MoveSlot.bthrow) {
@@ -1072,7 +1106,7 @@ class Simulation {
   // ==================================================================
 
   bool _noGravity(FighterState f) =>
-      f.act == Act.airDash;
+      f.act == Act.airDash || (f.act == Act.grabbing && !f.grounded);
 
   /// Rebote contra la pared: desde esta velocidad hacia la pared, quien va
   /// en tumble rebota en vez de pegarse.

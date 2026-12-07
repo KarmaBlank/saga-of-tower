@@ -90,7 +90,8 @@ enum HitKind { weak, strong, special }
 HitKind? hitKindOf(MoveSlot s) {
   if (s.isStrongAerial) return HitKind.strong;
   return switch (s) {
-    MoveSlot.jab || MoveSlot.ftilt || MoveSlot.utilt || MoveSlot.dtilt ||
+    MoveSlot.jab || MoveSlot.jab2 || MoveSlot.jab3 || MoveSlot.ftilt ||
+    MoveSlot.utilt || MoveSlot.dtilt ||
     MoveSlot.dashAttack || MoveSlot.nair || MoveSlot.fair || MoveSlot.uair ||
     MoveSlot.dair =>
       HitKind.weak,
@@ -98,7 +99,8 @@ HitKind? hitKindOf(MoveSlot s) {
       HitKind.strong,
     MoveSlot.nspecial || MoveSlot.sspecial || MoveSlot.uspecial ||
     MoveSlot.dspecial || MoveSlot.cmdThrowA || MoveSlot.cmdThrowB ||
-    MoveSlot.cmdThrowC =>
+    MoveSlot.cmdThrowC || MoveSlot.airThrowF || MoveSlot.airThrowB ||
+    MoveSlot.airThrowU || MoveSlot.airThrowD =>
       HitKind.special,
     _ => null,
   };
@@ -157,7 +159,12 @@ abstract final class Tutorial {
       why: 'Débil es rápido, fuerte lanza lejos, especial es único de cada uno.',
       goal: 3,
       check: (c) {
-        final s = c.newHit();
+        // Un especial que agarra (el agarre aéreo de Bruno) cuenta al
+        // atraparlo, aunque el daño llegue después con el lanzamiento.
+        final grabbedBySpecial = c.me.act == Act.grabbing &&
+            c.was.act == Act.attack &&
+            (c.was.moveSlot?.isSpecial ?? false);
+        final s = grabbedBySpecial ? c.was.moveSlot : c.newHit();
         if (s == null) return c.progress;
         final k = hitKindOf(s);
         if (k == null) return c.progress;

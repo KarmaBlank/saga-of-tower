@@ -6,6 +6,7 @@ import 'package:saga_of_tower/core/fixed/fx.dart';
 import 'package:saga_of_tower/features/combat/domain/fighter_state.dart';
 import 'package:saga_of_tower/features/combat/domain/input.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
+import 'package:saga_of_tower/features/combat/domain/roster.dart';
 import 'package:saga_of_tower/features/combat/domain/simulation.dart';
 import 'package:saga_of_tower/features/combat/presentation/match_renderer.dart';
 
@@ -70,7 +71,7 @@ void main() {
   testWidgets('tiras', (tester) async {
     await tester.runAsync(() async {
       final out = Directory('build/shots')..createSync(recursive: true);
-      for (var ch = 0; ch < 3; ch++) {
+      for (var ch = 0; ch < Roster.all.length; ch++) {
         for (final (sheet, rows) in [('suelo', _ground), ('aire', _air), ('golpes', _hit)]) {
           final rec = ui.PictureRecorder();
           final c = ui.Canvas(rec);

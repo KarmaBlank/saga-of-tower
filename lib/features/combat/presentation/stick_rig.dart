@@ -74,13 +74,21 @@ class Pose {
 /// tres poses; el resto lo interpolan las fórmulas (docs/specs/
 /// animacion.md §3).
 class MovePose {
-  const MovePose(this.windup, this.strike, {this.spinTurns = 0});
+  const MovePose(this.windup, this.strike,
+      {this.spinTurns = 0, this.prop = Prop.none});
   final Pose windup;
   final Pose strike;
 
   /// Vueltas completas durante la fase activa (giros, taladros).
   final double spinTurns;
+
+  /// Utilería que se dibuja en la mano (solo vista).
+  final Prop prop;
 }
+
+/// Objetos que se dibujan en la mano durante un ataque: hacen que un
+/// especial se lea de un vistazo (granada, lanzacohetes, hélice, carga).
+enum Prop { none, grenade, tube, rotor, charge }
 
 const _crouch = Pose(hipY: 13, lean: 0.35, footF: Offset(11, 0),
     footB: Offset(-10, 0), handF: Offset(9, 1), handB: Offset(5, -1));
@@ -241,6 +249,215 @@ const Map<String, Map<MoveSlot, MovePose>> characterPoses = {
         Pose(footF: Offset(4, 12), footB: Offset(-2, 10), handF: Offset(4, 4)),
         Pose(footF: Offset(24, 10), footB: Offset(-10, 8), lean: -0.35,
             handF: Offset(-6, 8), handB: Offset(-10, 4))),
+  },
+  // Bruno, el agarrador: todo con el cuerpo entero (hombros, panza,
+  // manotazos) y agarres que levantan y azotan.
+  'bruno': {
+    MoveSlot.jab: MovePose( // Manotazo: palma abierta de arriba
+        Pose(lean: -0.2, handF: Offset(-6, 8), handB: Offset(6, 0)),
+        Pose(lean: 0.5, hipX: 4, hipY: 18, handF: Offset(20, -2),
+            handB: Offset(-6, -4), footF: Offset(13, 0), footB: Offset(-12, 0))),
+    MoveSlot.ftilt: MovePose( // Codazo corto
+        Pose(lean: -0.3, handF: Offset(-10, 4), handB: Offset(-6, 2)),
+        Pose(lean: 0.6, hipX: 6, hipY: 18, handF: Offset(9, 7),
+            handB: Offset(-8, -2), footF: Offset(14, 0), footB: Offset(-11, 0))),
+    MoveSlot.utilt: MovePose( // Cabezazo arriba
+        Pose(hipY: 16, lean: 0.6, headTilt: 0.5, handF: Offset(2, -6),
+            handB: Offset(-2, -6)),
+        Pose(hipY: 25, lean: -0.5, headTilt: -0.6, handF: Offset(-4, -6),
+            handB: Offset(-8, -6), footF: Offset(6, 0), footB: Offset(-6, 0))),
+    MoveSlot.dtilt: MovePose( // Pisotón adelante
+        Pose(hipY: 22, footF: Offset(8, 14), handF: Offset(6, 4)),
+        Pose(hipY: 17, lean: 0.25, footF: Offset(21, 0), footB: Offset(-9, 0),
+            handF: Offset(4, 8), handB: Offset(-6, 8))),
+    MoveSlot.dashAttack: MovePose( // Embestida de hombro
+        Pose(lean: 0.9, hipY: 18, handF: Offset(-2, -4), handB: Offset(-6, -4)),
+        Pose(lean: 0.45, hipX: 9, hipY: 19, handF: Offset(2, -7),
+            handB: Offset(-2, -7), footF: Offset(12, 0), footB: Offset(-20, 2))),
+    MoveSlot.fstrong: MovePose( // Hombrazo con armadura
+        Pose(lean: -0.4, hipX: -5, hipY: 19, handF: Offset(2, -5),
+            handB: Offset(-2, -5)),
+        Pose(lean: 0.75, hipX: 13, hipY: 16, handF: Offset(4, -7),
+            handB: Offset(0, -7), footF: Offset(20, 0), footB: Offset(-18, 0))),
+    MoveSlot.ustrong: MovePose( // Puños al cielo
+        Pose(hipY: 14, lean: 0.3, handF: Offset(6, -10), handB: Offset(4, -10)),
+        Pose(hipY: 26, lean: -0.1, headTilt: -0.4, handF: Offset(5, 27),
+            handB: Offset(1, 27), footF: Offset(7, 0), footB: Offset(-7, 0))),
+    MoveSlot.dstrong: MovePose( // Terremoto: los dos puños al piso
+        Pose(hipY: 24, lean: -0.15, handF: Offset(4, 22), handB: Offset(-4, 22)),
+        Pose(hipY: 10, lean: 0.55, handF: Offset(15, -22), handB: Offset(-11, -22),
+            footF: Offset(12, 0), footB: Offset(-12, 0))),
+    MoveSlot.nair: MovePose( // Panzazo: se abre como estrella
+        Pose(hipY: 25, footF: Offset(4, 14), footB: Offset(-3, 13),
+            handF: Offset(4, 2), handB: Offset(-4, 2)),
+        Pose(hipY: 25, lean: 0.05, footF: Offset(15, 8), footB: Offset(-15, 8),
+            handF: Offset(15, 6), handB: Offset(-15, 6))),
+    MoveSlot.fair: MovePose( // Martillo con las dos manos
+        Pose(lean: -0.45, handF: Offset(-4, 20), handB: Offset(-8, 20),
+            footF: Offset(6, 12)),
+        Pose(lean: 0.75, handF: Offset(20, -10), handB: Offset(16, -12),
+            footF: Offset(4, 12), footB: Offset(-6, 10))),
+    MoveSlot.dair: MovePose( // Sentón: cae sentado
+        Pose(hipY: 24, footF: Offset(8, 14), footB: Offset(-6, 14),
+            handF: Offset(6, 10), handB: Offset(-6, 10)),
+        Pose(hipY: 22, lean: -0.7, footF: Offset(12, 12), footB: Offset(6, 10),
+            handF: Offset(8, 14), handB: Offset(-8, 14))),
+    MoveSlot.uair: MovePose( // Cabezazo al aire
+        Pose(lean: 0.5, headTilt: 0.4, handF: Offset(4, -4), handB: Offset(-4, -4)),
+        Pose(lean: -0.65, headTilt: -0.8, handF: Offset(-6, -8),
+            handB: Offset(-10, -6), footF: Offset(5, 10), footB: Offset(-6, 12))),
+    MoveSlot.grab: MovePose( // Brazos de oso
+        Pose(lean: -0.1, handF: Offset(8, 8), handB: Offset(6, 10)),
+        Pose(lean: 0.5, hipX: 5, hipY: 19, handF: Offset(20, 4),
+            handB: Offset(18, 0), footF: Offset(14, 0), footB: Offset(-13, 0))),
+    MoveSlot.nspecial: MovePose( // Atrapa al vuelo: manos arriba
+        Pose(hipY: 16, lean: 0.3, handF: Offset(2, -6), handB: Offset(0, -6)),
+        Pose(hipY: 26, lean: -0.35, handF: Offset(10, 24), handB: Offset(6, 26),
+            footF: Offset(8, 0), footB: Offset(-8, 0))),
+    MoveSlot.sspecial: MovePose( // Abrazo de oso: brazos abiertos que cierran
+        Pose(lean: -0.2, handF: Offset(10, 12), handB: Offset(-12, 12)),
+        Pose(lean: 0.8, hipX: 8, hipY: 17, handF: Offset(22, 2),
+            handB: Offset(20, 6), footF: Offset(16, 0), footB: Offset(-16, 0))),
+    MoveSlot.dspecial: MovePose( // Martinete: se agacha a agarrar
+        Pose(hipY: 15, lean: 0.5, handF: Offset(8, -4), handB: Offset(6, -6)),
+        Pose(hipY: 16, lean: 0.7, handF: Offset(17, 2), handB: Offset(15, 4),
+            footF: Offset(12, 0), footB: Offset(-12, 0))),
+    MoveSlot.uspecial: MovePose( // Lariat giratorio: brazos en cruz
+        Pose(hipY: 18, handF: Offset(14, 6), handB: Offset(-14, 6)),
+        Pose(hipY: 24, handF: Offset(21, 4), handB: Offset(-21, 4),
+            footF: Offset(5, 0), footB: Offset(-5, 0)),
+        spinTurns: 3),
+    // Lanzamientos: el cuerpo acompaña el recorrido del agarrado.
+    MoveSlot.cmdThrowA: MovePose( // Suplex: lo levanta y se arquea atrás
+        Pose(hipY: 19, lean: -0.1, handF: Offset(10, 12), handB: Offset(8, 14)),
+        Pose(hipY: 13, lean: -1.25, handF: Offset(-14, 8), handB: Offset(-12, 10),
+            footF: Offset(9, 0), footB: Offset(-6, 0), headTilt: -0.4)),
+    MoveSlot.cmdThrowB: MovePose( // Martinete: arriba con él y lo clava
+        Pose(hipY: 22, handF: Offset(8, 22), handB: Offset(6, 22)),
+        Pose(hipY: 9, lean: 0.45, handF: Offset(14, -8), handB: Offset(12, -8),
+            footF: Offset(12, 0), footB: Offset(-12, 0))),
+    MoveSlot.fthrow: MovePose( // Gigante: gira con él y lo suelta
+        Pose(hipY: 19, lean: -0.35, handF: Offset(16, 4), handB: Offset(14, 4)),
+        Pose(hipY: 19, lean: -0.35, handF: Offset(18, 4), handB: Offset(16, 4),
+            footF: Offset(8, 0), footB: Offset(-8, 0))),
+    MoveSlot.uthrow: MovePose( // Press: arriba de la cabeza y para arriba
+        Pose(hipY: 17, handF: Offset(8, 10), handB: Offset(6, 10)),
+        Pose(hipY: 27, lean: -0.2, handF: Offset(4, 27), handB: Offset(0, 27))),
+    MoveSlot.dthrow: MovePose( // Al piso: lo azota adelante
+        Pose(hipY: 22, lean: -0.3, handF: Offset(8, 20), handB: Offset(6, 20)),
+        Pose(hipY: 12, lean: 0.8, handF: Offset(18, -14), handB: Offset(14, -14),
+            footF: Offset(12, 0), footB: Offset(-12, 0))),
+    MoveSlot.airThrowU: MovePose( // Catapulta
+        Pose(handF: Offset(12, 4), handB: Offset(10, 4)),
+        Pose(lean: -0.3, handF: Offset(4, 26), handB: Offset(0, 26),
+            footF: Offset(4, 6), footB: Offset(-4, 4))),
+    MoveSlot.airThrowD: MovePose( // Bomba: lo clava contra el piso
+        Pose(lean: -0.4, handF: Offset(6, 22), handB: Offset(4, 22)),
+        Pose(lean: 0.9, handF: Offset(14, -16), handB: Offset(12, -16),
+            footF: Offset(-2, 12), footB: Offset(-8, 10))),
+    MoveSlot.airThrowF: MovePose( // Lanzamiento a la pared
+        Pose(lean: -0.5, handF: Offset(-8, 8), handB: Offset(-10, 6)),
+        Pose(lean: 0.8, handF: Offset(22, 2), handB: Offset(18, 0),
+            footF: Offset(-4, 10), footB: Offset(-10, 8))),
+    MoveSlot.airThrowB: MovePose( // Giro: lo pasa por debajo hacia atrás
+        Pose(lean: 0.3, handF: Offset(12, -4), handB: Offset(10, -4)),
+        Pose(lean: -0.6, handF: Offset(-20, 6), handB: Offset(-16, 4))),
+  },
+  // Hollín, el trampero: cada especial con su utilería en la mano.
+  'hollin': {
+    MoveSlot.nspecial: MovePose( // Granada: tirada de abajo
+        Pose(lean: -0.3, hipY: 19, handF: Offset(-10, -6), handB: Offset(6, 2)),
+        Pose(lean: 0.3, hipX: 3, handF: Offset(17, 14), handB: Offset(-6, -2),
+            footF: Offset(12, 0), footB: Offset(-11, 0)),
+        prop: Prop.grenade),
+    MoveSlot.sspecial: MovePose( // Misil: rodilla al piso, tubo al hombro
+        Pose(hipY: 12, lean: 0.1, handF: Offset(14, 3), handB: Offset(7, 2),
+            footF: Offset(10, 0), footB: Offset(-9, 5)),
+        Pose(hipY: 12, hipX: -2, lean: -0.15, handF: Offset(13, 4),
+            handB: Offset(6, 3), footF: Offset(10, 0), footB: Offset(-10, 5)),
+        prop: Prop.tube),
+    MoveSlot.dspecial: MovePose( // Carga: agachado, la pega al piso
+        Pose(hipY: 11, lean: 0.9, handF: Offset(9, -13), handB: Offset(-4, -6),
+            footF: Offset(10, 0), footB: Offset(-9, 0)),
+        Pose(hipY: 12, lean: 0.7, handF: Offset(12, -15), handB: Offset(-6, -4),
+            footF: Offset(10, 0), footB: Offset(-9, 0)),
+        prop: Prop.charge),
+    MoveSlot.uspecial: MovePose( // Hélice: colgado de las aspas
+        Pose(hipY: 20, handF: Offset(2, 14), handB: Offset(-2, 14)),
+        Pose(hipY: 26, handF: Offset(2, 23), handB: Offset(-2, 23),
+            footF: Offset(3, -4), footB: Offset(-3, -6)),
+        prop: Prop.rotor),
+    MoveSlot.ftilt: MovePose( // Patada de empuje
+        Pose(hipY: 22, lean: -0.1, footF: Offset(6, 13), handF: Offset(6, 4)),
+        Pose(hipY: 22, lean: -0.45, footF: Offset(26, 13), footB: Offset(-4, 0),
+            handF: Offset(-4, 2), handB: Offset(-12, 4))),
+    MoveSlot.dtilt: MovePose( // Barrida larga, casi tirado
+        Pose(hipY: 12, lean: 0.4, footF: Offset(10, 0), footB: Offset(-8, 0)),
+        Pose(hipY: 7, lean: 0.15, footF: Offset(32, 1), footB: Offset(-4, 2),
+            handF: Offset(-2, -12), handB: Offset(-8, -10))),
+    MoveSlot.dashAttack: MovePose( // Barrida deslizante
+        Pose(lean: 0.4, hipY: 16, handF: Offset(-4, 0), handB: Offset(-8, 0)),
+        Pose(hipY: 6, lean: -1.1, footF: Offset(24, 2), footB: Offset(12, 4),
+            handF: Offset(-6, 6), handB: Offset(-10, 4))),
+    MoveSlot.fstrong: MovePose( // Bazucazo a quemarropa
+        Pose(hipY: 18, lean: 0.1, handF: Offset(14, 3), handB: Offset(7, 2)),
+        Pose(hipY: 18, hipX: -4, lean: -0.25, handF: Offset(13, 5),
+            handB: Offset(6, 4), footF: Offset(12, 0), footB: Offset(-14, 0)),
+        prop: Prop.tube),
+  },
+  // Acero, presión en el suelo: boxeo y patadas secas, sin giros.
+  'acero': {
+    MoveSlot.jab: MovePose( // 1: jab de izquierda
+        Pose(lean: 0.1, handF: Offset(6, 6), handB: Offset(4, 4)),
+        Pose(lean: 0.4, hipX: 3, hipY: 19, handF: Offset(22, 6),
+            handB: Offset(5, 5), footF: Offset(12, 0), footB: Offset(-11, 0))),
+    MoveSlot.jab2: MovePose( // 2: directo de derecha
+        Pose(lean: 0.2, handF: Offset(6, 6), handB: Offset(2, 4)),
+        Pose(lean: 0.6, hipX: 5, hipY: 18, handF: Offset(3, 5),
+            handB: Offset(24, 6), footF: Offset(13, 0), footB: Offset(-12, 0))),
+    MoveSlot.jab3: MovePose( // 3: gancho al hígado
+        Pose(lean: 0.2, hipY: 18, handF: Offset(-2, -2), handB: Offset(4, 5)),
+        Pose(lean: 0.75, hipX: 6, hipY: 15, handF: Offset(18, -8),
+            handB: Offset(4, 6), footF: Offset(14, 0), footB: Offset(-13, 0))),
+    MoveSlot.ftilt: MovePose( // Directo al cuerpo, bajo
+        Pose(lean: 0.1, hipY: 19, handF: Offset(4, 2), handB: Offset(4, 5)),
+        Pose(lean: 0.85, hipX: 7, hipY: 14, handF: Offset(22, -6),
+            handB: Offset(2, 4), footF: Offset(16, 0), footB: Offset(-14, 0))),
+    MoveSlot.utilt: MovePose( // Uppercut corto
+        Pose(hipY: 16, lean: 0.3, handF: Offset(4, -8), handB: Offset(4, 5)),
+        Pose(hipY: 24, lean: -0.2, handF: Offset(10, 20), handB: Offset(2, 4),
+            footF: Offset(8, 0), footB: Offset(-8, 0))),
+    MoveSlot.dtilt: MovePose( // Patada baja seca
+        _crouch,
+        Pose(hipY: 14, lean: 0.25, footF: Offset(26, 2), footB: Offset(-8, 0),
+            handF: Offset(6, 6), handB: Offset(4, 4))),
+    MoveSlot.dashAttack: MovePose( // Rodillazo volador
+        Pose(lean: 0.4, hipY: 22, footF: Offset(4, 6), handF: Offset(-4, 2)),
+        Pose(lean: -0.2, hipX: 4, hipY: 30, footF: Offset(12, 14),
+            footB: Offset(-6, 4), handF: Offset(-6, 6), handB: Offset(-10, 4))),
+    MoveSlot.fstrong: MovePose( // Puño taladro
+        Pose(lean: -0.5, hipX: -6, hipY: 18, handF: Offset(-14, 2),
+            handB: Offset(4, 5), footF: Offset(10, 0), footB: Offset(-13, 0)),
+        Pose(lean: 0.95, hipX: 14, hipY: 15, handF: Offset(27, 4),
+            handB: Offset(-12, -2), footF: Offset(22, 0), footB: Offset(-20, 0))),
+    MoveSlot.nspecial: MovePose( // Puño de piedra: volado de arriba
+        Pose(lean: -0.25, hipX: -4, hipY: 17, handF: Offset(-12, 10),
+            handB: Offset(6, 4)),
+        Pose(lean: 0.65, hipX: 8, hipY: 16, handF: Offset(20, 9),
+            handB: Offset(-6, 0), footF: Offset(16, 0), footB: Offset(-15, 0))),
+    MoveSlot.sspecial: MovePose( // Directo volador: el cuerpo horizontal
+        Pose(lean: -0.3, hipY: 15, handF: Offset(-10, -2), handB: Offset(-12, 0)),
+        Pose(lean: 1.45, hipY: 22, handF: Offset(24, 2), handB: Offset(22, 0),
+            footF: Offset(-20, 14), footB: Offset(-24, 12))),
+    MoveSlot.dspecial: MovePose( // Serpiente: patada que sube desde el piso
+        Pose(hipY: 9, lean: 0.6, footF: Offset(8, 0), footB: Offset(-8, 0),
+            handF: Offset(4, -8), handB: Offset(-2, -8)),
+        Pose(hipY: 16, lean: -0.6, footF: Offset(20, 25), footB: Offset(-6, 0),
+            handF: Offset(-8, -2), handB: Offset(-10, 0))),
+    MoveSlot.uspecial: MovePose( // Gancho al cielo: recto, sin giro
+        Pose(hipY: 14, lean: 0.3, handF: Offset(4, -8), handB: Offset(4, 4)),
+        Pose(hipY: 30, lean: -0.15, handF: Offset(4, 28), handB: Offset(-6, -4),
+            footF: Offset(2, -4), footB: Offset(-4, -8))),
   },
   'kael': {
     // Taladro: el pisotón girando.

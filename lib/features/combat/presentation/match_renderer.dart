@@ -401,8 +401,26 @@ class MatchRenderer {
     final anim = _anim[i];
     final attacking = f.act == Act.attack;
     final facing = anim.displayFacing(f, s.fighters[1 - i]);
-    final pose = anim.smooth(anim.target(f, ch, s.frame), snappy: attacking);
+    var pose = anim.smooth(anim.target(f, ch, s.frame), snappy: attacking);
     var feet = toScreen(f.x, f.y);
+    // Lanzamientos con recorrido (docs/specs/personajes.md): el que lanza
+    // salta (solo vista) y el agarrado gira por el aire.
+    if (attacking) {
+      final m = ch.move(f.moveSlot!);
+      if (m.carry.isNotEmpty) {
+        feet -= Offset(0, m.carryAt(f.actFrame).hop.toDouble());
+      }
+    } else if (f.act == Act.grabbed) {
+      final g = s.fighters[1 - i];
+      if (g.act == Act.attack) {
+        final m = sim.charOf(s, 1 - i).move(g.moveSlot!);
+        if (m.carry.isNotEmpty) {
+          final turn = m.carryAt(g.actFrame).spin * math.pi / 180 *
+              (facing == g.facing ? 1 : -1);
+          pose = pose.copyWith(spin: pose.spin + turn);
+        }
+      }
+    }
     // El golpeado tiembla durante el congelamiento del impacto.
     if (f.hitlag > 0 && f.lastHitDamage > 0 && s.frame - f.lastHitFrame < 25) {
       final amp = math.min(2.5, 1 + f.lastHitDamage / 60);
@@ -539,6 +557,7 @@ class MatchRenderer {
     );
     // Puños: apenas más grandes que el tubo.
     c.drawCircle(p[Skeleton.handF], look.fist * scale, _px(main));
+    if (attacking) _prop(c, s, i, ch, sk, facing, scale);
     // Candado: tiene protección de re-agarre (no se lo puede agarrar).
     if (f.regrabGuard > 0 && (f.regrabGuard > 20 || (s.frame ~/ 3).isEven)) {
       final q = head + Offset(0, -hr - 9);
@@ -616,6 +635,74 @@ class MatchRenderer {
         ..close();
       c.drawPath(path, _px(pal.light.withValues(alpha: a)));
       cur = prev;
+    }
+  }
+
+  /// Utilería en la mano durante un ataque (granada, lanzacohetes, hélice,
+  /// carga / detonador): así cada especial se lee distinto aunque el
+  /// cuerpo se mueva parecido (docs/specs/animacion.md).
+  void _prop(Canvas c, MatchState s, int i, CharacterDef ch, Skeleton sk,
+      int facing, double scale) {
+    final f = s.fighters[i];
+    final mp = StickAnimator.posesOf(ch, f.moveSlot!);
+    if (mp.prop == Prop.none) return;
+    final m = ch.move(f.moveSlot!);
+    final (first, last) = StickAnimator.activeWindow(m);
+    final t = f.actFrame;
+    final p = sk.points;
+    final hand = p[Skeleton.handF];
+    final dark = _px(const Color(0xFF2E3B2A));
+    switch (mp.prop) {
+      case Prop.none:
+        break;
+      case Prop.grenade:
+        // En la mano hasta que sale.
+        if (t >= first) return;
+        c.drawCircle(hand + Offset(facing * 2.0, -2), 3.5, dark);
+        c.drawRect(Rect.fromCenter(center: hand + Offset(facing * 2.0, -6),
+            width: 2, height: 2), _px(const Color(0xFFFF4040)));
+      case Prop.tube:
+        // Lanzacohetes al hombro: del hombro hacia la mano y más allá.
+        if (t > m.total - 6) return;
+        final sh = p[Skeleton.shoulder];
+        final dir = hand - sh;
+        final n = dir.distance == 0 ? Offset(facing.toDouble(), 0) : dir / dir.distance;
+        final back = sh - n * 8 * scale, front = sh + n * 20 * scale;
+        c.drawLine(back, front, _line(const Color(0xFF4E5A44), 5 * scale));
+        c.drawLine(front - n * 2, front, _line(const Color(0xFF1C2418), 5 * scale));
+        if (t >= first && t <= first + 2) {
+          // Fogonazo atrás al disparar.
+          c.drawCircle(back - n * 4, 4, _px(const Color(0xFFFFD34D)));
+        }
+      case Prop.rotor:
+        // Hélice sobre la cabeza: aspas que giran (ancho que late).
+        if (t < first - 2) return;
+        final top = p[Skeleton.head] + Offset(0, -ch.look.headR * scale - 5);
+        c.drawLine(top, top + const Offset(0, 4), _line(const Color(0xFF6B6B78), 1.5));
+        final w = 14 * scale * math.cos(t * 1.3).abs() + 3;
+        c.drawLine(top - Offset(w, 0), top + Offset(w, 0),
+            _line(const Color(0xFFB8B8C8), 2));
+      case Prop.charge:
+        // Con una carga puesta: detonador en alto; si no, la carga en la
+        // mano hasta que la deja.
+        final armed = s.projectiles.any((q) =>
+            q.active && q.owner == i && q.character == s.characters[i] &&
+            q.slot == f.moveSlot!.index);
+        final placing = t < first && !armed;
+        if (placing) {
+          c.drawRect(Rect.fromCenter(center: hand, width: 7, height: 5),
+              _px(const Color(0xFF6B5A3A)));
+        } else if (armed || t >= first) {
+          final box = hand + const Offset(0, -2);
+          c.drawRect(Rect.fromCenter(center: box, width: 4, height: 6),
+              _px(const Color(0xFF3A3A46)));
+          c.drawLine(box + const Offset(1, -3), box + const Offset(2, -9),
+              _line(const Color(0xFF9A9AA8), 1));
+          if ((t ~/ 3).isEven) {
+            c.drawRect(Rect.fromCenter(center: box + const Offset(2, -9),
+                width: 2, height: 2), _px(const Color(0xFFFF3030)));
+          }
+        }
     }
   }
 

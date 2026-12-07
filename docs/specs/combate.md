@@ -118,6 +118,27 @@ agarra (pasa el escudo) y dispara enseguida su lanzamiento propio
 también al rival en el aire (antiaéreo). Pierden contra el salto y los
 golpes; si fallan, quedan muy expuestos.
 
+**Agarre en el aire con dirección**: un especial con `grabAir` y sin
+`throwInto` sujeta (`grabbing`) también en el aire. Ahí el que agarra
+**flota** (sin gravedad) y elige con el stick desde el cuadro 3:
+↑ / ↓ / → / ← = `airThrowU/D/F/B` (si no elige, a los 20 cuadros tira
+adelante). Sin pummel en el aire. En el suelo sigue como un agarre
+normal. Los re-agarres en el aire cuentan para el tope de 3.
+
+**Lanzamientos con recorrido** (`MoveDef.carry`, claves `CarryKey`): el
+agarrado sigue un recorrido relativo al que lanza (x adelante, y arriba,
+o «al piso»), interpolado en enteros cuadro a cuadro, en vez de quedarse
+quieto hasta el golpe. `hop` sube el cuerpo del que lanza y `spin` gira
+al agarrado: las dos cosas son solo vista; la posición del agarrado sí es
+de la simulación (de ahí sale el lanzamiento). Si el golpe del
+lanzamiento lo encuentra en el piso con ángulo hacia abajo, **rebota
+hacia arriba** (como cualquier meteoro en el suelo).
+
+**Ráfaga del débil** (`jab2`, `jab3`): quien las tiene encadena débil,
+débil, débil (1-2-3) apenas termina cada golpe, conecte o no; los demás
+repiten el jab desde el cuadro 10. Los tres cuentan como jab en la
+cadena de suelo: del tercero sigue tilt → fuerte → especial.
+
 **Proyectiles** (`ProjectileDef`): cada ataque puede tener el suyo (el
 estado guarda de qué ataque salió). Pueden tener gravedad y rebote
 (granadas), aceleración y búsqueda de altura (misil), explosión (radio

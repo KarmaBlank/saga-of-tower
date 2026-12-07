@@ -26,6 +26,7 @@ abstract final class CharacterForge {
     int grabRange = 18,
     int throwPower = 100,
     Map<MoveSlot, MoveDef> signature = const {},
+    Map<MoveSlot, String> names = const {},
   }) {
     final base = <MoveSlot, MoveDef>{
       for (final m in _baseMoves)
@@ -41,7 +42,10 @@ abstract final class CharacterForge {
       archetype: archetype,
       look: look,
       stats: stats ?? presetStats(archetype),
-      moves: {...base, ...signature},
+      moves: {
+        for (final e in {...base, ...signature}.entries)
+          e.key: names.containsKey(e.key) ? rename(e.value, names[e.key]!) : e.value,
+      },
     );
   }
 
@@ -114,8 +118,35 @@ abstract final class CharacterForge {
       holdStrike: m.holdStrike,
       armorFrom: m.armorFrom,
       armorTo: m.armorTo == 0 ? 0 : t(m.armorTo),
+      carry: m.carry,
     );
   }
+
+  /// El mismo golpe con otro nombre (el set base con la identidad del
+  /// personaje: «Manotazo» en vez de «Jab»).
+  static MoveDef rename(MoveDef m, String name) => MoveDef(
+        slot: m.slot,
+        name: name,
+        total: m.total,
+        hitboxes: m.hitboxes,
+        events: m.events,
+        landingLag: m.landingLag,
+        autoCancelEarly: m.autoCancelEarly,
+        autoCancelLate: m.autoCancelLate,
+        helplessAfter: m.helplessAfter,
+        intangibleFrom: m.intangibleFrom,
+        intangibleTo: m.intangibleTo,
+        projectile: m.projectile,
+        allowDrift: m.allowDrift,
+        gravityScale: m.gravityScale,
+        oncePerAir: m.oncePerAir,
+        keepOnLand: m.keepOnLand,
+        hopFromGround: m.hopFromGround,
+        holdStrike: m.holdStrike,
+        armorFrom: m.armorFrom,
+        armorTo: m.armorTo,
+        carry: m.carry,
+      );
 
   /// Golpes en varias pasadas que arrastran (autolink) + uno final.
   static List<HitboxDef> multiHit({

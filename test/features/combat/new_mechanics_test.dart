@@ -158,4 +158,104 @@ void main() {
       }
     }
   });
+
+  // --- Agarres con recorrido y agarre aéreo con dirección
+  // (docs/specs/personajes.md).
+
+  /// Bruno salta, atrapa en el aire a Kael que saltó y mantiene [dir].
+  (Simulation, MatchState) airGrab(int dir) {
+    final (sim, s) = duel('bruno', 'kael', gap: 16);
+    var held = false;
+    for (var t = 0; t < 80 && !held; t++) {
+      final p1 = t == 0 ? Btn.jump : (t == 12 ? Btn.special : 0);
+      sim.step(s, p1, t < 4 ? Btn.jump : 0);
+      held = s.fighters[0].act == Act.grabbing && !s.fighters[0].grounded;
+    }
+    expect(held, isTrue, reason: 'lo atrapa en el aire');
+    // Flota mientras lo sostiene.
+    final y = s.fighters[0].y;
+    sim.step(s, 0, 0);
+    expect(s.fighters[0].y, y);
+    for (var t = 0; t < 6; t++) {
+      sim.step(s, dir, 0);
+    }
+    return (sim, s);
+  }
+
+  test('agarre aéreo: arriba lo lanza para arriba (Catapulta)', () {
+    final (sim, s) = airGrab(Btn.up);
+    expect(s.fighters[0].moveSlot, MoveSlot.airThrowU);
+    var maxY = 0;
+    for (var t = 0; t < 40; t++) {
+      sim.step(s, 0, 0);
+      if (s.fighters[1].y > maxY) maxY = s.fighters[1].y;
+    }
+    expect(maxY, greaterThan(50 * fx));
+  });
+
+  test('agarre aéreo: abajo lo clava en el piso y rebota (Bomba)', () {
+    final (sim, s) = airGrab(Btn.down);
+    expect(s.fighters[0].moveSlot, MoveSlot.airThrowD);
+    var touched = false, bouncedUp = false;
+    for (var t = 0; t < 40; t++) {
+      sim.step(s, 0, 0);
+      final d = s.fighters[1];
+      if (d.y == 0) touched = true;
+      if (touched && d.act == Act.hitstun && d.y > 6 * fx) bouncedUp = true;
+    }
+    expect(touched, isTrue);
+    expect(bouncedUp, isTrue);
+  });
+
+  test('agarre aéreo: atrás lo pasa por detrás', () {
+    final (sim, s) = airGrab(Btn.left);
+    expect(s.fighters[0].moveSlot, MoveSlot.airThrowB);
+    for (var t = 0; t < 20; t++) {
+      sim.step(s, 0, 0);
+    }
+    expect(s.fighters[1].x, lessThan(s.fighters[0].x));
+  });
+
+  test('el Suplex lo levanta por encima y lo azota detrás', () {
+    final (sim, s) = duel('bruno', 'kael', gap: 40);
+    var maxY = 0;
+    for (var t = 0; t < 60; t++) {
+      sim.step(s, t == 2 ? Btn.right | Btn.special : 0, 0);
+      final d = s.fighters[1];
+      if (d.act == Act.grabbed && d.y > maxY) maxY = d.y;
+    }
+    expect(maxY, greaterThan(25 * fx), reason: 'lo levanta');
+    expect(s.fighters[1].x, lessThan(s.fighters[0].x), reason: 'cae detrás');
+  });
+
+  test('ráfaga de Acero: débil, débil, débil = jab, directo, gancho', () {
+    final (sim, s) = duel('acero', 'kael', gap: 22);
+    final seen = <MoveSlot>[];
+    for (var t = 0; t < 70; t++) {
+      sim.step(s, t.isEven ? Btn.weak : 0, 0);
+      final m = s.fighters[0].moveSlot;
+      if (m != null && (seen.isEmpty || seen.last != m)) seen.add(m);
+    }
+    expect(seen.take(3), [MoveSlot.jab, MoveSlot.jab2, MoveSlot.jab3]);
+  });
+
+  test('sin ráfaga propia (Kael), el débil repite el jab', () {
+    final (sim, s) = duel('kael', 'brisa', gap: 22);
+    for (var t = 0; t < 40; t++) {
+      sim.step(s, t.isEven ? Btn.weak : 0, 0);
+      expect(s.fighters[0].moveSlot, isNot(MoveSlot.jab2));
+    }
+  });
+
+  test('los lanzamientos con recorrido son deterministas', () {
+    MatchState go() {
+      final (sim, s) = airGrab(Btn.down);
+      for (var t = 0; t < 30; t++) {
+        sim.step(s, 0, 0);
+      }
+      return s;
+    }
+
+    expect(go().checksum(), go().checksum());
+  });
 }

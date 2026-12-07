@@ -139,6 +139,15 @@ duerme el Descanso.
 - **Aspecto por personaje**: accesorio (bandana, coleta, rulo, cresta,
   gorra, pelo al ras), radio de cabeza, grosor de torso, brazos y puño
   salen de `CharacterLook` (datos del personaje, solo vista).
+- **Poses propias por personaje** (`characterPoses`): cada golpe que lo
+  identifica tiene su silueta; nada de especiales que se vean como los de
+  otro.
+- **Utilería** (`MovePose.prop`): granada en la mano hasta que sale,
+  lanzacohetes al hombro con fogonazo atrás, hélice que gira sobre la
+  cabeza, carga en la mano / detonador con antena cuando hay una puesta.
+- **Lanzamientos con recorrido**: el que lanza sube el cuerpo (`hop`) y
+  el agarrado gira (`spin`) según las claves del lanzamiento; el agarrado
+  va donde lo pone la simulación.
 
 Todo derivado del estado (no hay partículas que guardar).
 

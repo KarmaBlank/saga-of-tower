@@ -33,6 +33,12 @@ personaje completo:
   súper.
 - **`signature`**: solo los golpes que lo hacen distinto; pisan a los
   base.
+- **`names`**: nombres propios para los golpes del set base («Manotazo»
+  en vez de «Jab»).
+- **Poses propias** (`characterPoses` en `stick_rig.dart`) para cada golpe
+  que lo identifica, con **utilería** en la mano si hace falta (`Prop`:
+  granada, lanzacohetes, hélice, carga / detonador). Un personaje no debe
+  verse como otro con distinto nombre: cada especial con su silueta.
 - **Aspecto** (`CharacterLook`): accesorio, cabeza, torso, brazos, puño.
 
 Un personaje nuevo = arquetipo + perillas + 4–8 golpes firma + aspecto.
@@ -44,11 +50,21 @@ personaje del roster.
 
 ### Bruno — agarrador (como la Reina de Rivals 2 o Incineroar)
 
-Pesado (110 de peso, 58 de alto) y lento.
-- **Abrazo de oso** (→ + especial): se lanza y agarra → Suplex.
-- **Martinete** (↓ + especial): agarre corto con armadura al arrancar; el
-  que más daño hace sin medidor.
-- **Atrapa al vuelo** (especial): agarre antiaéreo → Bomba al suelo.
+Pesado (109 de peso, 58 de alto) y lento. Referencias: Potemkin y
+Zangief (agarres que levantan y azotan), King (agarres encadenados),
+Incineroar. Todo con el cuerpo: manotazo, codazo, cabezazo, panzazo,
+sentón, terremoto. Sus agarres **llevan al rival** (recorrido):
+- **Abrazo de oso** (→ + especial): se lanza y agarra → **Suplex**: lo
+  pasa por encima de la cabeza y lo azota detrás.
+- **Martinete** (↓ + especial): agarre corto con armadura al arrancar;
+  lo da vuelta, salta con él cabeza abajo y lo clava (rebota). El que más
+  daño hace sin medidor.
+- **Atrapa al vuelo** (especial): agarre antiaéreo. **En el aire se elige
+  hacia dónde**: ↑ Catapulta (lo lanza alto: doble salto y agarrarlo otra
+  vez), ↓ Bomba al piso (lo clava, rebota hasta Bruno: Panzazo, o Sentón
+  si lo agarró alto), → Al muro, ← Molino (por debajo, hacia atrás).
+- Lanzamientos normales: → **Gigante** (dos vueltas), ↑ **Press**, ↓ **Al
+  piso** (rebota: a combo).
 - **Hombrazo** (→ + fuerte): con armadura.
 - **Lariat giratorio** (↑ + especial): multigolpe, armadura al arrancar.
 
@@ -62,10 +78,19 @@ Pesado (110 de peso, 58 de alto) y lento.
   la **detona** donde esté. Una a la vez; explota sola a los 30 s.
 - **Hélice** (↑ + especial): se recupera, casi no pega.
 - **Barrida larga** (↓ + débil): lo mantiene a distancia.
+- **Patada de empuje** (→ + débil): lo saca de encima.
+- **Barrida deslizante** (carrera + débil): entra por abajo y lo levanta.
+- **Bazucazo a quemarropa** (→ + fuerte): lento, explota enfrente.
+- Cada especial con su utilería: granada en la mano, lanzacohetes al
+  hombro (rodilla en el piso), carga pegada al piso / detonador en alto,
+  hélice sobre la cabeza.
 
 ### Acero — presión en el suelo (como Bryan o Dragunov de Tekken 7)
 
-Golpes rápidos (speed 92), jab con más hitstun, aire flojo.
+Golpes rápidos (speed 92), aire flojo. Boxeo y patadas secas, sin giros.
+- **Ráfaga 1-2-3** (débil, débil, débil): jab, directo y gancho al
+  hígado. Es la base de sus combos: del tercero sigue débil adelante →
+  **Puño taladro** (→ + fuerte, a la pared) → especial.
 - **Puño de piedra** (especial): armadura larga.
 - **Directo volador** (→ + especial): lo estampa contra la pared y se
   sigue en el suelo.
@@ -78,6 +103,11 @@ Golpes rápidos (speed 92), jab con más hitstun, aire flojo.
 - `test/features/combat/new_mechanics_test.dart`: agarre de comando pasa
   el escudo, antiaéreo atrapa al que salta, armadura aguanta, agarre le
   gana a la armadura, granada explota y golpea, la carga se detona, el
-  misil busca altura, determinismo (mismo checksum dos veces).
+  misil busca altura, determinismo (mismo checksum dos veces), agarre
+  aéreo con dirección (arriba lo lanza alto, abajo lo clava y rebota,
+  atrás lo pasa detrás), el Suplex lo levanta y lo deja detrás, la ráfaga
+  1-2-3 de Acero (y Kael sigue repitiendo el jab).
+- Hojas visuales: `tool/render_throws_test.dart` (agarres de Bruno) y
+  `tool/render_strips_test.dart` (todos los personajes).
 - Retos de combo de cada personaje con el bot
   (`combo_trial_test.dart`) y el tutorial con los seis.
