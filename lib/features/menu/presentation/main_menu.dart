@@ -26,6 +26,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
   @override
   Widget build(BuildContext context) {
     final items = [
+      MenuItem('Tutorial',
+          onSelect: () => _go(const CharacterSelectScreen(mode: PlayMode.tutorial))),
       MenuItem('Entrenamiento',
           onSelect: () => _go(const CharacterSelectScreen(mode: PlayMode.training))),
       MenuItem('Versus CPU',

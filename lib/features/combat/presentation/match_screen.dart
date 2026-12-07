@@ -10,6 +10,8 @@ import '../../online/application/rollback_drivers.dart';
 import '../../replay/application/replay_driver.dart';
 import '../../training/domain/dummy.dart';
 import '../../training/presentation/training_overlay.dart';
+import '../../tutorial/application/tutorial_driver.dart';
+import '../../tutorial/presentation/tutorial_overlay.dart';
 import '../application/match_driver.dart';
 import '../domain/fighter_state.dart';
 import '../domain/match_state.dart';
@@ -52,6 +54,10 @@ class _MatchScreenState extends State<MatchScreen> {
   LocalDriver? get training {
     final d = driver;
     return d is LocalDriver && d.training ? d : null;
+  }
+  TutorialDriver? get tutorial {
+    final d = driver;
+    return d is TutorialDriver ? d : null;
   }
 
   bool get _gameOver =>
@@ -164,6 +170,8 @@ class _MatchScreenState extends State<MatchScreen> {
           if (training != null)
             Positioned.fill(child: TrainingOverlay(driver: training!,
                 boxes: renderer.options.showBoxes, showTable: _showFrameTable)),
+          if (tutorial != null)
+            Positioned.fill(child: TutorialOverlay(driver: tutorial!)),
           Positioned(
             bottom: 4,
             right: 8,
@@ -234,10 +242,23 @@ class _MatchScreenState extends State<MatchScreen> {
     final r = replay;
     if (r != null) return _replayMenu(r, results: false);
     final t = training;
+    final tu = tutorial;
     final items = <MenuItem>[
       MenuItem('Continuar', onSelect: () => setState(() => _paused = false)),
+      if (tu != null) ...[
+        MenuItem('Lección',
+            value: tu.finished
+                ? 'Completo'
+                : '${tu.progress.lesson + 1}/${tu.progress.total} ${tu.progress.current.title}',
+            onLeft: tu.prevLesson,
+            onRight: tu.nextLesson),
+        MenuItem('Saltar lección', onSelect: () {
+          tu.nextLesson();
+          setState(() => _paused = false);
+        }),
+      ],
       if (driver is! OnlineDriver)
-        MenuItem('Reiniciar', onSelect: () {
+        MenuItem(tu != null ? 'Repetir lección' : 'Reiniciar', onSelect: () {
           driver.restart();
           setState(() => _paused = false);
         }),
@@ -395,7 +416,8 @@ class _Hud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = driver.state;
-    final training = driver is LocalDriver && (driver as LocalDriver).training;
+    final training = (driver is LocalDriver && (driver as LocalDriver).training) ||
+        driver is TutorialDriver;
     final secs = (s.clock + 59) ~/ 60;
     return Align(
       alignment: Alignment.topCenter,

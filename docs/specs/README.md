@@ -11,3 +11,4 @@
 | [cpu.md](cpu.md) | Borrador |
 | [audio.md](audio.md) | Borrador |
 | [replays.md](replays.md) | Borrador |
+| [tutorial.md](tutorial.md) | Borrador |

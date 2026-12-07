@@ -13,8 +13,9 @@ import '../../combat/presentation/stick_rig.dart';
 import '../../input/data/input_hub.dart';
 import '../../online/application/rollback_drivers.dart';
 import '../../replay/data/replay_store.dart';
+import '../../tutorial/application/tutorial_driver.dart';
 
-enum PlayMode { training, versusCpu, versus, netSim }
+enum PlayMode { tutorial, training, versusCpu, versus, netSim }
 
 /// Elegir personajes (y, en el simulador de red, las condiciones).
 class CharacterSelectScreen extends StatefulWidget {
@@ -35,6 +36,7 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
   int _frame = 0;
 
   String get _title => switch (widget.mode) {
+        PlayMode.tutorial => 'TUTORIAL',
         PlayMode.training => 'ENTRENAMIENTO',
         PlayMode.versusCpu => 'VERSUS CPU',
         PlayMode.versus => 'VERSUS LOCAL',
@@ -43,6 +45,7 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
 
   void _start() {
     final MatchDriver driver = switch (widget.mode) {
+      PlayMode.tutorial => TutorialDriver(c0: _c0, c1: _c1),
       PlayMode.training => LocalDriver(training: true, c0: _c0, c1: _c1),
       PlayMode.versusCpu =>
         LocalDriver(training: false, c0: _c0, c1: _c1, cpu: true,
@@ -73,6 +76,7 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
       MenuItem(switch (widget.mode) {
         PlayMode.versus => 'P2',
         PlayMode.versusCpu => 'CPU',
+        PlayMode.tutorial => 'Muñeco',
         _ => 'Rival',
       },
           value: Roster.all[_c1].name,
