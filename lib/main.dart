@@ -17,12 +17,8 @@ class SagaOfTowerApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'Saga of Tower',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: Px.bg,
-          fontFamily: Px.font,
-          colorScheme: const ColorScheme.dark(primary: Px.gold, surface: Px.panel),
-        ),
+        theme: Px.theme(),
+        builder: Px.appBuilder,
         home: const MainMenuScreen(),
       );
 }

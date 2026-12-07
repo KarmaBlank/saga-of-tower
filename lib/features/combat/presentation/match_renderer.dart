@@ -11,6 +11,7 @@ import '../domain/roster.dart';
 import '../domain/simulation.dart';
 import '../domain/stage.dart';
 import 'stick_rig.dart';
+import '../../../app/ui/tower_night.dart';
 
 /// Colores de cada jugador (P1 cálido, P2 frío).
 class PlayerPalette {
@@ -234,90 +235,94 @@ class MatchRenderer {
   // Fondo (se arma una vez)
   // ------------------------------------------------------------------
 
-  static const double _farW = 560, _farH = 280;
   static const double _nearTop = 330; // mundo visible sobre el piso
   static const double _nearFloor = 40; // piso bajo la línea del suelo
   static const double _nearHalfW = 340;
 
-  /// Cielo, sol y torres lejanas (paralaje).
-  ui.Image _buildFar() {
-    final rec = ui.PictureRecorder();
-    final c = Canvas(rec);
-    const w = _farW, h = _farH;
-    // Fondo accesible: colores apagados, fríos y de poco contraste entre
-    // sí, para que los luchadores (saturados, naranja y azul) se lean
-    // siempre encima (contraste ≥ 3:1). Sin franjas ni tramados que
-    // vibren y sin naranjas ni azules fuertes que se confundan con ellos.
-    final sky = Paint()
-      ..shader = ui.Gradient.linear(const Offset(0, 0), const Offset(0, h), const [
-        Color(0xFF1B1F2C),
-        Color(0xFF262B3B),
-        Color(0xFF353A4C),
-      ], const [0, 0.55, 1]);
-    c.drawRect(const Rect.fromLTWH(0, 0, w, h), sky);
-    // Luna pálida y chica (sin halo fuerte).
-    c.drawCircle(const Offset(400, 70), 14, _px(const Color(0xFF8E93A6)));
-    c.drawCircle(const Offset(404, 67), 11, _px(const Color(0xFF9EA3B5)));
-    // Torres lejanas: apenas más claras que el cielo, ventanas tenues.
-    final rnd = math.Random(4);
-    for (var i = 0; i < 14; i++) {
-      final tw = 16.0 + rnd.nextInt(22);
-      final x = i * 42.0 + rnd.nextInt(18) - 9;
-      final th = 40.0 + rnd.nextInt(80);
-      final top = h - 30 - th;
-      const tower = Color(0xFF2C3142);
-      c.drawRect(Rect.fromLTWH(x, top, tw, th + 30), _px(tower));
-      c.drawRect(Rect.fromLTWH(x + tw / 2 - 3, top - 8, 6, 8), _px(tower));
-      for (var wy = top + 6; wy < h - 30; wy += 12) {
-        if (rnd.nextInt(4) == 0) {
-          c.drawRect(Rect.fromLTWH(x + 4, wy, 3, 4),
-              _px(const Color(0xFF5A5A58)));
-        }
-      }
-    }
-    // Neblina baja (une las torres con el piso, sin cortes duros).
-    c.drawRect(Rect.fromLTWH(0, h - 46, w, 46), _px(const Color(0x55353A4C)));
-    final pic = rec.endRecording();
-    final img = pic.toImageSync(w.toInt(), h.toInt());
-    pic.dispose();
-    return img;
-  }
+  /// Cielo de noche, luna y la Torre lejana (paralaje): el mismo arte que
+  /// el fondo de los menús (docs/specs/sistema_diseno.md §7).
+  ui.Image _buildFar() => TowerNight.far();
 
-  /// Piso de la arena y paredes, en coordenadas del mundo (se mueve con
-  /// la cámara). x de la imagen 0 = mundo −_nearHalfW; y = _nearTop es
-  /// el suelo.
+  /// Azotea de la Torre en coordenadas del mundo (se mueve con la
+  /// cámara): baranda detrás, piso de losas y columnas como paredes.
+  /// x de la imagen 0 = mundo −_nearHalfW; y = _nearTop es el suelo.
+  /// Todo oscuro y apagado: los luchadores resaltan encima (§7).
   ui.Image _buildNear(StageDef st) {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec);
     const w = _nearHalfW * 2, h = _nearTop + _nearFloor;
     const top = _nearTop;
     final wl = _nearHalfW + st.wallLeft, wr = _nearHalfW + st.wallRight;
-    c.drawRect(const Rect.fromLTRB(0, top, w, h), _px(const Color(0xFF3E4150)));
-    final mortar = _px(const Color(0xFF363845));
-    for (var row = 0; top + 4 + row * 10.0 < h; row++) {
-      final y = top + 4 + row * 10.0;
-      c.drawRect(Rect.fromLTRB(0, y, w, y + 1), mortar);
-      for (var x = (row.isOdd ? 12.0 : 0.0); x < w; x += 24) {
-        c.drawRect(Rect.fromLTWH(x, y, 1, 10), mortar);
+    // Baranda baja detrás del piso: pasamanos, balaustres y zócalo.
+    const railTop = top - 22;
+    const railC = Color(0xFF221D38), railLit = Color(0xFF36305A);
+    c.drawRect(const Rect.fromLTRB(0, top - 6, w, top), _px(railC));
+    for (var x = 4.0; x < w; x += 10) {
+      c.drawRect(Rect.fromLTWH(x, railTop + 4, 4, 14), _px(railC));
+      c.drawRect(Rect.fromLTWH(x, railTop + 4, 1, 14), _px(railLit));
+    }
+    c.drawRect(const Rect.fromLTRB(0, railTop, w, railTop + 4), _px(railC));
+    c.drawRect(const Rect.fromLTRB(0, railTop, w, railTop + 1), _px(railLit));
+    // Postes cada 120 px (más gruesos, con remate).
+    for (var x = 20.0; x < w; x += 120) {
+      c.drawRect(Rect.fromLTWH(x, railTop - 4, 8, 26), _px(railC));
+      c.drawRect(Rect.fromLTWH(x - 1, railTop - 6, 10, 3), _px(railLit));
+    }
+    // Piso: borde iluminado, cara de losas y sombra hacia abajo.
+    c.drawRect(
+      const Rect.fromLTRB(0, top, w, h),
+      Paint()
+        ..shader = ui.Gradient.linear(const Offset(0, top), const Offset(0, h), const [
+          Color(0xFF332D4C),
+          Color(0xFF1C1830),
+        ]),
+    );
+    c.drawRect(const Rect.fromLTRB(0, top - 1, w, top), _px(const Color(0xFF8A82A8)));
+    c.drawRect(const Rect.fromLTRB(0, top, w, top + 3), _px(const Color(0xFF433C63)));
+    c.drawRect(const Rect.fromLTRB(0, top + 3, w, top + 4), _px(const Color(0xFF2A2542)));
+    final joint = _px(const Color(0xFF221E36));
+    final chip = _px(const Color(0x223E3862));
+    var row = 0;
+    for (var y = top + 4; y < h; y += 12, row++) {
+      c.drawRect(Rect.fromLTRB(0, y + 11, w, y + 12), joint);
+      for (var x = row.isOdd ? 16.0 : 0.0; x < w; x += 32) {
+        c.drawRect(Rect.fromLTWH(x, y, 1, 11), joint);
+        // Luz en el canto de arriba de cada losa.
+        c.drawRect(Rect.fromLTWH(x + 1, y, 31, 1), chip);
       }
     }
-    // Borde iluminado del piso.
-    c.drawRect(
-      const Rect.fromLTRB(0, top - 1, w, top + 3),
-      _px(const Color(0xFF5C6072)),
-    );
-    c.drawRect(
-      const Rect.fromLTRB(0, top - 2, w, top - 1),
-      _px(const Color(0xFF8A8FA2)),
-    );
-    // Paredes: columnas de la Torre a cada lado (los límites de la arena).
-    for (final (x0, x1, lit) in [(0.0, wl, wl - 3), (wr, w, wr)]) {
-      c.drawRect(Rect.fromLTRB(x0, 0, x1, top), _px(const Color(0xFF30333F)));
-      for (var y = 6.0; y < top; y += 14) {
-        c.drawRect(Rect.fromLTRB(x0, y, x1, y + 1), mortar);
+    // Paredes: columnas con capitel, base y estandarte (los límites de la
+    // arena).
+    for (final (x0, x1, face) in [(0.0, wl, wl - 4), (wr, w, wr)]) {
+      const col = Color(0xFF1B1730), flute = Color(0xFF242040);
+      c.drawRect(Rect.fromLTRB(x0, 0, x1, top), _px(col));
+      for (var x = x0 + 3; x < x1 - 2; x += 6) {
+        c.drawRect(Rect.fromLTWH(x, 0, 2, top - 28), _px(flute));
       }
-      // Cara iluminada que mira a la arena.
-      c.drawRect(Rect.fromLTWH(lit, 0, 3, top), _px(const Color(0xFF5C6072)));
+      // Base escalonada y capitel.
+      c.drawRect(Rect.fromLTRB(x0, top - 28, x1, top), _px(const Color(0xFF2A2546)));
+      c.drawRect(Rect.fromLTRB(x0, top - 28, x1, top - 26), _px(const Color(0xFF3C3664)));
+      c.drawRect(Rect.fromLTRB(x0, 40, x1, 52), _px(const Color(0xFF2A2546)));
+      c.drawRect(Rect.fromLTRB(x0, 40, x1, 42), _px(const Color(0xFF3C3664)));
+      // Cara que mira a la arena, apenas iluminada por la luna.
+      c.drawRect(Rect.fromLTWH(face, 0, 4, top), _px(const Color(0xFF3C3664)));
+      // Estandarte vino apagado junto a la cara.
+      final bx = face == wr ? wr + 8 : wl - 24;
+      c.drawRect(Rect.fromLTWH(bx - 2, 150, 20, 3), _px(const Color(0xFF5E5072)));
+      final banner = Path()
+        ..moveTo(bx, 153)
+        ..lineTo(bx + 16, 153)
+        ..lineTo(bx + 16, 226)
+        ..lineTo(bx + 8, 218)
+        ..lineTo(bx, 226)
+        ..close();
+      c.drawPath(banner, _px(const Color(0xFF3E1E33)));
+      c.drawRect(Rect.fromLTWH(bx, 153, 2, 70), _px(const Color(0xFF4E2840)));
+      // Emblema: la Torre en tres escalones.
+      final em = _px(const Color(0xFF6A5A52));
+      c.drawRect(Rect.fromLTWH(bx + 5, 182, 6, 3), em);
+      c.drawRect(Rect.fromLTWH(bx + 6, 176, 4, 6), em);
+      c.drawRect(Rect.fromLTWH(bx + 7, 170, 2, 6), em);
     }
     final pic = rec.endRecording();
     final img = pic.toImageSync(w.toInt(), h.toInt());
@@ -325,15 +330,16 @@ class MatchRenderer {
     return img;
   }
 
+  /// Nubes redondeadas que derivan despacio (§6.3: nada que titile).
   void _clouds(Canvas c, double camX) {
-    final t = _viewFrame * 0.08 - camX * 0.3;
-    final paint = _px(const Color(0x1FC8CCDA));
-    for (var i = 0; i < 5; i++) {
-      final x = ((i * 157 + t * (0.5 + i * 0.15)) % 500) - 60;
-      final y = 18.0 + i * 15 + _camY * 0.3;
-      c.drawRect(Rect.fromLTWH(x.floorToDouble(), y, 46, 6), paint);
-      c.drawRect(Rect.fromLTWH(x.floorToDouble() + 8, y - 4, 26, 4), paint);
-      c.drawRect(Rect.fromLTWH(x.floorToDouble() + 14, y + 6, 20, 3), paint);
+    final imgs = TowerNight.clouds();
+    final t = _viewFrame * 0.05 - camX * 0.3;
+    final paint = Paint()..color = const Color(0x99FFFFFF);
+    for (var i = 0; i < imgs.length; i++) {
+      final img = imgs[i];
+      final x = ((i * 131 + t * (0.4 + i * 0.12)) % 520) - 100;
+      final y = 14.0 + i * 17 + _camY * 0.3;
+      c.drawImage(img, Offset(x.floorToDouble(), y.roundToDouble()), paint);
     }
   }
 

@@ -95,49 +95,47 @@ class _ControlsScreenState extends State<ControlsScreen> {
     final bits = hub.read(_player);
     return FixedStepLoop(
       onStep: _step,
-      child: PixelBackdrop(
-        child: Center(
-          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            PixelPanel(
+      child: PixelScreen(
+        title: 'CONTROLES',
+        keys: const [('◀ ▶', 'cambiar'), ('Enter', 'reasignar'), ('Esc', 'volver')],
+        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Flexible(
+            child: PixelPanel(
+              padding: PxSpace.sm,
               child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('CONTROLES', style: Px.t(20, Px.gold)),
-                  const SizedBox(height: 12),
-                  MenuList(key: _menu, items: items, width: 760, fontSize: 10,
-                      onBack: () => Navigator.of(context).pop()),
-                ]),
+                child: MenuList(key: _menu, items: items, width: 700, fontSize: 10,
+                    onBack: () => Navigator.of(context).pop()),
               ),
             ),
-            const SizedBox(width: 20),
-            SizedBox(
-              width: 300,
-              child: PixelPanel(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('PRUEBA', style: Px.t(12, Px.gold)),
-                  const SizedBox(height: 8),
-                  Text('P${_player + 1}: ${Btn.describe(bits)}', style: Px.t(10)),
-                  const SizedBox(height: 16),
-                  Text('MANDOS CONECTADOS', style: Px.t(10, Px.gold)),
-                  const SizedBox(height: 6),
-                  if (hub.pads.pads.isEmpty)
-                    Text('Ninguno. Conecta uno: se detecta solo.', style: Px.t(8, Px.dim)),
-                  for (final p in hub.pads.pads)
-                    Text('• ${p.name}', style: Px.t(8)),
-                  const SizedBox(height: 16),
-                  Text('Adaptador GameCube Mayflash: ponlo en modo PC '
-                      '(interruptor). Cada puerto es un mando; asigna los '
-                      'botones aquí.',
-                      style: Px.t(8, Px.dim)),
-                  if (_capturing != null) ...[
-                    const SizedBox(height: 16),
-                    Text('Aprieta una tecla o botón para:\n${_capturing!.label}\n(Esc cancela)',
-                        style: Px.t(10, Px.gold)),
-                  ],
-                ]),
-              ),
+          ),
+          const SizedBox(width: PxSpace.lg),
+          SizedBox(
+            width: 320,
+            child: PixelPanel(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (_capturing != null) ...[
+                  Text('Aprieta una tecla o botón para', style: Px.detail(Px.text)),
+                  Text(_capturing!.label, style: Px.body(Px.gold)),
+                  const SizedBox(height: PxSpace.xs),
+                  const PixelKeyHint('Esc', 'cancelar'),
+                  const SizedBox(height: PxSpace.lg),
+                ],
+                const PixelSectionHeader('PRUEBA'),
+                Text('P${_player + 1}: ${Btn.describe(bits)}', style: Px.detail(Px.text)),
+                const SizedBox(height: PxSpace.lg),
+                const PixelSectionHeader('MANDOS'),
+                if (hub.pads.pads.isEmpty)
+                  Text('Ninguno. Conecta uno: se detecta solo.', style: Px.detail()),
+                for (final p in hub.pads.pads)
+                  Text('· ${p.name}', style: Px.detail(Px.text)),
+                const SizedBox(height: PxSpace.lg),
+                Text('GameCube (Mayflash): ponlo en modo PC. Cada puerto es '
+                    'un mando; asigna los botones aquí.',
+                    style: Px.detail()),
+              ]),
             ),
-          ]),
-        ),
+          ),
+        ]),
       ),
     );
   }

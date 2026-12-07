@@ -94,7 +94,7 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
             onLeft: () => setState(() => _delay = math.max(0, _delay - 1)),
             onRight: () => setState(() => _delay = math.min(6, _delay + 1))),
       ],
-      MenuItem('¡A PELEAR!', onSelect: _start),
+      MenuItem('¡A PELEAR!', onSelect: _start, primary: true),
       MenuItem('Volver', onSelect: () => Navigator.of(context).pop()),
     ];
     return FixedStepLoop(
@@ -103,21 +103,21 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
         _menu.currentState?.handle(InputHub.instance);
         setState(() => _frame++);
       },
-      child: PixelBackdrop(
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_title, style: Px.t(24, Px.gold)),
-            const SizedBox(height: 24),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              _portrait(0, _c0),
-              const SizedBox(width: 40),
-              _portrait(1, _c1),
-            ]),
-            const SizedBox(height: 24),
-            PixelPanel(child: MenuList(key: _menu, items: items, width: 640,
-                onBack: () => Navigator.of(context).pop())),
+      child: PixelScreen(
+        title: _title,
+        keys: const [('◀ ▶', 'cambiar'), ('Enter', 'elegir'), ('Esc', 'volver')],
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            _portrait(0, _c0),
+            const SizedBox(width: PxSpace.xl),
+            _portrait(1, _c1),
           ]),
-        ),
+          const SizedBox(height: PxSpace.lg),
+          PixelPanel(
+              padding: PxSpace.sm,
+              child: MenuList(key: _menu, items: items, width: 600,
+                  onBack: () => Navigator.of(context).pop())),
+        ]),
       ),
     );
   }
@@ -137,12 +137,14 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
             child: CustomPaint(painter: _PortraitPainter(ch.id, pal, _frame,
                 player == 0 ? 1 : -1)),
           ),
-          Text(ch.name, style: Px.t(16, pal.main)),
-          Text(ch.title, style: Px.t(8, Px.dim)),
-          const SizedBox(height: 8),
+          const SizedBox(height: PxSpace.sm),
+          Text(Px.caps(ch.name), style: Px.sub(pal.light)),
+          const SizedBox(height: PxSpace.xs),
+          Text(ch.title, style: Px.detail()),
+          const SizedBox(height: PxSpace.sm),
           Text('Peso ${st.weight} · Carrera ${st.run ~/ 100 / 10}',
-              style: Px.t(8)),
-          Text('Saltos 2 · Dash aéreo 1', style: Px.t(8)),
+              style: Px.detail(Px.text)),
+          Text('Saltos 2 · Dash aéreo 1', style: Px.detail(Px.text)),
         ]),
       ),
     );

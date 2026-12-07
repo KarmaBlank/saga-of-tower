@@ -211,7 +211,8 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
             onLeft: () => setState(() => _delay = (_delay - 1).clamp(0, 6)),
             onRight: () => setState(() => _delay = (_delay + 1).clamp(0, 6))),
       if (_phase == _Phase.connected && _isHost)
-        MenuItem('¡Empezar!', enabled: _rivalChar != null, onSelect: _hostStart),
+        MenuItem('¡Empezar!', enabled: _rivalChar != null, onSelect: _hostStart,
+            primary: true),
       MenuItem(_phase == _Phase.menu ? 'Volver' : 'Salir de la sala', onSelect: _back),
     ];
 
@@ -231,57 +232,65 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
 
     return FixedStepLoop(
       onStep: _step,
-      child: PixelBackdrop(
-        child: Center(
-          child: PixelPanel(
-            child: SizedBox(
-              width: 680,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('EN LÍNEA', style: Px.t(24, Px.gold)),
-                const SizedBox(height: 8),
-                Text('Rollback (estilo GGPO) · P2P', style: Px.t(8, Px.dim)),
-                const SizedBox(height: 20),
-                if (_roomCode != null && _phase != _Phase.menu)
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(_roomCode!, style: Px.t(40, Px.text)),
-                    const SizedBox(width: 12),
-                    GestureDetector(
+      child: PixelScreen(
+        title: 'EN LÍNEA',
+        trailing: Text('Rollback · P2P', style: Px.detail()),
+        child: PixelPanel(
+          padding: PxSpace.lg,
+          child: SizedBox(
+            width: 640,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (_roomCode != null && _phase != _Phase.menu)
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(_roomCode!, style: Px.display(Px.text)),
+                  const SizedBox(width: PxSpace.md),
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
                       onTap: () => Clipboard.setData(ClipboardData(text: _roomCode!)),
-                      child: Text('[copiar]', style: Px.t(10, Px.gold)),
-                    ),
-                  ]),
-                if (_phase == _Phase.menu)
-                  SizedBox(
-                    width: 300,
-                    child: TextField(
-                      controller: _code,
-                      focusNode: _codeFocus,
-                      maxLength: 5,
-                      textAlign: TextAlign.center,
-                      textCapitalization: TextCapitalization.characters,
-                      style: Px.t(24),
-                      cursorColor: Px.gold,
-                      decoration: InputDecoration(
-                        hintText: 'CÓDIGO',
-                        hintStyle: Px.t(18, Px.dim),
-                        counterText: '',
-                        enabledBorder: const UnderlineInputBorder(
-                            borderSide: BorderSide(color: Px.border, width: 3)),
-                        focusedBorder: const UnderlineInputBorder(
-                            borderSide: BorderSide(color: Px.gold, width: 3)),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
+                        decoration: BoxDecoration(
+                            color: Px.raised,
+                            border: Border.all(color: Px.control, width: 2)),
+                        child: Text('Copiar', style: Px.detail(Px.text)),
                       ),
                     ),
                   ),
-                const SizedBox(height: 16),
-                Text(status, textAlign: TextAlign.center, style: Px.t(9)),
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(_error!, textAlign: TextAlign.center, style: Px.t(9, Px.red)),
-                ],
-                const SizedBox(height: 16),
-                MenuList(key: _menu, items: items, width: 560, onBack: _back),
-              ]),
-            ),
+                ]),
+              if (_phase == _Phase.menu)
+                Container(
+                  width: 320,
+                  color: Px.sunken,
+                  padding: const EdgeInsets.symmetric(horizontal: PxSpace.md),
+                  child: TextField(
+                    controller: _code,
+                    focusNode: _codeFocus,
+                    maxLength: 5,
+                    textAlign: TextAlign.center,
+                    textCapitalization: TextCapitalization.characters,
+                    style: Px.titleStyle(Px.text),
+                    cursorColor: Px.gold,
+                    decoration: InputDecoration(
+                      hintText: 'Código',
+                      hintStyle: Px.body(Px.disabled),
+                      counterText: '',
+                      enabledBorder: const UnderlineInputBorder(
+                          borderSide: BorderSide(color: Px.control, width: 2)),
+                      focusedBorder: const UnderlineInputBorder(
+                          borderSide: BorderSide(color: Px.gold, width: 2)),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: PxSpace.md),
+              Text(status, textAlign: TextAlign.center, style: Px.detail(Px.text)),
+              if (_error != null) ...[
+                const SizedBox(height: PxSpace.sm),
+                Text(_error!, textAlign: TextAlign.center, style: Px.detail(Px.red)),
+              ],
+              const SizedBox(height: PxSpace.md),
+              MenuList(key: _menu, items: items, width: 560, onBack: _back),
+            ]),
           ),
         ),
       ),

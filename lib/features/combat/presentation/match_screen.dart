@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -16,17 +15,22 @@ import '../application/match_driver.dart';
 import '../domain/fighter_state.dart';
 import '../domain/match_state.dart';
 import '../domain/roster.dart';
+import 'match_hud.dart';
 import 'match_renderer.dart';
 
 /// Pantalla de partida: dibuja, corre el driver a 60 Hz, HUD, pausa y
 /// resultados. Sirve para todos los modos.
 class MatchScreen extends StatefulWidget {
-  const MatchScreen({super.key, required this.driver, this.onLeave});
+  const MatchScreen({super.key, required this.driver, this.onLeave,
+      this.startPaused = false});
 
   final MatchDriver driver;
 
   /// Al salir al menú (el lobby en línea cierra la conexión).
   final VoidCallback? onLeave;
+
+  /// Arranca con la pausa abierta (capturas de la interfaz).
+  final bool startPaused;
 
   @override
   State<MatchScreen> createState() => _MatchScreenState();
@@ -38,7 +42,7 @@ class _MatchScreenState extends State<MatchScreen> {
   final GlobalKey<MenuListState> _menuKey = GlobalKey();
   ui.Image? _image;
   bool _dirty = true;
-  bool _paused = false;
+  late bool _paused = widget.startPaused;
   bool _showFrameTable = false;
 
   // Contador de FPS (cuadros dibujados por segundo).
@@ -161,12 +165,18 @@ class _MatchScreenState extends State<MatchScreen> {
         color: const Color(0xFF000000),
         child: Stack(children: [
           Positioned.fill(child: CustomPaint(painter: _PixelImagePainter(_image))),
-          Positioned.fill(child: _Hud(driver: driver)),
-          Positioned(left: 16, bottom: 10, child: _MeterBar(driver: driver, i: 0)),
-          Positioned(right: 16, bottom: 10, child: _MeterBar(driver: driver, i: 1)),
-          if (s.phase == MatchPhase.countdown) _Countdown(frame: s.phaseFrame,
-              total: driver.sim.rules.countdownFrames, round: s.round),
-          if (s.phase == MatchPhase.roundEnd) _RoundEnd(state: s),
+          Positioned.fill(
+            child: MatchHud(
+              state: s,
+              roundsToWin: driver.sim.rules.roundsToWin,
+              training: training != null || tutorial != null,
+              callouts: (i) => _callouts(s, i),
+            ),
+          ),
+          if (s.phase == MatchPhase.countdown)
+            RoundBanner.countdown(frame: s.phaseFrame,
+                total: driver.sim.rules.countdownFrames, round: s.round),
+          if (s.phase == MatchPhase.roundEnd) RoundBanner.roundEnd(s),
           if (training != null)
             Positioned.fill(child: TrainingOverlay(driver: training!,
                 boxes: renderer.options.showBoxes, showTable: _showFrameTable)),
@@ -175,13 +185,16 @@ class _MatchScreenState extends State<MatchScreen> {
           Positioned(
             bottom: 4,
             right: 8,
-            child: Text('$_fps FPS', style: Px.t(10, _fps >= 58 ? Px.green : Px.red)),
+            child: Text('$_fps FPS',
+                style: Px.label(_fps >= 58 ? Px.green : Px.red)
+                    .copyWith(shadows: Px.outline(1))),
           ),
           if (driver.status != null)
             Positioned(
               bottom: 4,
               left: 8,
-              child: Text(driver.status!, style: Px.t(9, Px.text)),
+              child: Text(driver.status!,
+                  style: Px.detail(Px.text).copyWith(shadows: Px.outline())),
             ),
           if (_paused && !_gameOver) _pauseMenu(),
           if (_gameOver) _results(),
@@ -190,15 +203,38 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 
+  /// Bajo el nombre de quien pega: contador de combo y cartel COUNTER.
+  List<Widget> _callouts(MatchState s, int i) {
+    final foe = s.fighters[1 - i];
+    final sinceHit = s.frame - foe.lastHitFrame;
+    final combo = foe.combo >= 2 && sinceHit < 70 && foe.lastHitDamage > 0;
+    final sinceCounter = s.frame - foe.counterFrame;
+    return [
+      if (combo) _HitsCounter(hits: foe.combo, pop: sinceHit < 4, right: i == 1),
+      if (combo)
+        Text('${foe.comboDamage ~/ 10} de daño',
+            style: Px.detail(Px.text).copyWith(shadows: Px.outline())),
+      if (sinceCounter < 70) _CounterBanner(age: sinceCounter),
+    ];
+  }
+
   Widget _overlayMenu(String title, List<MenuItem> items) => Positioned.fill(
         child: ColoredBox(
-          color: const Color(0xAA000000),
+          color: Px.scrim,
           child: Center(
             child: PixelPanel(
+              padding: PxSpace.md,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(title, style: Px.t(18, Px.gold)),
-                const SizedBox(height: 16),
-                MenuList(key: _menuKey, items: items, width: 520,
+                SizedBox(
+                  width: 560,
+                  child: Row(children: [
+                    Text(Px.caps(title), style: Px.titleStyle()),
+                    const SizedBox(width: PxSpace.md),
+                    Expanded(child: Container(height: 2, color: Px.border)),
+                  ]),
+                ),
+                const SizedBox(height: PxSpace.md),
+                MenuList(key: _menuKey, items: items, width: 560,
                     onBack: () => setState(() => _paused = false)),
               ]),
             ),
@@ -325,7 +361,7 @@ class _MatchScreenState extends State<MatchScreen> {
         ? '¡EMPATE!'
         : '¡GANA P${w + 1}: ${Roster.all[s.characters[w]].name}!';
     return _overlayMenu(title, [
-      MenuItem('Revancha', onSelect: () {
+      MenuItem('Revancha', primary: true, onSelect: () {
         driver.restart();
         setState(() {});
       }),
@@ -367,196 +403,6 @@ class _PixelImagePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PixelImagePainter old) => true;
-}
-
-class _Countdown extends StatelessWidget {
-  const _Countdown({required this.frame, required this.total, required this.round});
-  final int frame, total, round;
-
-  @override
-  Widget build(BuildContext context) {
-    final left = total - frame;
-    final text = left > 40 ? 'ROUND $round' : '¡PELEA!';
-    return Center(child: Text(text, style: Px.t(48, Px.gold).copyWith(
-        shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(4, 4))])));
-  }
-}
-
-/// «K.O.» o «¡TIEMPO!» al terminar un round.
-class _RoundEnd extends StatelessWidget {
-  const _RoundEnd({required this.state});
-  final MatchState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final ko = state.fighters.any((f) => f.hp <= 0);
-    final w = state.roundWinner;
-    final sub = w == 2
-        ? 'EMPATE'
-        : 'GANA EL ROUND P${w + 1}';
-    return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(ko ? 'K.O.' : '¡TIEMPO!', style: Px.t(64, Px.red).copyWith(
-            shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(5, 5))])),
-        const SizedBox(height: 12),
-        if (state.phaseFrame > 30)
-          Text(sub, style: Px.t(18, Px.gold).copyWith(
-              shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(3, 3))])),
-      ]),
-    );
-  }
-}
-
-/// Barras de vida arriba, reloj al centro y rounds ganados (estilo juego
-/// de pelea clásico).
-class _Hud extends StatelessWidget {
-  const _Hud({required this.driver});
-  final MatchDriver driver;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = driver.state;
-    final training = (driver is LocalDriver && (driver as LocalDriver).training) ||
-        driver is TutorialDriver;
-    final secs = (s.clock + 59) ~/ 60;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _side(s, 0, training)),
-          const SizedBox(width: 10),
-          // Alto fijo: dentro de la fila el Center se estiraba hasta el
-          // fondo de la pantalla y el reloj tapaba el medio.
-          Container(
-            width: 74,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: const Color(0xCC140C1C),
-              border: Border.all(color: Px.gold, width: 3),
-            ),
-            child: Text(training ? '∞' : '$secs',
-                style: Px.t(24, secs <= 10 && !training ? Px.red : Px.gold)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(child: _side(s, 1, training)),
-        ]),
-      ),
-    );
-  }
-
-  Widget _side(MatchState s, int i, bool training) {
-    final f = s.fighters[i];
-    final ch = Roster.all[s.characters[i]];
-    final pal = PlayerPalette.of[i];
-    final right = i == 1;
-    final shake = s.frame - f.lastHitFrame < 8 && f.lastHitDamage > 0
-        ? ((s.frame & 1) == 0 ? 2.0 : -2.0)
-        : 0.0;
-    final pips = [
-      for (var k = 0; k < driver.sim.rules.roundsToWin; k++)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: k < f.rounds ? Px.gold : const Color(0xFF2A2036),
-              border: Border.all(color: const Color(0xFF000000), width: 2),
-            ),
-          ),
-        ),
-    ];
-    final name = Text(right ? '${ch.name} P2' : 'P1 ${ch.name}', style: Px.t(10, pal.main));
-    // Contador de combo (del lado de quien pega) y aviso de counter.
-    final foe = s.fighters[1 - i];
-    final sinceHit = s.frame - foe.lastHitFrame;
-    final combo = foe.combo >= 2 && sinceHit < 70 && foe.lastHitDamage > 0;
-    final sinceCounter = s.frame - foe.counterFrame;
-    final counter = sinceCounter < 70;
-    final callouts = <Widget>[
-      if (combo) _HitsCounter(hits: foe.combo, pop: sinceHit < 4, right: right),
-      if (combo)
-        Text('${foe.comboDamage ~/ 10} de daño', style: Px.t(9, Px.text)),
-      if (counter) _CounterBanner(age: sinceCounter),
-    ];
-    return Transform.translate(
-      offset: Offset(shake, 0),
-      child: Column(
-        crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 22,
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _HealthBarPainter(
-                hp: f.hp,
-                lastHit: f.lastHitDamage,
-                recent: s.frame - f.lastHitFrame,
-                color: pal.main,
-                rightToLeft: right,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: right ? MainAxisAlignment.end : MainAxisAlignment.start,
-            children: right
-                ? [if (!training) ...pips, const SizedBox(width: 8), name]
-                : [name, const SizedBox(width: 8), if (!training) ...pips],
-          ),
-          if (callouts.isNotEmpty) const SizedBox(height: 10),
-          ...callouts,
-        ],
-      ),
-    );
-  }
-}
-
-/// Barra de vida en pixel art. Se vacía hacia el reloj (P1 de derecha a
-/// izquierda, P2 al revés). El último golpe se ve un momento en rojo.
-class _HealthBarPainter extends CustomPainter {
-  _HealthBarPainter({
-    required this.hp,
-    required this.lastHit,
-    required this.recent,
-    required this.color,
-    required this.rightToLeft,
-  });
-
-  final int hp, lastHit, recent;
-  final Color color;
-  final bool rightToLeft;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..isAntiAlias = false;
-    final w = size.width, h = size.height;
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), p..color = const Color(0xFF000000));
-    final inner = Rect.fromLTWH(3, 3, w - 6, h - 6);
-    canvas.drawRect(inner, p..color = const Color(0xFF2A2036));
-    double frac(int v) => (v / FighterState.maxHp).clamp(0.0, 1.0);
-    Rect part(double k) => rightToLeft
-        ? Rect.fromLTWH(inner.left, inner.top, inner.width * k, inner.height)
-        : Rect.fromLTWH(inner.right - inner.width * k, inner.top,
-            inner.width * k, inner.height);
-    // Daño reciente: se ve en rojo y se vacía en ~40 cuadros.
-    if (recent < 40 && lastHit > 0) {
-      final ghost = hp + lastHit * (40 - recent) ~/ 40;
-      canvas.drawRect(part(frac(ghost)), p..color = const Color(0xFFE02020));
-    }
-    final k = frac(hp);
-    final low = k < 0.25;
-    canvas.drawRect(part(k), p..color = low ? const Color(0xFFFFB020) : color);
-    // Brillo de pixel art arriba.
-    final r = part(k);
-    canvas.drawRect(Rect.fromLTWH(r.left, r.top, r.width, 3),
-        p..color = const Color(0x55FFFFFF));
-  }
-
-  @override
-  bool shouldRepaint(_HealthBarPainter old) => true;
 }
 
 /// Cartel de counter estilo Guilty Gear: «COUNTER» enorme en rojo, en
@@ -631,109 +477,3 @@ class _HitsCounter extends StatelessWidget {
     );
   }
 }
-
-/// Barra del medidor de súper, abajo de cada lado (P1 a la izquierda, P2 a
-/// la derecha). Llena: «ASSAULT» parpadea (fuerte + especial).
-class _MeterBar extends StatelessWidget {
-  const _MeterBar({required this.driver, required this.i});
-  final MatchDriver driver;
-  final int i;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = driver.state;
-    final f = s.fighters[i];
-    final k = (f.meter / FighterState.meterMax).clamp(0.0, 1.0);
-    final full = f.meter >= FighterState.meterMax;
-    // Latido (~1 por segundo) cuando está lleno.
-    final beat = full ? (0.5 + 0.5 * math.sin(s.frame * 0.105)) : 0.0;
-    const w = 300.0, h = 22.0;
-    final right = i == 1;
-    final bar = SizedBox(
-      width: w,
-      height: h,
-      child: Stack(children: [
-        Container(
-          decoration: BoxDecoration(
-            color: const Color(0xE00A1030),
-            border: Border.all(
-                color: full
-                    ? Color.lerp(const Color(0xFF5FD0FF), const Color(0xFFFFFFFF), beat)!
-                    : const Color(0xFF000000),
-                width: 3),
-            boxShadow: full
-                ? [
-                    BoxShadow(
-                        color: const Color(0xFF3FA2FF).withValues(alpha: 0.35 + 0.45 * beat),
-                        blurRadius: 10 + 10 * beat,
-                        spreadRadius: 1 + 3 * beat),
-                  ]
-                : null,
-          ),
-        ),
-        Align(
-          alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-          child: FractionallySizedBox(
-            widthFactor: k,
-            heightFactor: 1,
-            child: Container(
-              margin: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: full
-                    ? [const Color(0xFF2A7BFF), Color.lerp(const Color(0xFF5FD0FF), const Color(0xFFE8FBFF), beat)!]
-                    : [const Color(0xFF1E3E9E), const Color(0xFF2A7BFF)]),
-              ),
-            ),
-          ),
-        ),
-        // Marcas de cuarto.
-        for (final q in [0.25, 0.5, 0.75])
-          Positioned(
-            left: w * q - 1,
-            top: 3,
-            bottom: 3,
-            child: Container(width: 2, color: const Color(0x66000000)),
-          ),
-        Positioned(
-          left: right ? null : 8,
-          right: right ? 8 : null,
-          top: 0,
-          bottom: 0,
-          child: Center(
-            child: Text(full ? 'SÚPER LISTO' : 'SÚPER  ${(k * 100).floor()}%',
-                style: Px.t(10, const Color(0xFFFFFFFF)).copyWith(shadows: const [
-                  Shadow(color: Color(0xFF000000), offset: Offset(1, 1)),
-                ])),
-          ),
-        ),
-      ]),
-    );
-    if (!full) return bar;
-    // Aviso que late arriba de la barra: qué apretar.
-    final scale = 1.0 + 0.06 * beat;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      children: [
-        Transform.scale(
-          scale: scale,
-          alignment: right ? Alignment.bottomRight : Alignment.bottomLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xF0101838),
-              border: Border.all(
-                  color: Color.lerp(const Color(0xFF3FA2FF), const Color(0xFFFFFFFF), beat)!,
-                  width: 2),
-            ),
-            child: Text('¡SÚPER!  FUERTE + ESPECIAL  (Y+B · K+L)',
-                style: Px.t(9, const Color(0xFFFFFFFF))),
-          ),
-        ),
-        const SizedBox(height: 6),
-        bar,
-      ],
-    );
-  }
-}
-

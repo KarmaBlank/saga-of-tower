@@ -19,7 +19,6 @@ class MainMenuScreen extends StatefulWidget {
 
 class _MainMenuScreenState extends State<MainMenuScreen> {
   final _menu = GlobalKey<MenuListState>();
-  int _frame = 0;
 
   void _go(Widget page) => Navigator.of(context).push(pixelRoute(page));
 
@@ -42,37 +41,49 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       MenuItem('Notas del parche', onSelect: () => showPatchNotes(context)),
       MenuItem('Salir', onSelect: exitGame),
     ];
-    final bob = (_frame ~/ 20).isEven ? 0.0 : 2.0;
     return FixedStepLoop(
       onStep: () {
         InputHub.instance.poll();
         _menu.currentState?.handle(InputHub.instance);
-        if (++_frame % 20 == 0) setState(() {});
       },
       child: PixelBackdrop(
         child: Stack(children: [
-          Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Transform.translate(
-                offset: Offset(0, bob),
-                child: Text('SAGA OF TOWER',
-                    style: Px.t(44, Px.gold).copyWith(shadows: const [
-                      Shadow(color: Color(0xFF9E3322), offset: Offset(4, 4)),
-                      Shadow(color: Color(0xFF000000), offset: Offset(8, 8)),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  PxSpace.xl, PxSpace.xl, PxSpace.xl, PxSpace.md),
+              child: Column(children: [
+                Text('SAGA OF TOWER',
+                    style: Px.display().copyWith(shadows: const [
+                      Shadow(color: Color(0xFF6E3A2A), offset: Offset(4, 4)),
+                      Shadow(color: Px.shadow, offset: Offset(8, 8)),
                     ])),
-              ),
-              const SizedBox(height: 10),
-              Text('Sube la Torre, piso a piso', style: Px.t(10, Px.text)),
-              const SizedBox(height: 40),
-              PixelPanel(child: MenuList(key: _menu, items: items)),
-              const SizedBox(height: 18),
-              Text('Teclado: WASD · J débil · K fuerte · L especial · Espacio salto · I escudo · U dash',
-                  style: Px.t(8, Px.dim)),
-            ]),
+                const SizedBox(height: PxSpace.sm),
+                Text('Sube la Torre, piso a piso', style: Px.detail(Px.subtitle)),
+                const Spacer(),
+                PixelPanel(
+                  padding: PxSpace.sm,
+                  child: MenuList(key: _menu, items: items, width: 400),
+                ),
+                const Spacer(),
+                const PixelKeyBar([
+                  ('W A S D', 'moverse'),
+                  ('J', 'débil'),
+                  ('K', 'fuerte'),
+                  ('L', 'especial'),
+                  ('Espacio', 'salto'),
+                  ('I', 'escudo'),
+                  ('U', 'dash'),
+                ]),
+                const SizedBox(height: PxSpace.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('v$appVersion', style: Px.label()),
+                ),
+              ]),
+            ),
           ),
-          Positioned(left: 12, bottom: 10,
-              child: Text('v$appVersion', style: Px.t(8, Px.dim))),
-          const Positioned(right: 12, bottom: 10, child: UpdateCorner()),
+          const Positioned(right: PxSpace.md, bottom: PxSpace.md, child: UpdateCorner()),
         ]),
       ),
     );
