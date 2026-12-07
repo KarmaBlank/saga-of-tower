@@ -1,30 +1,17 @@
-import 'dart:ffi';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:ffi/ffi.dart';
-
 import '../../combat/domain/match_state.dart';
-
-typedef _PlaySoundC = Int32 Function(Pointer<Void>, IntPtr, Uint32);
-typedef _PlaySound = int Function(Pointer<Void>, int, int);
+import 'audio_engine.dart';
 
 /// Sonidos de golpe sintetizados por código (sin archivos) y tocados con
-/// `PlaySoundW` de winmm desde memoria, asíncronos. Solo vista: mira el
+/// [AudioEngine] (mezclador propio: varios a la vez). Solo vista: mira el
 /// estado y suena cuando aparece un golpe nuevo (docs/specs/audio.md).
-///
-/// `PlaySound` toca un sonido a la vez (uno nuevo corta al anterior):
-/// alcanza para golpes cortos.
 class HitSfx {
   HitSfx._() {
-    if (!Platform.isWindows ||
-        Platform.environment.containsKey('FLUTTER_TEST')) {
-      return;
-    }
+    _engine = AudioEngine.instance;
+    if (_engine == null) return;
     try {
-      _play = DynamicLibrary.open('winmm.dll')
-          .lookupFunction<_PlaySoundC, _PlaySound>('PlaySoundW');
       _light = _load(_hit(0.0));
       _medium = _load(_hit(0.5));
       _heavy = _load(_hit(1.0));
@@ -38,29 +25,27 @@ class HitSfx {
         ];
       }
     } catch (_) {
-      _play = null; // sin audio: el juego sigue igual
+      _engine = null; // sin audio: el juego sigue igual
     }
   }
 
   static final HitSfx instance = HitSfx._();
 
-  _PlaySound? _play;
-  Pointer<Uint8>? _light, _medium, _heavy, _block, _parry, _counter;
+  AudioEngine? _engine;
+  int? _light, _medium, _heavy, _block, _parry, _counter;
 
   /// Golpe + «pim» que sube medio tono con cada golpe del combo (como en
   /// Killer Instinct): [peso][nivel].
-  final List<List<Pointer<Uint8>>> _combo = [[], [], []];
+  final List<List<int>> _combo = [[], [], []];
   static const int comboLevels = 14;
   final List<int> _seenHit = [-1000, -1000];
   final List<int> _seenParry = [-1000, -1000];
 
-  static const int _rate = 22050;
-  static const int _sndAsync = 0x0001, _sndNoDefault = 0x0002;
-  static const int _sndMemory = 0x0004;
+  static const int _rate = AudioEngine.rate;
 
   /// Llamar una vez por cuadro dibujado.
   void watch(MatchState s) {
-    if (_play == null) return;
+    if (_engine == null) return;
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
       if (f.parryFrame != _seenParry[i] && s.frame - f.parryFrame < 4) {
@@ -84,17 +69,20 @@ class HitSfx {
     }
   }
 
-  void _fire(Pointer<Uint8>? wav) {
-    if (wav == null) return;
-    _play!(wav.cast(), 0, _sndAsync | _sndNoDefault | _sndMemory);
+  void _fire(int? id) {
+    if (id == null) return;
+    _engine?.play(id);
   }
 
-  /// Copia el WAV a memoria nativa que vive todo el juego (PlaySound la
-  /// lee mientras suena).
-  Pointer<Uint8> _load(Uint8List wav) {
-    final p = calloc<Uint8>(wav.length);
-    p.asTypedList(wav.length).setAll(0, wav);
-    return p;
+  /// Pasa el WAV (PCM 16 bits, cabecera de 44 bytes) al motor.
+  int _load(Uint8List wav) {
+    final bd = ByteData.sublistView(wav);
+    final n = (wav.length - 44) ~/ 2;
+    final s = Float32List(n);
+    for (var i = 0; i < n; i++) {
+      s[i] = bd.getInt16(44 + i * 2, Endian.little) / 32768;
+    }
+    return _engine!.register(s);
   }
 
   // ---------------------------------------------------------------- síntesis

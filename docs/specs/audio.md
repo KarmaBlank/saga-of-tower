@@ -18,11 +18,24 @@ archivos: todo se sintetiza por código al arrancar
 
 ## 2. Cómo
 
-- PCM 16 bits mono a 22 050 Hz, empaquetado como WAV en memoria nativa
-  que vive todo el juego.
-- Se toca con `PlaySoundW` de winmm (asíncrono, desde memoria), la misma
-  DLL que usan los mandos. `PlaySound` toca un sonido a la vez: uno nuevo
-  corta al anterior (alcanza para golpes cortos).
+- PCM 16 bits mono a 22 050 Hz. Cada sonido se sintetiza al arrancar y
+  se registra una vez en el motor (`AudioEngine.register`), que da su
+  número; tocarlo es mandar ese número.
+- **Motor** (`audio_engine.dart`): un **isolate propio** abre `waveOut`
+  de winmm (mono, 22 050 Hz, 16 bits) con 3 búferes de 256 muestras
+  (~35 ms de cola) y aviso por evento (`CALLBACK_EVENT`): espera el aviso
+  o 4 ms, rellena los búferes terminados con la mezcla y deja pasar los
+  mensajes del juego. Búferes y cabeceras nunca se liberan (el driver
+  los lee desde su hilo). Si el juego se traba un momento, el audio
+  sigue.
+- **Mezclador** (`domain/mixer.dart`, Dart puro y probado): suma hasta
+  12 voces a la vez (con una más cae la más vieja) y limita a −1..1.
+- **Por qué no `PlaySoundW`**: hasta v0.4.6 se usaba
+  `PlaySoundW(SND_MEMORY | SND_ASYNC)`, que toca un sonido a la vez y es
+  una causa documentada de corrupción del heap al llamarlo seguido (el
+  juego se cerró una vez con `0xc0000374`). La prueba a mano
+  `dart run tool/audio_smoke.dart` toca 40 sonidos encimados con el motor
+  real, sin abrir el juego.
 - **Solo vista**: `HitSfx.watch(estado)` se llama una vez por cuadro
   dibujado y suena cuando aparece un golpe nuevo (`lastHitFrame` /
   `parryFrame` distintos de los ya sonados). La simulación no sabe nada
@@ -32,5 +45,5 @@ archivos: todo se sintetiza por código al arrancar
 
 ## 3. Pendiente
 
-Mezcla de varios sonidos a la vez (waveOut/XAudio2), pasos, saltos,
+Pasos, saltos,
 silbido de los ataques al aire, música y volumen en opciones.
