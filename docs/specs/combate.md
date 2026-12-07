@@ -69,7 +69,7 @@ un escenario de prueba.)
 
 | Regla | Valor |
 |---|---|
-| Saltos | **2** (suelo + 1 en el aire; Pompa tiene 5 en el aire, `airJumps`). |
+| Saltos | **2** (suelo + 1 en el aire) para **todos** los personajes, Pompa incluida. |
 | Salto corto / completo | soltar o mantener salto durante el jumpsquat (4 cuadros) |
 | Mirada | **mira al rival** en el suelo (como un juego de pelea clásico). En el aire **mantiene la orientación del salto**: pasar por encima es un **cross-up** (el aéreo pega por detrás). **Al tocar el suelo se da vuelta al instante** hacia el rival (también durante el lag de aterrizaje), igual que en los juegos de pelea 2D; también con el doble salto, al levantarse y en el tech en el sitio. No hay aéreo atrás: atrás + ataque en el aire es el neutral |
 | Caminar / correr | stick apenas inclinado camina (hacia atrás al 80 %); **al fondo hace dash y corre**, como en Smash. También botón dash o doble toque. **Inercia**: caminar y correr aceleran (0,42 px/cuadro²) y al revertir patina con la fricción del piso |
@@ -352,8 +352,7 @@ OoS más rápida del rival.
 
 ### 10.1 Pompa (la que canta y duerme)
 
-Liviana (peso 65), flotante a propósito (gravedad 0,24 px/cuadro², caída máx. 3,2 px/cuadro), **5 saltos en el
-aire** y el mejor control aéreo (0,38). Muy buena para presionar por aire,
+Liviana (peso 65), flotante a propósito (gravedad 0,24 px/cuadro², caída máx. 3,2 px/cuadro), 2 saltos como todos y el mejor control aéreo (0,38). Muy buena para presionar por aire,
 mala para aguantar golpes.
 
 - **Nana** (especial arriba): canta alrededor (radio 24, cuadros 14-30).

@@ -26,7 +26,7 @@ class FighterStats {
     this.airJumps = 1,
   });
 
-  /// Saltos en el aire (Pompa: 5, como un globo).
+  /// Saltos en el aire: 1 para todos (2 contando el del suelo).
   final int airJumps;
 
   final int walk, dash, run, dashFrames, jumpSquat;

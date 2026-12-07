@@ -424,7 +424,7 @@ abstract final class Roster {
   );
 
   // ------------------------------------------------------------------
-  // POMPA — globo: liviana, 5 saltos en el aire, aéreos que duran y el
+  // POMPA — globo: liviana, flota (2 saltos, como todos), aéreos que duran y el
   // Descanso: un golpe con el cuerpo que casi no se puede pegar (caja
   // chica en el centro, 2 cuadros) pero que si entra saca el 60 % de la
   // vida. Si falla, se queda dormida 3 segundos: hay que ganárselo
@@ -440,7 +440,7 @@ abstract final class Roster {
         dashFrames: 12, gravity: 240, fullJump: 6600, shortHop: 4200,
         doubleJump: 5600, airMax: 3000, airAccel: 380, airFriction: 100,
         weight: 65, maxFall: 3200, fastFall: 5200, airDash: 4600,
-        height: 40, width: 18, airJumps: 5),
+        height: 40, width: 18),
     moves: {
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab, name: 'Jab', total: 16,
           hitboxes: [
