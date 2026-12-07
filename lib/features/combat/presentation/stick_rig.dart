@@ -301,6 +301,63 @@ class StickAnimator {
     if (history.length > 3) history.removeLast();
   }
 
+  /// Mirada con la que se dibuja el roll (fija durante todo el roll):
+  /// hacia el rival al empezar. 0 = no está rodando. Solo vista.
+  int _rollFace = 0;
+
+  /// Lado al que se dibuja mirando. Durante un roll se queda mirando al
+  /// rival del principio (en la simulación mira al revés de donde va):
+  /// rodar hacia él es voltereta adelante y alejarse, voltereta atrás.
+  int displayFacing(FighterState f, FighterState foe) {
+    final rolling = f.act == Act.roll ||
+        f.act == Act.techRoll ||
+        f.act == Act.getupRoll;
+    if (!rolling) {
+      _rollFace = 0;
+      return f.facing;
+    }
+    if (_rollFace == 0 || f.actFrame <= 1) {
+      final d = foe.x - f.x;
+      _rollFace = d == 0 ? f.facing : (d > 0 ? 1 : -1);
+    }
+    return _rollFace;
+  }
+
+  /// Roll: se agacha, se hace bola y rueda como una rueda (una vuelta,
+  /// el giro va con el avance, sin patinar) y se abre a la guardia.
+  Pose _rollPose(FighterState f) {
+    final face = _rollFace == 0 ? f.facing : _rollFace;
+    // Hacia dónde avanza en el marco del dibujo: +1 adelante, -1 atrás.
+    final dir = (-f.facing * face).toDouble();
+    final (a0, a1, total) = switch (f.act) {
+      Act.techRoll => (1, 29, 40),
+      Act.getupRoll => (3, 27, 36),
+      _ => (3, 23, 30),
+    };
+    final t = f.actFrame.toDouble();
+    final turn = _easeInOut(((t - a0) / (a1 - a0)).clamp(0.0, 1.0));
+    final tuckIn = ((t - (a0 - 3)) / 6).clamp(0.0, 1.0);
+    final tuckOut = ((t - (a1 - 2)) / 7).clamp(0.0, 1.0);
+    final settle = ((t - (a1 + 4)) / (total - a1 - 4)).clamp(0.0, 1.0);
+    // Agachado para arrancar (adelante se tira de cabeza; atrás se sienta).
+    final crouch = Pose(
+      hipY: 14, lean: dir > 0 ? 0.7 : -0.35, headTilt: 0.3,
+      handF: Offset(dir > 0 ? 9 : 5, -9), handB: Offset(dir > 0 ? 6 : -6, -10),
+      footF: const Offset(6, 0), footB: const Offset(-5, 0),
+    );
+    // Bola: rodillas al pecho, brazos abrazándolas, cabeza metida.
+    const ball = Pose(
+      hipY: 14, lean: 0.45, headTilt: 0.7,
+      handF: Offset(5, -7), handB: Offset(3, -8),
+      footF: Offset(7, 5), footB: Offset(4, 4),
+    );
+    final into = Pose.lerp(crouch, ball, _easeInOut(tuckIn));
+    final out = Pose.lerp(into, crouch.copyWith(lean: 0.3), _easeInOut(tuckOut));
+    final pose = Pose.lerp(out, Pose.stance, _easeInOut(settle));
+    // Rueda: avanzar hacia +x del dibujo es girar en sentido horario (−).
+    return pose.copyWith(spin: -dir * turn * math.pi * 2);
+  }
+
   Pose target(FighterState f, CharacterDef c, int frame) {
     final t = frame.toDouble();
     if (f.hitlag > 0 || _flyStart < f.lastHitFrame) _flyStart = frame + 1;
@@ -403,10 +460,7 @@ class StickAnimator {
       case Act.roll:
       case Act.techRoll:
       case Act.getupRoll:
-        final k = f.actFrame / (f.act == Act.roll ? 30 : 36);
-        return Pose(hipY: 12, lean: 0.6, spin: -k * math.pi * 2,
-            handF: const Offset(4, -6), handB: const Offset(2, -6),
-            footF: const Offset(6, 6), footB: const Offset(2, 6));
+        return _rollPose(f);
       case Act.spotDodge:
         return const Pose(hipY: 20, lean: -0.4, handF: Offset(-6, 4),
             handB: Offset(-8, 2), footF: Offset(4, 0), footB: Offset(-8, 0));

@@ -42,6 +42,13 @@ Nada de clips: todo sale del estado de la simulación.
 - **Giros suavizados**: cuando termina un giro (tumble, voltereta) el
   cuerpo se endereza por el camino más corto en unos cuadros, sin saltar
   ni desenrollar vueltas. Los ataques con vueltas no se suavizan.
+- **Roll** (roll con escudo, tech rodando, levantarse rodando): se
+  agacha, se hace **bola** (rodillas al pecho, cabeza metida) y da **una
+  vuelta como una rueda**: el giro va con el avance, sin patinar. Se
+  dibuja **mirando al rival del principio** durante todo el roll (en la
+  simulación mira al revés de donde va): hacia él es **voltereta
+  adelante**, alejándose **voltereta atrás**. Al final se abre a la
+  guardia. Tira «roll adelante / roll atras» en la hoja de golpes.
 - **Ataques**: cada uno define 2 poses clave (`MovePose`: preparación y
   golpe, y vueltas opcionales). Estilo exagerado: la preparación tira el
   cuerpo hacia atrás y el golpe extiende el miembro del todo con el

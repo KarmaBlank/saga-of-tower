@@ -58,6 +58,10 @@ const _air = [
 const _hit = [
   _Row('lanzado fuerte', 0, launch: 7500, frames: 64),
   _Row('lanzado medio', 0, launch: 5000, frames: 64),
+  // El rival está a la derecha: roll hacia él (voltereta adelante) y
+  // alejándose (voltereta atrás).
+  _Row('roll adelante', Btn.shield | Btn.right, hold: Btn.shield),
+  _Row('roll atras', Btn.shield | Btn.left, hold: Btn.shield),
 ];
 
 const int _every = 2, cols = 16, cell = 64, zoom = 3;
@@ -92,6 +96,13 @@ void main() {
                 r.render(s, sim).dispose();
               }
             }
+            if (row.name.startsWith('roll')) {
+              s.fighters[1].x = 60 * fx; // el rival cerca, a la derecha
+              for (var i = 0; i < 4; i++) {
+                sim.step(s, Btn.shield, 0);
+                r.render(s, sim).dispose();
+              }
+            }
             if (row.launch != 0) {
               final f = s.fighters[0];
               f
@@ -106,7 +117,7 @@ void main() {
                 ..lastHitFrame = s.frame;
             }
             var dashAtk = row.name == 'dash ataque';
-            final every = row.launch != 0 ? 4 : _every;
+            final every = row.launch != 0 ? 4 : (row.name.startsWith('roll') ? 2 : _every);
             for (var k = 0; k < cols * every; k++) {
               var input = k == 0 ? row.input : row.hold;
               if (dashAtk && k == 14) input |= Btn.weak;

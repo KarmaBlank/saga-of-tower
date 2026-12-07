@@ -408,6 +408,7 @@ class MatchRenderer {
     final pal = PlayerPalette.of[i];
     final anim = _anim[i];
     final attacking = f.act == Act.attack;
+    final facing = anim.displayFacing(f, s.fighters[1 - i]);
     final pose = anim.smooth(anim.target(f, ch, s.frame), snappy: attacking);
     var feet = toScreen(f.x, f.y);
     // El golpeado tiembla durante el congelamiento del impacto.
@@ -416,7 +417,7 @@ class MatchRenderer {
       feet += Offset((s.frame & 1) == 0 ? amp : -amp, 0);
     }
     final scale = ch.stats.height / 52;
-    final sk = StickAnimator.solve(pose, feet, f.facing, scale);
+    final sk = StickAnimator.solve(pose, feet, facing, scale);
     final p = sk.points;
 
     // Estela del golpe: el miembro que más se movió deja un barrido
@@ -465,7 +466,7 @@ class MatchRenderer {
     final head = p[Skeleton.head];
     final vel = (f.vx + f.lvx) / fx;
     final sway = math.sin(s.frame * 0.25) * 1.5;
-    final tailDir = -f.facing.toDouble();
+    final tailDir = -facing.toDouble();
     final trail = 6 + vel.abs() * 1.6;
     final accent = _line(
       ch.id == 'brisa' ? pal.light : const Color(0xFFFFE08A),
@@ -473,9 +474,9 @@ class MatchRenderer {
     );
     if (ch.id == 'pompa') {
       // Mechón enrulado arriba de la cabeza (no se mueve con la velocidad).
-      final top = head + Offset(f.facing * 1.0, -9.5);
+      final top = head + Offset(facing * 1.0, -9.5);
       c.drawCircle(top, 2.5, _px(main));
-      c.drawCircle(top + Offset(f.facing * 2.0, 1), 1.2, _px(dark));
+      c.drawCircle(top + Offset(facing * 2.0, 1), 1.2, _px(dark));
     } else if (ch.id == 'brisa') {
       final a = head + Offset(tailDir * 4, -3);
       final b = a + Offset(tailDir * trail * 0.6, 3 + sway);
@@ -502,7 +503,7 @@ class MatchRenderer {
     // Pompa: cabeza-globo (casi todo el personaje es la cabeza).
     final hr = (ch.id == 'pompa' ? 11 : 7) * scale;
     c.drawCircle(head, hr, _px(main));
-    final eye = head + Offset(f.facing * 3 * scale, -1);
+    final eye = head + Offset(facing * 3 * scale, -1);
     c.drawRect(
       Rect.fromLTWH(eye.dx.floorToDouble(), eye.dy.floorToDouble(), 2, 2),
       _px(const Color(0xFF1A1020)),
