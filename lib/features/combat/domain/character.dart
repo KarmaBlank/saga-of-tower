@@ -4,8 +4,8 @@ import 'move.dart';
 class FighterStats {
   const FighterStats({
     this.walk = 1900,
-    this.dash = 6000,
-    this.run = 5400,
+    this.dash = 4700,
+    this.run = 4200,
     this.dashFrames = 12,
     this.jumpSquat = 4,
     this.fullJump = 8200,
