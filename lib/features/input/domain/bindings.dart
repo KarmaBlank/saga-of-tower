@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../combat/domain/input.dart';
 
 /// Acciones que se pueden asignar (docs/specs/controles.md §2).
@@ -125,20 +127,51 @@ class PadPov extends InputSource {
 
 /// Asignaciones de un tipo de dispositivo: acción → controles.
 class BindingSet {
-  BindingSet(Map<GameAction, List<InputSource>> map)
+  BindingSet(Map<GameAction, List<InputSource>> map,
+      {this.deadzone = defaultDeadzone, this.sensitivity = defaultSensitivity})
       : map = {for (final a in GameAction.values) a: [...?map[a]]};
 
   final Map<GameAction, List<InputSource>> map;
 
+  /// Sticks y gatillos (docs/specs/controles.md §1): lo que se inclina por
+  /// debajo de la zona muerta no cuenta; la sensibilidad multiplica el
+  /// resto (más alta = menos recorrido para caminar, correr o marcar una
+  /// dirección).
+  double deadzone, sensitivity;
+
+  static const double defaultDeadzone = 0.25, defaultSensitivity = 1.0;
+  static const double minDeadzone = 0.05, maxDeadzone = 0.5;
+  static const double minSensitivity = 0.6, maxSensitivity = 1.6;
+
+  /// Cuánto cuenta un eje inclinado [raw] (0..1) hacia su lado: 0 dentro
+  /// de la zona muerta, 1 a fondo (o antes, con sensibilidad alta).
+  double tilt(double raw) {
+    if (raw <= deadzone) return 0;
+    return math.min(1.0, (raw - deadzone) / (1 - deadzone) * sensitivity);
+  }
+
   List<InputSource> of(GameAction a) => map[a]!;
 
-  BindingSet copy() => BindingSet({for (final e in map.entries) e.key: [...e.value]});
+  BindingSet copy() => BindingSet(
+      {for (final e in map.entries) e.key: [...e.value]},
+      deadzone: deadzone, sensitivity: sensitivity);
 
-  Map<String, Object?> toJson() =>
-      {for (final e in map.entries) e.key.name: [for (final s in e.value) s.code]};
+  Map<String, Object?> toJson() => {
+        for (final e in map.entries)
+          e.key.name: [for (final s in e.value) s.code],
+        '_deadzone': deadzone,
+        '_sensitivity': sensitivity,
+      };
 
   static BindingSet fromJson(Map<String, Object?> json, BindingSet fallback) {
     final out = fallback.copy();
+    final dz = json['_deadzone'], sens = json['_sensitivity'];
+    if (dz is num) {
+      out.deadzone = dz.toDouble().clamp(minDeadzone, maxDeadzone);
+    }
+    if (sens is num) {
+      out.sensitivity = sens.toDouble().clamp(minSensitivity, maxSensitivity);
+    }
     for (final a in GameAction.values) {
       final v = json[a.name];
       if (v is List) {

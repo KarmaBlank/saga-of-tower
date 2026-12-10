@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/ui/pixel_ui.dart';
@@ -71,6 +73,37 @@ class _ControlsScreenState extends State<ControlsScreen> {
     setState(() {});
   }
 
+  static bool _isPad(String dev) => dev != 'kb1' && dev != 'kb2';
+
+  /// Ajusta zona muerta / sensibilidad del perfil (pasos de 5 % y 10 %).
+  void _tune(BindingSet set, {double dz = 0, double sens = 0}) {
+    double snap(double v, double step) => (v / step).round() * step;
+    set.deadzone = snap(set.deadzone + dz, 0.05)
+        .clamp(BindingSet.minDeadzone, BindingSet.maxDeadzone);
+    set.sensitivity = snap(set.sensitivity + sens, 0.1)
+        .clamp(BindingSet.minSensitivity, BindingSet.maxSensitivity);
+    hub.save();
+  }
+
+  /// Lectura en vivo del stick horizontal del mando que se edita: cuánto
+  /// cuenta la inclinación y qué hace el personaje con ella.
+  String? _stickReadout(String dev, BindingSet set) {
+    final p = hub.pads.pad(dev);
+    if (p == null) return null;
+    var best = 0.0;
+    for (final a in const [GameAction.left, GameAction.right]) {
+      for (final s in set.of(a)) {
+        if (s is PadAxis) best = math.max(best, hub.axisTilt(p, s, set));
+      }
+    }
+    final what = best > InputHub.runThreshold
+        ? 'corre'
+        : best > InputHub.walkThreshold
+            ? 'camina'
+            : 'quieto';
+    return 'Stick ↔: ${(best * 100).round()} % · $what';
+  }
+
   @override
   Widget build(BuildContext context) {
     final dev = _editDevice;
@@ -89,6 +122,16 @@ class _ControlsScreenState extends State<ControlsScreen> {
         MenuItem(a.label,
             value: set.of(a).isEmpty ? '—' : set.of(a).map((s) => s.label).join(' / '),
             onSelect: () => _startCapture(a)),
+      if (_isPad(dev)) ...[
+        MenuItem('Zona muerta del stick',
+            value: '${(set.deadzone * 100).round()} %',
+            onLeft: () => _tune(set, dz: -0.05),
+            onRight: () => _tune(set, dz: 0.05)),
+        MenuItem('Sensibilidad del stick',
+            value: '${(set.sensitivity * 100).round()} %',
+            onLeft: () => _tune(set, sens: -0.1),
+            onRight: () => _tune(set, sens: 0.1)),
+      ],
       MenuItem('Restaurar por defecto', onSelect: () => hub.resetProfile(key)),
       MenuItem('Volver', onSelect: () => Navigator.of(context).pop()),
     ];
@@ -122,6 +165,8 @@ class _ControlsScreenState extends State<ControlsScreen> {
                 ],
                 const PixelSectionHeader('PRUEBA'),
                 Text('P${_player + 1}: ${Btn.describe(bits)}', style: Px.detail(Px.text)),
+                if (_stickReadout(dev, set) case final r?)
+                  Text(r, style: Px.detail(Px.gold)),
                 const SizedBox(height: PxSpace.lg),
                 const PixelSectionHeader('MANDOS'),
                 if (hub.pads.pads.isEmpty)

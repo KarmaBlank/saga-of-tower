@@ -401,7 +401,12 @@ class MatchRenderer {
     final anim = _anim[i];
     final attacking = f.act == Act.attack;
     final facing = anim.displayFacing(f, s.fighters[1 - i]);
-    var pose = anim.smooth(anim.target(f, ch, s.frame), snappy: attacking);
+    // El ciclo de piernas va rápido: suavizarlo como el resto le come la
+    // zancada (los pies se arrastran), así que sigue casi tal cual.
+    final striding =
+        f.act == Act.walk || f.act == Act.run || f.act == Act.dash;
+    var pose = anim.smooth(anim.target(f, ch, s.frame),
+        snappy: attacking || striding);
     var feet = toScreen(f.x, f.y);
     // Lanzamientos con recorrido (docs/specs/personajes.md): el que lanza
     // salta (solo vista) y el agarrado gira por el aire.

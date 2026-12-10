@@ -11,7 +11,17 @@ escudo (también parry y tech), dash (y dash aéreo), agarre, fuerte en 4
 direcciones (stick C) y pausa. **Fuerte en el aire** (botón o stick C)
 saca el **aéreo fuerte** de esa dirección: el remate de los combos
 aéreos. Correr no es una acción: es el stick
-horizontal pasado el **82 %** (zona muerta para caminar: 28 %).
+horizontal pasado el **82 %** (zona muerta para caminar: 28 %), con
+los ajustes por defecto.
+
+**Zona muerta y sensibilidad** (por perfil de mando, se guardan con las
+asignaciones): la inclinación por debajo de la zona muerta no cuenta; el
+resto se reescala a 0..1 y se multiplica por la sensibilidad
+(`BindingSet.tilt`). Sobre ese valor: caminar > 0,04, demás direcciones
+(arriba, abajo, stick C, gatillos) > ⅓, correr > 0,76. Por defecto zona
+muerta 25 % y sensibilidad 100 %, que da los 28 / 50 / 82 % de siempre.
+Rango: zona muerta 5–50 % (pasos de 5), sensibilidad 60–160 % (pasos de
+10). Más sensibilidad = menos recorrido para correr o marcar dirección.
 
 ## 3. Dispositivos
 
@@ -33,7 +43,10 @@ Por jugador: qué dispositivo usa (Automático = el P1 lee teclado y todos
 los mandos libres) y la asignación de cada acción: se elige y se aprieta
 lo que se quiera usar. Perfiles por tipo de dispositivo (teclado 1,
 teclado 2, XInput, y uno por nombre de mando genérico). Se guarda en
-`%APPDATA%\saga_of_tower\controles.json`.
+`%APPDATA%\saga_of_tower\controles.json`. En los mandos además: **Zona
+muerta del stick** y **Sensibilidad del stick** (◀ ▶), con una lectura en
+vivo del stick horizontal en el panel de prueba (cuánto cuenta y si
+camina o corre).
 
 ## 5. Por defecto
 

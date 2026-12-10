@@ -575,6 +575,62 @@ class StickAnimator {
     return pose.copyWith(spin: -dir * turn * math.pi * 2);
   }
 
+  /// Media zancada (unidades del muñeco): cuánto se aleja el pie de la
+  /// cadera hacia adelante y hacia atrás.
+  static const double _walkStride = 9, _runStride = 15;
+
+  /// Caminar: siempre un pie en el piso, pasos cortos, torso casi derecho.
+  static Pose _walkPose(double phase) {
+    Offset foot(double ph) =>
+        Offset(math.sin(ph) * _walkStride, math.max(0, math.cos(ph)) * 4);
+    return Pose(
+      hipY: 21 + math.sin(phase * 2).abs() * 1.2,
+      lean: 0.16,
+      footF: foot(phase),
+      footB: foot(phase + math.pi),
+      handF: Offset(-math.sin(phase) * 4 + 7, 2),
+      handB: Offset(math.sin(phase) * 4 + 4, 0),
+    );
+  }
+
+  /// Correr: cada pie apoya menos de la mitad del ciclo, así que hay un
+  /// momento con los dos en el aire (eso es lo que separa correr de
+  /// caminar rápido). Al despegar el talón sube hacia atrás, la rodilla
+  /// llega alta adelante, la cadera sube en el vuelo y baja al apoyar, el
+  /// torso va inclinado y los brazos doblados bombean contra las piernas.
+  static Pose _runPose(double phase, {required bool burst}) {
+    const a = _runStride;
+    Offset foot(double ph) {
+      // u: 0..1 dentro del vuelo de la pierna (de atrás hacia adelante).
+      final w = (ph + math.pi / 2) % (2 * math.pi);
+      if (w < math.pi) {
+        final u = w / math.pi;
+        // Avanza tarde (el talón queda atrás mientras sube) y se estira al
+        // final para recibir el piso adelante.
+        final x = -a * math.cos(math.pi * math.pow(u, 1.35));
+        final y = 15 * math.sin(math.pi * math.pow(u, 0.8)) + 2;
+        return Offset(x, y);
+      }
+      // Apoyo: de adelante hacia atrás, apenas despegado en los extremos.
+      final s = math.sin(ph);
+      return Offset(s * a, math.max(0, s.abs() - 0.8) * 10);
+    }
+
+    final pump = math.sin(phase);
+    return Pose(
+      // Baja al apoyar (pie bajo la cadera) y sube en el vuelo.
+      hipY: 19.5 - 2.4 * math.cos(phase * 2),
+      lean: (burst ? 0.62 : 0.42) + 0.04 * math.cos(phase * 2),
+      headTilt: burst ? -0.45 : -0.3,
+      footF: foot(phase),
+      footB: foot(phase + math.pi),
+      // Brazos en ángulo, opuestos a su pierna: el que va adelante sube
+      // hasta la cara, el de atrás queda junto a la cadera.
+      handF: Offset(-pump * 9 + 4, -4 - pump * 5),
+      handB: Offset(pump * 9 + 1, -4 + pump * 5),
+    );
+  }
+
   Pose target(FighterState f, CharacterDef c, int frame) {
     final t = frame.toDouble();
     if (f.hitlag > 0 || _flyStart < f.lastHitFrame) _flyStart = frame + 1;
@@ -596,36 +652,15 @@ class StickAnimator {
       case Act.run:
       case Act.dash:
         final running = f.act != Act.walk;
-        // Hacia atrás (caminar de espaldas al avance) el ciclo va al revés.
-        final phase = f.x / fx * (running ? 0.15 : 0.22) * f.facing;
-        if (!running) {
-          Offset foot(double ph) =>
-              Offset(math.sin(ph) * 10, math.max(0, math.cos(ph)) * 5);
-          return Pose(
-            hipY: 21 + math.sin(phase * 2).abs() * 1.5,
-            lean: 0.2,
-            footF: foot(phase),
-            footB: foot(phase + math.pi),
-            handF: Offset(-math.sin(phase) * 3 + 8, 2),
-            handB: Offset(math.sin(phase) * 3 + 4, 0),
-          );
-        }
-        // Carrera: zancada larga, rodilla alta adelante, talón atrás.
-        Offset foot(double ph) {
-          final s = math.sin(ph), c = math.cos(ph);
-          return Offset(s * 13, c > 0 ? c * 9 : (-c) * 2.5 * (s < 0 ? 1 : 0));
-        }
-        final burst = f.act == Act.dash;
-        return Pose(
-          hipY: 20 + math.sin(phase * 2).abs() * 2.2,
-          lean: burst ? 0.7 : 0.5,
-          headTilt: -0.25,
-          footF: foot(phase),
-          footB: foot(phase + math.pi),
-          // Brazos doblados, opuestos a las piernas; el de adelante sube.
-          handF: Offset(-math.sin(phase) * 11 + 3, -4 - math.sin(phase) * 3),
-          handB: Offset(math.sin(phase) * 11 - 1, -4 + math.sin(phase) * 3),
-        );
+        // El ciclo sale de la distancia recorrida y va a la medida de la
+        // zancada: el pie apoyado retrocede justo lo que avanza el cuerpo
+        // (no patina). Hacia atrás el ciclo va al revés.
+        final scale = c.stats.height / 52;
+        final stride = running ? _runStride : _walkStride;
+        final phase = f.x / fx / (stride * scale) * f.facing;
+        return running
+            ? _runPose(phase, burst: f.act == Act.dash)
+            : _walkPose(phase);
       case Act.crouch:
       case Act.jumpSquat:
         return _crouch;

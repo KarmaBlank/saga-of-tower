@@ -26,9 +26,16 @@ que se mueven según la velocidad. **Pompa**: cabeza redonda grande
 
 Nada de clips: todo sale del estado de la simulación.
 
-- Caminar/correr: ciclo de pasos por la distancia recorrida. Correr:
-  cuerpo muy inclinado, zancada larga con rodilla alta y brazos doblados
-  que bombean opuestos a las piernas.
+- Caminar/correr: ciclo de pasos por la distancia recorrida, a la medida
+  de la zancada (media zancada 9 caminando, 15 corriendo, × altura/52):
+  el pie apoyado retrocede justo lo que avanza el cuerpo, sin patinar.
+  Caminar: siempre un pie en el piso, torso casi derecho. Correr: cada
+  pie apoya menos de la mitad del ciclo, así que hay un momento con los
+  dos en el aire; al despegar el talón sube hacia atrás, la rodilla llega
+  alta adelante, la cadera sube en el vuelo y baja al apoyar, torso
+  inclinado y brazos doblados que bombean opuestos a las piernas. Las
+  piernas casi no se suavizan (el suavizado de la pose les come la
+  zancada).
 - Aire: piernas recogidas al subir, estiradas al caer; voltereta en el
   doble salto; fast fall con brazos arriba.
 - Golpes recibidos: golpe flojo = el cuerpo se dobla hacia atrás desde la

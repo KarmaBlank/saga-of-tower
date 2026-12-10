@@ -183,7 +183,7 @@ class InputHub {
         for (final s in set.of(a)) {
           if (s is PadAxis &&
               s.axis < p.axes.length &&
-              p.axes[s.axis] * s.sign > runThreshold) {
+              set.tilt(p.axes[s.axis] * s.sign) > runThreshold) {
             bits |= Btn.run;
           }
         }
@@ -192,13 +192,24 @@ class InputHub {
     return bits;
   }
 
-  static const double deadzone = 0.5;
+  // Umbrales sobre la inclinación ya filtrada por la zona muerta y la
+  // sensibilidad del perfil (BindingSet.tilt). Con los valores por
+  // defecto (zona muerta 25 %, sensibilidad 100 %) equivalen a inclinar
+  // el stick 28 % para caminar, 50 % para las demás direcciones y 82 %
+  // para correr.
 
   /// El eje X del stick camina desde aquí (más sensible que los demás).
-  static const double walkDeadzone = 0.28;
+  static const double walkThreshold = 0.04;
+
+  /// Demás ejes (arriba, abajo, stick C, gatillos).
+  static const double axisThreshold = 1 / 3;
 
   /// Inclinación desde la que el stick corre.
-  static const double runThreshold = 0.82;
+  static const double runThreshold = 0.76;
+
+  /// Inclinación filtrada de [s] en el mando [p] con los ajustes de [set].
+  double axisTilt(PadState p, PadAxis s, BindingSet set) =>
+      s.axis < p.axes.length ? set.tilt(p.axes[s.axis] * s.sign) : 0.0;
 
   bool _active(String dev, InputSource s) {
     if (dev == 'kb1' || dev == 'kb2') {
@@ -209,9 +220,9 @@ class InputHub {
     return switch (s) {
       KeySource() => false,
       PadButton(:final index) => (p.buttons >> index) & 1 == 1,
-      PadAxis(:final axis, :final sign) =>
-        axis < p.axes.length &&
-            p.axes[axis] * sign > (axis == 0 ? walkDeadzone : deadzone),
+      PadAxis(:final axis) =>
+        axisTilt(p, s, profile(profileKey(dev))) >
+            (axis == 0 ? walkThreshold : axisThreshold),
       PadPov(:final dir) => _povHas(p.pov, dir),
     };
   }
