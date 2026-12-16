@@ -1,7 +1,7 @@
 name: saga_of_tower
 description: "Saga of Tower: juego de pelea de plataformas con rollback."
 publish_to: 'none'
-version: 0.4.14+27
+version: 0.4.15+28
 
 environment:
   sdk: ^3.14.0
