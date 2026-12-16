@@ -73,18 +73,35 @@ Nada de clips: todo sale del estado de la simulación.
 - **Ataques**: cada uno define 2 poses clave (`MovePose`: preparación y
   golpe, y vueltas opcionales). Estilo exagerado: la preparación tira el
   cuerpo hacia atrás y el golpe extiende el miembro del todo con el
-  cuerpo metido. Inicio = llegar rápido a la preparación y sostenerla;
-  activo = golpe seco con **sobre-extensión** el primer cuadro (118 %,
-  luego 106 % y 100 %). **Anticipación con peso**: en el suelo la cadera
-  baja un poco al llegar a la preparación. **Recuperación en dos
-  tiempos**: primero el golpe **sigue de largo** (hasta 110 % durante el
-  primer 30 %: inercia del miembro), después vuelve a la guardia con
-  entrada y salida suaves y la cadera **asienta** (baja y sube) como si
-  el cuerpo aterrizara el golpe. `holdStrike`: el ataque sostiene la pose
-  de golpe hasta 14 cuadros antes del final (Descanso de Pompa: dormida,
-  respirando). Durante el
-  ataque casi no se suaviza (el golpe se ve seco). Agregar un ataque
-  nuevo es escribir esas 2 poses.
+  cuerpo metido. Agregar un ataque nuevo es escribir esas 2 poses.
+- **Arcos**: al interpolar, manos y pies viajan en arco alrededor del
+  hombro y la cadera (ángulo por el camino más corto + largo), no en
+  línea recta: un brazo que va de abajo a arriba barre por adelante en
+  vez de encogerse a través del cuerpo. Los pies apoyados en las dos
+  poses se deslizan por el piso.
+- **Débil y fuerte** (`_AttackWeight`): la misma pose se anima distinto
+  según el peso del golpe.
+
+  | | Débil (jab, tilts, aéreos) | Especial | Fuerte (fuertes, remates, súper) |
+  |---|---|---|---|
+  | Preparación | 75 % (compacta) | 100 % | 120 % + sigue enroscándose y tiembla |
+  | Cadera al cargar | −0,6 px | −1,2 px | −3 px |
+  | Primer cuadro activo | 110 % | 115 % | 125 % |
+  | Sigue de largo | 5 % | 10 % | 18 % |
+  | Sostiene el golpe | 0 cuadros | 1 | 4 |
+  | Asienta al volver | 0,8 px | 1,6 px | 3,2 px |
+
+  Inicio: llega a la preparación en el 55 % del arranque y la sostiene; el
+  cuadro antes del impacto ya avanza ~40 % hacia el golpe (cuadro de
+  transición, así no salta de una pose a la otra). Recuperación: después
+  de sostener, vuelve con **salida rápida y llegada suave** (nunca se
+  queda congelado en el golpe). `holdStrike`: el ataque sostiene la pose
+  hasta 14 cuadros antes del final (Descanso de Pompa: dormida,
+  respirando). Durante el ataque casi no se suaviza (el golpe se ve seco).
+- **Tilt arriba ≠ fuerte arriba** (poses base): el tilt es un molinete
+  rápido de un brazo por encima de la cabeza con las rodillas dobladas;
+  el fuerte se hunde en cuclillas y explota en puntas de pie, arqueado,
+  con los dos brazos al cielo.
 - Un resorte suaviza solo la vista (también disimula los saltos del
   rollback).
 

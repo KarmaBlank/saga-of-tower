@@ -57,17 +57,41 @@ class Pose {
         headTilt: headTilt ?? this.headTilt,
       );
 
-  static Pose lerp(Pose a, Pose b, double t) => Pose(
-        hipX: lerpDouble(a.hipX, b.hipX, t)!,
-        hipY: lerpDouble(a.hipY, b.hipY, t)!,
-        lean: lerpDouble(a.lean, b.lean, t)!,
-        handF: Offset.lerp(a.handF, b.handF, t)!,
-        handB: Offset.lerp(a.handB, b.handB, t)!,
-        footF: Offset.lerp(a.footF, b.footF, t)!,
-        footB: Offset.lerp(a.footB, b.footB, t)!,
-        spin: lerpDouble(a.spin, b.spin, t)!,
-        headTilt: lerpDouble(a.headTilt, b.headTilt, t)!,
-      );
+  /// Interpola dos poses. Manos y pies viajan en **arco** alrededor del
+  /// hombro y de la cadera (ángulo y largo), no en línea recta: un brazo
+  /// que pasa de atrás a adelante barre por arriba en vez de encogerse a
+  /// través del cuerpo (docs/specs/animacion.md §3).
+  static Pose lerp(Pose a, Pose b, double t) {
+    final hipX = lerpDouble(a.hipX, b.hipX, t)!;
+    final hipY = lerpDouble(a.hipY, b.hipY, t)!;
+    Offset foot(Offset fa, Offset fb) {
+      // Pies apoyados en las dos poses: se deslizan por el piso.
+      if (fa.dy <= 0.5 && fb.dy <= 0.5) return Offset.lerp(fa, fb, t)!;
+      final r = _arc(fa - Offset(a.hipX, a.hipY), fb - Offset(b.hipX, b.hipY), t);
+      return r + Offset(hipX, hipY);
+    }
+    return Pose(
+      hipX: hipX,
+      hipY: hipY,
+      lean: lerpDouble(a.lean, b.lean, t)!,
+      handF: _arc(a.handF, b.handF, t),
+      handB: _arc(a.handB, b.handB, t),
+      footF: foot(a.footF, b.footF),
+      footB: foot(a.footB, b.footB),
+      spin: lerpDouble(a.spin, b.spin, t)!,
+      headTilt: lerpDouble(a.headTilt, b.headTilt, t)!,
+    );
+  }
+
+  /// Interpolación polar (ángulo por el camino más corto + largo). Cerca
+  /// del centro el ángulo no significa nada: ahí, en línea recta.
+  static Offset _arc(Offset a, Offset b, double t) {
+    final ra = a.distance, rb = b.distance;
+    if (ra < 2 || rb < 2) return Offset.lerp(a, b, t)!;
+    final d = _wrap(b.direction - a.direction);
+    return Offset.fromDirection(
+        a.direction + d * t, lerpDouble(ra, rb, t)!);
+  }
 }
 
 /// Poses clave de un ataque: así se «anima» un ataque nuevo, con dos o
@@ -115,11 +139,13 @@ const Map<MoveSlot, MovePose> defaultPoses = {
           handB: Offset(-4, 0)),
       Pose(lean: -0.6, hipX: 3, hipY: 23, footF: Offset(27, 15),
           footB: Offset(-6, 0), handF: Offset(-8, -2), handB: Offset(-15, 4))),
+  // Tilt arriba: molinete rápido de UN brazo de adelante a atrás por
+  // encima de la cabeza; el cuerpo casi no se mueve (golpe corto).
   MoveSlot.utilt: MovePose(
-      Pose(hipY: 19, lean: 0.3, handF: Offset(6, -12), handB: Offset(2, -10),
-          footF: Offset(8, 0), footB: Offset(-8, 0)),
-      Pose(hipY: 27, lean: -0.3, handF: Offset(9, 20), handB: Offset(-9, -8),
-          footF: Offset(6, 0), footB: Offset(-6, 0), headTilt: -0.35)),
+      Pose(hipY: 20, lean: 0.25, handF: Offset(11, -5), handB: Offset(4, -2),
+          footF: Offset(9, 0), footB: Offset(-9, 0)),
+      Pose(hipY: 19, lean: -0.3, handF: Offset(-9, 17), handB: Offset(-10, -5),
+          footF: Offset(10, 0), footB: Offset(-9, 0), headTilt: -0.35)),
   MoveSlot.dtilt: MovePose(
       _crouch,
       Pose(hipY: 12, lean: 0.5, footF: Offset(27, 1), footB: Offset(-8, 0),
@@ -140,11 +166,14 @@ const Map<MoveSlot, MovePose> defaultPoses = {
           footF: Offset(12, 0), footB: Offset(-14, 0), hipY: 15),
       Pose(lean: 1.0, hipX: 12, handF: Offset(26, 4), handB: Offset(22, 0),
           footF: Offset(22, 0), footB: Offset(-20, 2), hipY: 14)),
+  // Fuerte arriba: todo el cuerpo. Se hunde en cuclillas con los dos
+  // puños abajo y explota hacia arriba en puntas de pie, arqueado, con
+  // los DOS brazos juntos al cielo.
   MoveSlot.ustrong: MovePose(
-      Pose(hipY: 15, lean: 0.4, handF: Offset(6, -14), handB: Offset(2, -14),
-          footF: Offset(10, 0), footB: Offset(-10, 0)),
-      Pose(hipY: 29, lean: -0.2, handF: Offset(10, 21), handB: Offset(-7, 21),
-          footF: Offset(6, 4), footB: Offset(-6, 2), headTilt: -0.5)),
+      Pose(hipY: 11, lean: 0.55, handF: Offset(7, -15), handB: Offset(3, -15),
+          footF: Offset(11, 0), footB: Offset(-11, 0)),
+      Pose(hipY: 30, lean: -0.3, handF: Offset(3, 23), handB: Offset(-2, 23),
+          footF: Offset(4, 6), footB: Offset(-5, 3), headTilt: -0.6)),
   MoveSlot.dstrong: MovePose(
       Pose(hipY: 17, handF: Offset(2, 6), handB: Offset(-2, 6),
           footF: Offset(5, 0), footB: Offset(-5, 0)),
@@ -669,6 +698,80 @@ double _wrap(double a) {
   return x;
 }
 
+/// Vuelta a la guardia: arranca enseguida (sin quedarse congelado) y
+/// llega suave.
+double _easeOutInOut(double t) {
+  final x = t.clamp(0.0, 1.0);
+  return 0.5 * _ease(x) + 0.5 * _easeInOut(x);
+}
+
+/// Cómo se anima un golpe según su peso: el débil es compacto y seco; el
+/// fuerte carga, se pasa más, sigue de largo y asienta el peso
+/// (docs/specs/animacion.md §3, «Débil y fuerte»).
+class _AttackWeight {
+  const _AttackWeight({
+    required this.coil,
+    required this.creep,
+    required this.tremble,
+    required this.smear,
+    required this.hipDrop,
+    required this.over,
+    required this.follow,
+    required this.hold,
+    required this.settle,
+  });
+
+  /// Cuánto del windup se usa (1 = el de la pose).
+  final double coil;
+
+  /// Cuánto más se enrosca mientras sostiene la carga.
+  final double creep;
+
+  /// Temblor de la carga (px).
+  final double tremble;
+
+  /// Cuánto avanza hacia el golpe el cuadro antes del impacto.
+  final double smear;
+  final double hipDrop;
+
+  /// Sobre-extensión del primer cuadro activo.
+  final double over;
+
+  /// Cuánto sigue de largo después del golpe.
+  final double follow;
+
+  /// Cuadros que sostiene el golpe antes de volver.
+  final int hold;
+  final double settle;
+
+  static const light = _AttackWeight(coil: 0.75, creep: 0.05, tremble: 0,
+      smear: 0.35, hipDrop: 0.6, over: 1.1, follow: 0.05, hold: 0,
+      settle: 0.8);
+  static const medium = _AttackWeight(coil: 1.0, creep: 0.08, tremble: 0,
+      smear: 0.4, hipDrop: 1.2, over: 1.15, follow: 0.1, hold: 1,
+      settle: 1.6);
+  static const heavy = _AttackWeight(coil: 1.2, creep: 0.12, tremble: 0.7,
+      smear: 0.45, hipDrop: 3.0, over: 1.25, follow: 0.18, hold: 4,
+      settle: 3.2);
+
+  static _AttackWeight of(MoveSlot s) {
+    if (s.isStrong || s.isStrongAerial || s == MoveSlot.superArt) {
+      return heavy;
+    }
+    if (s.isJabString ||
+        s == MoveSlot.ftilt ||
+        s == MoveSlot.utilt ||
+        s == MoveSlot.dtilt ||
+        s == MoveSlot.nair ||
+        s == MoveSlot.fair ||
+        s == MoveSlot.uair ||
+        s == MoveSlot.dair) {
+      return light;
+    }
+    return medium;
+  }
+}
+
 double _ease(double t) => 1 - math.pow(1 - t.clamp(0, 1), 3).toDouble();
 double _easeInOut(double t) {
   final x = t.clamp(0.0, 1.0);
@@ -1118,19 +1221,36 @@ class StickAnimator {
     final (first, last) = activeWindow(m);
     final base = f.grounded ? Pose.stance : _airPose(f, 0);
     final t = f.actFrame;
+    final w = _AttackWeight.of(slot);
+    // Preparación exagerada según el peso (el fuerte carga más atrás).
+    final windup = Pose.lerp(base, mp.windup, w.coil);
     if (t < first) {
-      // Anticipación: llega rápido al windup y lo sostiene, cargando el
-      // peso (en el suelo baja un poco la cadera justo antes del golpe).
-      final k = _ease(t / math.max(1, first - 1));
-      final w = Pose.lerp(base, mp.windup, k);
-      return f.grounded ? w.copyWith(hipY: w.hipY - 1.2 * k) : w;
+      // Llega al windup con salida rápida y lo sostiene cargando: el
+      // fuerte sigue enroscándose y tiembla un poco; el último cuadro
+      // antes del golpe ya arranca hacia el impacto (cuadro de transición).
+      final reach = math.max(1.0, (first - 1) * 0.55);
+      final k = _ease(t / reach);
+      var p = Pose.lerp(base, windup, k);
+      if (t > reach && first - 1 > reach) {
+        final hold = ((t - reach) / (first - 1 - reach)).clamp(0.0, 1.0);
+        p = Pose.lerp(p, Pose.lerp(base, mp.windup, w.coil + w.creep), hold);
+        if (w.tremble > 0) {
+          final s = math.sin(t * 1.9) * w.tremble * hold;
+          p = p.copyWith(hipX: p.hipX + s, lean: p.lean + s * 0.02);
+        }
+      }
+      if (first >= 4 && t == first - 1) {
+        p = Pose.lerp(p, mp.strike, w.smear);
+      }
+      return f.grounded ? p.copyWith(hipY: p.hipY - w.hipDrop * k) : p;
     }
     if (t <= last) {
       final k = (t - first + 1) / (last - first + 1);
-      // Impacto seco: el primer cuadro se pasa un poco (sobre-extensión)
-      // y después asienta.
-      final strike = Pose.lerp(mp.windup, mp.strike,
-          t == first ? 1.18 : (t == first + 1 ? 1.06 : 1.0));
+      // Impacto: el primer cuadro se pasa (sobre-extensión) y asienta.
+      final over = t == first
+          ? w.over
+          : (t == first + 1 ? 1 + (w.over - 1) * 0.35 : 1.0);
+      final strike = Pose.lerp(windup, mp.strike, over);
       return strike.copyWith(
           spin: strike.spin - mp.spinTurns * math.pi * 2 * k);
     }
@@ -1140,18 +1260,23 @@ class StickAnimator {
       return mp.strike.copyWith(hipY: mp.strike.hipY + b * 0.6);
     }
     final from = m.holdStrike ? m.total - 14 : last;
-    final r = ((t - from) / math.max(1, m.total - from)).clamp(0.0, 1.0);
-    // Seguimiento: el golpe sigue un poco más allá de la pose de impacto
-    // (inercia del brazo / pierna) antes de volver...
-    final follow = r < 0.3 ? math.sin(r / 0.3 * math.pi) : 0.0;
-    final past = Pose.lerp(mp.windup, mp.strike, 1 + 0.10 * follow);
-    // ...y vuelve a la guardia con entrada y salida suaves, asentando el
-    // peso al final (la cadera baja y sube: el cuerpo «aterriza» el golpe).
-    final back = r < 0.3 ? 0.0 : _easeInOut((r - 0.3) / 0.7);
+    final span = math.max(1, m.total - from);
+    final hold = math.min(w.hold, span ~/ 3);
+    final since = t - from;
+    // Seguimiento: el miembro sigue de largo por inercia (más en el
+    // fuerte) y vuelve con salida rápida y llegada suave, sin quedarse
+    // congelado.
+    final fr = (since / math.max(1, hold + 4)).clamp(0.0, 1.0);
+    final follow = math.sin(fr * math.pi * 0.5) * (1 - _ease(
+        ((since - hold) / math.max(1, span - hold)).clamp(0.0, 1.0)));
+    final past = Pose.lerp(windup, mp.strike, 1 + w.follow * follow);
+    final rr = ((since - hold) / math.max(1, span - hold)).clamp(0.0, 1.0);
+    final back = _easeOutInOut(rr);
     final p = Pose.lerp(past, base, back);
     if (!f.grounded) return p;
-    final settle = math.sin(back * math.pi) * 1.6;
-    return p.copyWith(hipY: p.hipY - settle, lean: p.lean + settle * 0.02);
+    // El cuerpo «aterriza» el golpe: la cadera baja y sube.
+    final settle = math.sin(back * math.pi) * w.settle;
+    return p.copyWith(hipY: p.hipY - settle, lean: p.lean + settle * 0.025);
   }
 
   /// Pose final suavizada (solo vista).
