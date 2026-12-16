@@ -45,6 +45,11 @@ Nada de clips: todo sale del estado de la simulación.
   patina agachado con las piernas abiertas, la pierna del avance
   estirada, el torso echado contra el deslizamiento, brazos abiertos,
   polvo al tocar el piso y una raya de roce detrás de los pies.
+- Salto con peso: la **sentadilla** se hunde más que agachado y tira los
+  brazos atrás; el **despegue** (5 cuadros) sale estirado, piernas abajo
+  y brazos arriba, y recién después recoge; al **aterrizar** aplasta de
+  golpe y se levanta suave. Estos cuadros van sin suavizar (si no, con 3-4
+  cuadros no se llegan a ver).
 - Aire: piernas recogidas al subir, estiradas al caer; voltereta en el
   doble salto; fast fall con brazos arriba.
 - Golpes recibidos: golpe flojo = el cuerpo se dobla hacia atrás desde la

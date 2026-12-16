@@ -31,6 +31,23 @@ personaje completo:
   más = más lento) y `reach` (distancia de las cajas).
 - Agarre y lanzamientos (`grabRange`, `throwPower`), aéreos fuertes y
   súper.
+- **Remates (aéreos fuertes) propios**: cada personaje tiene los suyos
+  (`remates.dart`), con forma, movimiento y efecto distintos, no solo
+  otra pose. Los remates nunca heredan la pose del aéreo débil.
+
+  | | Neutral | Adelante | Arriba | Abajo |
+  |---|---|---|---|---|
+  | Kael | Patada giratoria | Patada voladora (avanza) | Chilena | Hachazo (meteoro) |
+  | Brisa | Tornado (arrastra, flota) | Corte de viento (se lanza, sale en 7) | Molino al cielo (sube, 3 golpes) | Picada (diagonal, meteoro) |
+  | Pompa | Inflarse (enorme, flota) | Cabezazo globo (se tira) | Rebote (sube) | Planchazo (cae, meteoro) |
+  | Bruno | Lariat giratorio (2 golpes, lanza atrás) | Doble martillo (meteoro) | Cabezazo de toro (armadura) | Codazo volador (cae, meteoro) |
+  | Hollín | Petardo (radio grande) | Escopetazo (retroceso atrás) | Mortero (retroceso abajo) | Granada abajo (salto cohete) |
+  | Acero | Uno-dos (2 golpes) | Superman (se lanza plano, a la pared) | Gancho ascendente (sube) | Martillazo (sale en 9) |
+
+- **Aéreos débiles propios** de Hollín (patada de humo que dura,
+  culatazo, chispazo, pisotón cohete que rebota) y Acero (codazos,
+  jab aéreo de poco lag, gancho corto que sale en 4, rodillazo que
+  levanta): antes eran copia de los de Kael.
 - **`signature`**: solo los golpes que lo hacen distinto; pisan a los
   base.
 - **`names`**: nombres propios para los golpes del set base («Manotazo»
@@ -100,6 +117,9 @@ Golpes rápidos (speed 92), aire flojo. Boxeo y patadas secas, sin giros.
 
 ## 5. Pruebas
 
+- `test/features/combat/golpes_propios_test.dart`: ningún remate se
+  repite entre personajes, el remate no hereda la pose del aéreo débil y
+  Hollín/Acero no copian los aéreos de Kael.
 - `test/features/combat/new_mechanics_test.dart`: agarre de comando pasa
   el escudo, antiaéreo atrapa al que salta, armadura aguanta, agarre le
   gana a la armadura, granada explota y golpea, la carga se detona, el

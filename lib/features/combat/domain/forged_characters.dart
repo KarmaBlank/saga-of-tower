@@ -1,6 +1,7 @@
 import 'character.dart';
 import 'character_forge.dart';
 import 'move.dart';
+import 'remates.dart';
 
 /// Personajes hechos con [CharacterForge] (docs/specs/personajes.md §4):
 /// cada uno es un arquetipo + sus golpes firma.
@@ -24,6 +25,7 @@ abstract final class ForgedCharacters {
     grabRange: 22,
     throwPower: 125,
     signature: {
+      ...Remates.bruno(),
       // Fuerte lateral con armadura: aguanta un golpe y pega igual.
       MoveSlot.fstrong: const MoveDef(slot: MoveSlot.fstrong,
           name: 'Hombrazo (armadura)', total: 48, armorFrom: 4, armorTo: 13,
@@ -224,6 +226,8 @@ abstract final class ForgedCharacters {
     power: 94,
     speed: 104,
     signature: {
+      ...Remates.hollin(),
+      ...Remates.aereosHollin(),
       MoveSlot.nspecial: const MoveDef(slot: MoveSlot.nspecial,
           name: 'Granada (rebota y explota)', total: 34, landingLag: 8,
           events: [MoveEvent(12, MoveEventKind.projectile)],
@@ -315,6 +319,8 @@ abstract final class ForgedCharacters {
     power: 108,
     speed: 92,
     signature: {
+      ...Remates.acero(),
+      ...Remates.aereosAcero(),
       // Ráfaga del débil (1-2-3): débil, débil, débil. Del tercero sigue
       // la cadena de siempre: tilt → fuerte → especial.
       MoveSlot.jab: const MoveDef(slot: MoveSlot.jab,

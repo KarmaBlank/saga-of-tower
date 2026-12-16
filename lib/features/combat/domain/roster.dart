@@ -1,6 +1,7 @@
 import 'character.dart';
 import 'forged_characters.dart';
 import 'move.dart';
+import 'remates.dart';
 
 /// Los luchadores del juego (docs/specs/personajes.md). Todos sus números
 /// viven aquí: cambiar un cuadro de un ataque es cambiar esta tabla (y el
@@ -279,6 +280,7 @@ abstract final class Roster {
           ]),
       ...grabSet(grabRange: 18),
         ...strongAerials(reach: 22),
+        ...Remates.kael(),
         MoveSlot.superArt: superArt,
     },
   );
@@ -419,6 +421,7 @@ abstract final class Roster {
           ]),
       ...grabSet(grabRange: 16, power: 95),
         ...strongAerials(reach: 20, power: 90),
+        ...Remates.brisa(),
         MoveSlot.superArt: superArt,
     },
   );
@@ -564,6 +567,7 @@ abstract final class Roster {
           ]),
       ...grabSet(grabRange: 14, power: 90),
         ...strongAerials(reach: 18, power: 85),
+        ...Remates.pompa(),
         MoveSlot.superArt: superArt,
     },
   );

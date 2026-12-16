@@ -90,6 +90,14 @@ class MovePose {
 /// especial se lea de un vistazo (granada, lanzacohetes, hélice, carga).
 enum Prop { none, grenade, tube, rotor, charge }
 
+const _jumpSquatPose = Pose(hipY: 11, lean: 0.5, footF: Offset(9, 0),
+    footB: Offset(-8, 0), handF: Offset(-6, 4), handB: Offset(-10, 6));
+const _landPose = Pose(hipY: 12, lean: 0.4, footF: Offset(12, 0),
+    footB: Offset(-11, 0), handF: Offset(12, 4), handB: Offset(-9, 5));
+const _takeoffPose = Pose(hipY: 28, lean: -0.05, footF: Offset(3, -4),
+    footB: Offset(-3, -2), handF: Offset(5, 22), handB: Offset(-3, 20),
+    headTilt: -0.15);
+
 const _crouch = Pose(hipY: 13, lean: 0.35, footF: Offset(11, 0),
     footB: Offset(-10, 0), handF: Offset(9, 1), handB: Offset(5, -1));
 
@@ -205,11 +213,57 @@ const Map<MoveSlot, MovePose> defaultPoses = {
   MoveSlot.dthrow: MovePose(
       Pose(hipY: 27, handF: Offset(12, 8), handB: Offset(10, 8)),
       Pose(hipY: 15, lean: 0.7, handF: Offset(17, -16), handB: Offset(13, -16))),
+  // Remates aéreos (fuerte en el aire): pose propia, no la del aéreo
+  // débil (antes se veían iguales). Base = los de Kael.
+  MoveSlot.nairStrong: MovePose( // Patada giratoria
+      Pose(hipY: 25, lean: 0.2, footF: Offset(2, 18), footB: Offset(-3, 16),
+          handF: Offset(4, 4), handB: Offset(-4, 4)),
+      Pose(hipY: 26, lean: -0.35, footF: Offset(25, 24), footB: Offset(-6, 10),
+          handF: Offset(-8, 2), handB: Offset(-13, -2)),
+      spinTurns: 1),
+  MoveSlot.fairStrong: MovePose( // Patada voladora con los dos pies
+      Pose(hipY: 26, lean: -0.3, footF: Offset(6, 20), footB: Offset(2, 18),
+          handF: Offset(-4, 6), handB: Offset(-8, 4)),
+      Pose(hipY: 25, lean: -1.1, footF: Offset(27, 22), footB: Offset(24, 15),
+          handF: Offset(-10, -6), handB: Offset(-13, -2))),
+  MoveSlot.uairStrong: MovePose( // Chilena con las dos piernas
+      Pose(hipY: 24, lean: 0.45, footF: Offset(6, 10), footB: Offset(-4, 12),
+          handF: Offset(6, 4), handB: Offset(-2, 2)),
+      Pose(hipY: 26, lean: -0.9, footF: Offset(8, 52), footB: Offset(1, 46),
+          handF: Offset(-10, -8), handB: Offset(6, -10), spin: -0.5)),
+  MoveSlot.dairStrong: MovePose( // Hachazo: los dos puños desde arriba
+      Pose(hipY: 25, lean: -0.5, footF: Offset(8, 18), footB: Offset(-4, 16),
+          handF: Offset(-6, 36), handB: Offset(-9, 34)),
+      Pose(hipY: 26, lean: 1.0, footF: Offset(-2, 20), footB: Offset(-10, 18),
+          handF: Offset(17, -10), handB: Offset(15, -10))),
 };
 
 /// Poses propias por personaje (Brisa gira en sus multi-hits).
 const Map<String, Map<MoveSlot, MovePose>> characterPoses = {
   'brisa': {
+    MoveSlot.nairStrong: MovePose( // Tornado
+        Pose(hipY: 25, footF: Offset(4, 16), footB: Offset(-4, 16),
+            handF: Offset(4, 6), handB: Offset(-4, 6)),
+        Pose(hipY: 26, lean: 0.1, footF: Offset(16, 14), footB: Offset(-12, 10),
+            handF: Offset(15, 6), handB: Offset(-15, 6)),
+        spinTurns: 2),
+    MoveSlot.fairStrong: MovePose( // Corte de viento: patada en tijera
+        Pose(hipY: 26, lean: -0.4, footF: Offset(10, 22), footB: Offset(-4, 12),
+            handF: Offset(2, 8), handB: Offset(-6, 6)),
+        Pose(hipY: 26, lean: -0.6, footF: Offset(27, 26), footB: Offset(-17, 9),
+            handF: Offset(-8, 6), handB: Offset(-13, 2))),
+    MoveSlot.uairStrong: MovePose( // Molino al cielo: brazos arriba girando
+        Pose(hipY: 22, lean: 0.4, footF: Offset(6, 12), footB: Offset(-4, 12),
+            handF: Offset(4, -4), handB: Offset(-2, -4)),
+        Pose(hipY: 27, lean: 0,
+            handF: Offset(3, 21), handB: Offset(-3, 21), headTilt: -0.4,
+            footF: Offset(6, 16), footB: Offset(-6, 12)),
+        spinTurns: 1),
+    MoveSlot.dairStrong: MovePose( // Picada: patada en diagonal abajo
+        Pose(hipY: 26, lean: -0.2, footF: Offset(6, 20), footB: Offset(-4, 16),
+            handF: Offset(4, 10), handB: Offset(-6, 10)),
+        Pose(hipY: 26, lean: 0.45, footF: Offset(15, -4), footB: Offset(-6, 14),
+            handF: Offset(-10, 8), handB: Offset(-13, 6))),
     MoveSlot.nair: MovePose(
         Pose(footF: Offset(8, 12), footB: Offset(-8, 12), handF: Offset(10, 2),
             handB: Offset(-10, 2)),
@@ -227,6 +281,26 @@ const Map<String, Map<MoveSlot, MovePose>> characterPoses = {
             handF: Offset(-6, 6))),
   },
   'pompa': {
+    MoveSlot.nairStrong: MovePose( // Inflarse: estrella
+        Pose(hipY: 24, lean: 0.4, footF: Offset(4, 16), footB: Offset(-2, 16),
+            handF: Offset(3, 2), handB: Offset(-3, 2)),
+        Pose(hipY: 25, lean: 0, footF: Offset(15, 6), footB: Offset(-15, 6),
+            handF: Offset(17, 10), handB: Offset(-17, 10))),
+    MoveSlot.fairStrong: MovePose( // Cabezazo globo: el cuerpo horizontal
+        Pose(hipY: 25, lean: -0.5, footF: Offset(6, 14), footB: Offset(-4, 12),
+            handF: Offset(2, 8), handB: Offset(-4, 8)),
+        Pose(hipY: 26, lean: 1.35, footF: Offset(-15, 20), footB: Offset(-19, 15),
+            handF: Offset(-14, -2), handB: Offset(-16, 0))),
+    MoveSlot.uairStrong: MovePose( // Rebote: la cabeza arriba
+        Pose(hipY: 20, lean: 0.55, footF: Offset(8, 10), footB: Offset(-4, 10),
+            handF: Offset(6, 2), handB: Offset(0, 2)),
+        Pose(hipY: 28, lean: -0.1, headTilt: -0.7, footF: Offset(7, 16),
+            footB: Offset(-7, 16), handF: Offset(12, 8), handB: Offset(-12, 8))),
+    MoveSlot.dairStrong: MovePose( // Planchazo: de panza
+        Pose(hipY: 25, lean: -0.2, footF: Offset(4, 12), footB: Offset(-4, 12),
+            handF: Offset(3, 16), handB: Offset(-3, 16)),
+        Pose(hipY: 14, lean: 1.5, footF: Offset(-16, 16), footB: Offset(-20, 12),
+            handF: Offset(14, 2), handB: Offset(-4, 6))),
     // Descanso: se acuesta a dormir (la pose se sostiene).
     MoveSlot.dspecial: MovePose(
         Pose(hipY: 18, lean: -0.2, handF: Offset(-2, 8), handB: Offset(-4, 6)),
@@ -253,6 +327,27 @@ const Map<String, Map<MoveSlot, MovePose>> characterPoses = {
   // Bruno, el agarrador: todo con el cuerpo entero (hombros, panza,
   // manotazos) y agarres que levantan y azotan.
   'bruno': {
+    MoveSlot.nairStrong: MovePose( // Lariat giratorio
+        Pose(hipY: 26, lean: 0.1, footF: Offset(6, 14), footB: Offset(-4, 14),
+            handF: Offset(2, 4), handB: Offset(4, 3)),
+        Pose(hipY: 27, lean: 0.05, footF: Offset(8, 10), footB: Offset(-6, 10),
+            handF: Offset(21, 3), handB: Offset(-21, 3)),
+        spinTurns: 1),
+    MoveSlot.fairStrong: MovePose( // Doble martillo
+        Pose(hipY: 27, lean: -0.45, footF: Offset(8, 12), footB: Offset(-6, 12),
+            handF: Offset(-6, 17), handB: Offset(-8, 17)),
+        Pose(hipY: 27, lean: 0.85, footF: Offset(6, 10), footB: Offset(-10, 14),
+            handF: Offset(19, -14), handB: Offset(17, -14))),
+    MoveSlot.uairStrong: MovePose( // Cabezazo de toro
+        Pose(hipY: 22, lean: 0.65, footF: Offset(8, 12), footB: Offset(-6, 12),
+            handF: Offset(6, -4), handB: Offset(2, -4)),
+        Pose(hipY: 30, lean: -0.15, headTilt: -0.8, footF: Offset(8, 18),
+            footB: Offset(-6, 14), handF: Offset(14, 14), handB: Offset(-12, 12))),
+    MoveSlot.dairStrong: MovePose( // Codazo volador
+        Pose(hipY: 27, lean: -0.3, footF: Offset(6, 14), footB: Offset(-4, 14),
+            handF: Offset(-4, 14), handB: Offset(-2, 10)),
+        Pose(hipY: 24, lean: 0.6, footF: Offset(-10, 16), footB: Offset(-15, 12),
+            handF: Offset(3, -7), handB: Offset(-8, 4))),
     MoveSlot.jab: MovePose( // Manotazo: palma abierta de arriba
         Pose(lean: -0.2, handF: Offset(-6, 8), handB: Offset(6, 0)),
         Pose(lean: 0.5, hipX: 4, hipY: 18, handF: Offset(20, -2),
@@ -365,6 +460,51 @@ const Map<String, Map<MoveSlot, MovePose>> characterPoses = {
   },
   // Hollín, el trampero: cada especial con su utilería en la mano.
   'hollin': {
+    MoveSlot.nair: MovePose( // Patada de humo: patada lateral sostenida
+        Pose(hipY: 25, lean: 0.2, footF: Offset(4, 18), footB: Offset(-4, 14),
+            handF: Offset(4, 6), handB: Offset(-6, 4)),
+        Pose(hipY: 25, lean: -0.55, footF: Offset(20, 20), footB: Offset(-6, 10),
+            handF: Offset(-8, 6), handB: Offset(-12, 2))),
+    MoveSlot.fair: MovePose( // Culatazo con el tubo
+        Pose(hipY: 25, lean: -0.3, footF: Offset(6, 12), footB: Offset(-4, 12),
+            handF: Offset(-6, 6), handB: Offset(-2, 4)),
+        Pose(hipY: 25, lean: 0.5, footF: Offset(4, 12), footB: Offset(-8, 10),
+            handF: Offset(22, 4), handB: Offset(14, 2)),
+        prop: Prop.tube),
+    MoveSlot.uair: MovePose( // Chispazo: el tubo arriba
+        Pose(hipY: 25, footF: Offset(6, 12), footB: Offset(-4, 12),
+            handF: Offset(8, 8), handB: Offset(4, 6)),
+        Pose(hipY: 25, lean: -0.15, footF: Offset(6, 14), footB: Offset(-6, 12),
+            handF: Offset(3, 22), handB: Offset(0, 16)),
+        prop: Prop.tube),
+    MoveSlot.dair: MovePose( // Pisotón cohete: las dos botas abajo
+        Pose(hipY: 25, footF: Offset(5, 18), footB: Offset(-4, 18),
+            handF: Offset(8, 10), handB: Offset(-8, 10)),
+        Pose(hipY: 27, lean: 0.1, footF: Offset(4, -10), footB: Offset(-3, -8),
+            handF: Offset(12, 14), handB: Offset(-12, 14))),
+    MoveSlot.nairStrong: MovePose( // Petardo: bola y revienta
+        Pose(hipY: 24, lean: 0.5, footF: Offset(5, 16), footB: Offset(-2, 16),
+            handF: Offset(3, 0), handB: Offset(-2, 0)),
+        Pose(hipY: 25, lean: -0.1, footF: Offset(15, 5), footB: Offset(-15, 5),
+            handF: Offset(16, 12), handB: Offset(-16, 12))),
+    MoveSlot.fairStrong: MovePose( // Escopetazo: el lanzacohetes adelante
+        Pose(hipY: 25, lean: 0.05, footF: Offset(8, 12), footB: Offset(-6, 12),
+            handF: Offset(14, 8), handB: Offset(6, 6)),
+        Pose(hipY: 25, lean: -0.45, footF: Offset(10, 14), footB: Offset(-8, 10),
+            handF: Offset(10, 12), handB: Offset(3, 10)),
+        prop: Prop.tube),
+    MoveSlot.uairStrong: MovePose( // Mortero: el tubo apunta arriba
+        Pose(hipY: 25, lean: 0.1, footF: Offset(6, 12), footB: Offset(-4, 12),
+            handF: Offset(9, 8), handB: Offset(4, 6)),
+        Pose(hipY: 24, lean: -0.2, footF: Offset(5, 8), footB: Offset(-5, 8),
+            handF: Offset(4, 20), handB: Offset(0, 14)),
+        prop: Prop.tube),
+    MoveSlot.dairStrong: MovePose( // Granada entre los pies
+        Pose(hipY: 26, lean: -0.2, footF: Offset(6, 14), footB: Offset(-4, 14),
+            handF: Offset(-4, 14), handB: Offset(-6, 6)),
+        Pose(hipY: 26, lean: 0.4, footF: Offset(9, 16), footB: Offset(-7, 16),
+            handF: Offset(2, -18), handB: Offset(-8, 4)),
+        prop: Prop.grenade),
     MoveSlot.nspecial: MovePose( // Granada: tirada de abajo
         Pose(lean: -0.3, hipY: 19, handF: Offset(-10, -6), handB: Offset(6, 2)),
         Pose(lean: 0.3, hipX: 3, handF: Offset(17, 14), handB: Offset(-6, -2),
@@ -407,6 +547,46 @@ const Map<String, Map<MoveSlot, MovePose>> characterPoses = {
   },
   // Acero, presión en el suelo: boxeo y patadas secas, sin giros.
   'acero': {
+    MoveSlot.nair: MovePose( // Codazos
+        Pose(hipY: 25, lean: 0.1, footF: Offset(6, 12), footB: Offset(-6, 12),
+            handF: Offset(6, 6), handB: Offset(4, 4)),
+        Pose(hipY: 25, lean: 0.3, footF: Offset(6, 12), footB: Offset(-6, 12),
+            handF: Offset(14, 12), handB: Offset(-12, 10))),
+    MoveSlot.fair: MovePose( // Jab aéreo
+        Pose(hipY: 25, lean: 0.1, footF: Offset(6, 12), footB: Offset(-6, 14),
+            handF: Offset(6, 6), handB: Offset(4, 4)),
+        Pose(hipY: 25, lean: 0.45, footF: Offset(4, 12), footB: Offset(-8, 14),
+            handF: Offset(23, 8), handB: Offset(4, 5))),
+    MoveSlot.uair: MovePose( // Gancho corto
+        Pose(hipY: 24, lean: 0.3, footF: Offset(6, 12), footB: Offset(-4, 12),
+            handF: Offset(4, -4), handB: Offset(4, 5)),
+        Pose(hipY: 26, lean: -0.2, footF: Offset(6, 14), footB: Offset(-4, 10),
+            handF: Offset(9, 22), handB: Offset(3, 5))),
+    MoveSlot.dair: MovePose( // Rodillazo abajo
+        Pose(hipY: 25, footF: Offset(6, 14), footB: Offset(-4, 12),
+            handF: Offset(6, 6), handB: Offset(4, 4)),
+        Pose(hipY: 27, lean: -0.2, footF: Offset(8, 4), footB: Offset(-6, 16),
+            handF: Offset(8, 14), handB: Offset(-6, 12))),
+    MoveSlot.nairStrong: MovePose( // Uno-dos
+        Pose(hipY: 25, lean: 0.15, footF: Offset(6, 12), footB: Offset(-6, 12),
+            handF: Offset(6, 6), handB: Offset(4, 4)),
+        Pose(hipY: 25, lean: 0.6, footF: Offset(4, 10), footB: Offset(-8, 14),
+            handF: Offset(4, 5), handB: Offset(24, 8))),
+    MoveSlot.fairStrong: MovePose( // Superman: horizontal, puño adelante
+        Pose(hipY: 25, lean: -0.4, footF: Offset(8, 12), footB: Offset(-6, 12),
+            handF: Offset(-10, 0), handB: Offset(4, 5)),
+        Pose(hipY: 26, lean: 1.4, footF: Offset(-18, 22), footB: Offset(-22, 18),
+            handF: Offset(27, 6), handB: Offset(-14, -2))),
+    MoveSlot.uairStrong: MovePose( // Gancho ascendente
+        Pose(hipY: 21, lean: 0.4, footF: Offset(6, 10), footB: Offset(-4, 10),
+            handF: Offset(4, -8), handB: Offset(4, 5)),
+        Pose(hipY: 28, lean: -0.3, headTilt: -0.4, footF: Offset(8, 16),
+            footB: Offset(-4, 6), handF: Offset(7, 24), handB: Offset(3, 4))),
+    MoveSlot.dairStrong: MovePose( // Martillazo
+        Pose(hipY: 25, lean: -0.3, footF: Offset(6, 12), footB: Offset(-4, 12),
+            handF: Offset(-2, 16), handB: Offset(4, 4)),
+        Pose(hipY: 25, lean: 0.8, footF: Offset(4, 10), footB: Offset(-8, 14),
+            handF: Offset(14, -18), handB: Offset(-6, 4))),
     MoveSlot.jab: MovePose( // 1: jab de izquierda
         Pose(lean: 0.1, handF: Offset(6, 6), handB: Offset(4, 4)),
         Pose(lean: 0.4, hipX: 3, hipY: 19, handF: Offset(22, 6),
@@ -709,7 +889,9 @@ class StickAnimator {
             handF: Offset(9, 3 + b * 1.2),
             handB: Offset(5, 1 + b * 0.9));
         if (f.act == Act.land) {
-          p = Pose.lerp(_crouch, p, f.actFrame / (f.timer + 1));
+          // Aterrizaje: aplasta de golpe y se levanta con suavidad.
+          final up = _ease(f.actFrame / (f.timer + 1));
+          p = Pose.lerp(_landPose, p, up);
         }
         return p;
       case Act.slide:
@@ -734,8 +916,10 @@ class StickAnimator {
         final push = 1 - ((f.actFrame - 1) / 4).clamp(0.0, 1.0);
         return Pose.lerp(run, _dashPush, _easeInOut(push));
       case Act.crouch:
-      case Act.jumpSquat:
         return _crouch;
+      case Act.jumpSquat:
+        // Anticipación: se hunde más que agachado y tira los brazos atrás.
+        return _jumpSquatPose;
       case Act.air:
         return _airPose(f, t);
       case Act.tumble:
@@ -867,6 +1051,20 @@ class StickAnimator {
     if (f.doubleJumpFrame > 0 && f.jumpsLeft == 0 && sinceDj < 20) {
       spin = -_ease(sinceDj / 20) * math.pi * 2; // voltereta del doble salto
     }
+    // Despegue: los primeros cuadros del salto desde el piso va estirado,
+    // piernas abajo y brazos arriba; después recoge las piernas.
+    if (f.vy > 0 && f.actFrame <= 5 && !(f.doubleJumpFrame > 0 &&
+        f.jumpsLeft == 0)) {
+      final tuck = _ease(f.actFrame / 5);
+      return Pose.lerp(_takeoffPose, Pose(
+        hipY: 26,
+        lean: 0.1 - k * 0.15,
+        handF: const Offset(8, 8),
+        handB: const Offset(-6, 6),
+        footF: Offset(6, 12 * k),
+        footB: Offset(-5, 6 * k),
+      ), tuck);
+    }
     if (f.fastFall) {
       return Pose(hipY: 26, lean: 0, spin: spin,
           handF: const Offset(6, 14), handB: const Offset(-6, 14),
@@ -888,6 +1086,8 @@ class StickAnimator {
   /// Poses clave del ataque de este personaje.
   static MovePose posesOf(CharacterDef c, MoveSlot slot) =>
       characterPoses[c.id]?[slot] ??
+      // Los remates tienen pose propia: no heredan la del aéreo débil.
+      (slot.isStrongAerial ? defaultPoses[slot] : null) ??
       characterPoses[c.id]?[slot.poseBase] ??
       defaultPoses[slot] ??
       defaultPoses[slot.poseBase]!;

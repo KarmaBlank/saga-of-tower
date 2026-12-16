@@ -405,8 +405,13 @@ class MatchRenderer {
     // zancada (los pies se arrastran), así que sigue casi tal cual.
     final striding =
         f.act == Act.walk || f.act == Act.run || f.act == Act.dash;
+    // Salto: la sentadilla, el despegue y la caída duran 3-5 cuadros; con
+    // el suavizado normal no llegan a verse (docs/specs/animacion.md).
+    final springy = f.act == Act.jumpSquat ||
+        (f.act == Act.land && f.actFrame <= 3) ||
+        (f.act == Act.air && f.actFrame <= 4 && f.vy > 0);
     var pose = anim.smooth(anim.target(f, ch, s.frame),
-        snappy: attacking || striding);
+        snappy: attacking || striding || springy);
     var feet = toScreen(f.x, f.y);
     // Lanzamientos con recorrido (docs/specs/personajes.md): el que lanza
     // salta (solo vista) y el agarrado gira por el aire.
