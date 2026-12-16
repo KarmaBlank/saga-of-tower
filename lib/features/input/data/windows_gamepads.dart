@@ -3,12 +3,14 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
+import 'direct_input.dart';
+
 /// Estado crudo de un mando en un instante.
 class PadState {
   PadState(this.id, this.name, this.axisCount, this.buttonCount);
 
   /// Estable mientras siga conectado: `xi0`..`xi3` (XInput) o `dj0`..
-  /// (DirectInput/winmm: Mayflash GameCube en modo PC, mandos genéricos).
+  /// (DirectInput: Mayflash GameCube en modo PC, mandos genéricos).
   final String id;
   final String name;
   final int axisCount;
@@ -22,12 +24,8 @@ class PadState {
   int pov = -1;
 }
 
-typedef _JoyGetNumDevsC = Uint32 Function();
-typedef _JoyGetNumDevs = int Function();
-typedef _JoyGetPosExC = Uint32 Function(Uint32, Pointer<Uint32>);
-typedef _JoyGetPosEx = int Function(int, Pointer<Uint32>);
-typedef _JoyGetDevCapsC = Uint32 Function(IntPtr, Pointer<Uint8>, Uint32);
-typedef _JoyGetDevCaps = int Function(int, Pointer<Uint8>, int);
+typedef _RawListC = Uint32 Function(Pointer<Void>, Pointer<Uint32>, Uint32);
+typedef _RawList = int Function(Pointer<Void>, Pointer<Uint32>, int);
 typedef _XInputGetStateC = Uint32 Function(Uint32, Pointer<Uint8>);
 typedef _XInputGetState = int Function(int, Pointer<Uint8>);
 
@@ -35,26 +33,23 @@ typedef _XInputGetState = int Function(int, Pointer<Uint8>);
 /// §3), por FFI y consultando una vez por cuadro:
 ///
 /// - **XInput** (`xinput1_4.dll`): mandos de Xbox y compatibles.
-/// - **winmm `joyGetPosEx`** (DirectInput clásico): cualquier HID de
-///   juego, incluido el adaptador Mayflash de GameCube en modo «PC» (cada
-///   puerto aparece como un mando), mandos de PlayStation por USB, arcade
-///   sticks, etc.
+/// - **DirectInput 8** ([DirectInput]): cualquier HID de juego, incluido
+///   el adaptador Mayflash de GameCube en modo «PC» (cada puerto aparece
+///   como un mando), mandos de PlayStation por USB, arcade sticks, etc.
+///   Antes era winmm (`joyGetPosEx`), que cerraba el juego al conectar un
+///   mando con el juego abierto (corrompe el heap en su hilo de avisos).
 ///
 /// Un mando de Xbox puede salir en las dos listas; el jugador elige cuál
 /// usar al asignar controles, así que no molesta.
 class WindowsGamepads {
   WindowsGamepads() {
     if (!Platform.isWindows) return;
+    _di = DirectInput.open();
     try {
-      final winmm = DynamicLibrary.open('winmm.dll');
-      _numDevs = winmm.lookupFunction<_JoyGetNumDevsC, _JoyGetNumDevs>(
-          'joyGetNumDevs');
-      _getPos = winmm
-          .lookupFunction<_JoyGetPosExC, _JoyGetPosEx>('joyGetPosEx');
-      _getCaps = winmm.lookupFunction<_JoyGetDevCapsC, _JoyGetDevCaps>(
-          'joyGetDevCapsW');
+      _rawList = DynamicLibrary.open('user32.dll')
+          .lookupFunction<_RawListC, _RawList>('GetRawInputDeviceList');
     } on Object {
-      _getPos = null;
+      _rawList = null;
     }
     for (final dll in ['xinput1_4.dll', 'xinput9_1_0.dll']) {
       try {
@@ -66,25 +61,26 @@ class WindowsGamepads {
         continue;
       }
     }
-    _joyInfo = calloc<Uint32>(13);
-    _caps = calloc<Uint8>(_capsSize);
     _xstate = calloc<Uint8>(16);
+    _count = calloc<Uint32>();
     rescan();
   }
 
-  static const int _capsSize = 728;
-  static const int _joyReturnAll = 0xFF;
-
-  _JoyGetNumDevs? _numDevs;
-  _JoyGetPosEx? _getPos;
-  _JoyGetDevCaps? _getCaps;
+  DirectInput? _di;
+  _RawList? _rawList;
   _XInputGetState? _xinput;
-  Pointer<Uint32>? _joyInfo;
-  Pointer<Uint8>? _caps;
   Pointer<Uint8>? _xstate;
+  Pointer<Uint32>? _count;
 
   final Map<String, PadState> _pads = {};
-  final Map<int, List<(int, int)>> _ranges = {};
+
+  /// Mandos DirectInput abiertos, por id (`djN`).
+  final Map<String, DiDevice> _dev = {};
+  final DiState _diState = DiState();
+
+  /// Cantidad de dispositivos de entrada la última vez (para no enumerar
+  /// DirectInput si no se conectó ni desconectó nada).
+  int _lastRawCount = -1;
   int _frames = 0;
 
   /// Mandos conectados ahora.
@@ -92,8 +88,7 @@ class WindowsGamepads {
 
   PadState? pad(String id) => _pads[id];
 
-  /// Busca mandos nuevos o desconectados. Consultar un mando que no está
-  /// es lento en winmm, por eso se hace cada 2 s y no cada cuadro.
+  /// Busca mandos nuevos o desconectados (cada 2 s, no cada cuadro).
   void rescan() {
     final xi = _xinput;
     if (xi != null) {
@@ -106,36 +101,46 @@ class WindowsGamepads {
         }
       }
     }
-    final getPos = _getPos, getCaps = _getCaps, numDevs = _numDevs;
-    if (getPos != null && getCaps != null && numDevs != null) {
-      final n = numDevs().clamp(0, 16);
-      for (var j = 0; j < n; j++) {
-        final id = 'dj$j';
-        _joyInfo![0] = 52;
-        _joyInfo![1] = _joyReturnAll;
-        if (getPos(j, _joyInfo!) != 0) {
-          _pads.remove(id);
-          continue;
-        }
-        if (_pads.containsKey(id)) continue;
-        if (getCaps(j, _caps!, _capsSize) != 0) continue;
-        final name = Pointer<Utf16>.fromAddress(_caps!.address + 4)
-            .toDartString(length: 32)
-            .split('\x00')
-            .first
-            .trim();
-        final u = _caps!.cast<Uint32>();
-        // Rangos de X, Y, Z, R, U, V (JOYCAPSW, offsets en DWORD).
-        _ranges[j] = [
-          (u[17], u[18]), (u[19], u[20]), (u[21], u[22]), //
-          (u[26], u[27]), (u[28], u[29]), (u[30], u[31]),
-        ];
-        final axes = u[34];
-        final buttons = u[23];
-        _pads[id] = PadState(id, name.isEmpty ? 'Mando ${j + 1}' : name,
-            axes.clamp(0, 6), buttons.clamp(0, 32));
-      }
+    _scanDirectInput();
+  }
+
+  /// Enumera DirectInput solo si cambió la lista de dispositivos de
+  /// Windows (barato: `GetRawInputDeviceList`), y abre o cierra mandos.
+  void _scanDirectInput({bool force = false}) {
+    final di = _di;
+    if (di == null) return;
+    final list = _rawList;
+    if (list != null && !force) {
+      _count![0] = 0;
+      list(nullptr, _count!, 16);
+      final n = _count![0];
+      if (n == _lastRawCount) return;
+      _lastRawCount = n;
     }
+    final found = di.enumerate();
+    final guids = {for (final (g, _) in found) g};
+    for (final e in _dev.entries.toList()) {
+      if (!guids.contains(e.value.guid)) _drop(e.key);
+    }
+    for (final (guid, name) in found) {
+      if (_dev.values.any((d) => d.guid == guid)) continue;
+      final d = di.openDevice(guid, name);
+      if (d == null) continue;
+      var j = 0;
+      while (_dev.containsKey('dj$j')) {
+        j++;
+      }
+      final id = 'dj$j';
+      _dev[id] = d;
+      _pads[id] = PadState(id, name.isEmpty ? 'Mando ${j + 1}' : name,
+          d.axes.clamp(0, 6), d.buttons);
+    }
+  }
+
+  void _drop(String id) {
+    final d = _dev.remove(id);
+    if (d != null) _di?.close(d);
+    _pads.remove(id);
   }
 
   /// Lee el estado de todos los mandos. Llamar una vez por cuadro.
@@ -163,34 +168,43 @@ class WindowsGamepads {
         p.axes[5] = b[7] / 255; // RT
         p.pov = -1;
       } else {
-        final j = int.parse(p.id.substring(2));
-        final getPos = _getPos;
-        if (getPos == null) continue;
-        _joyInfo![0] = 52;
-        _joyInfo![1] = _joyReturnAll;
-        if (getPos(j, _joyInfo!) != 0) continue;
-        final info = _joyInfo!;
-        final ranges = _ranges[j]!;
-        // dwXpos, dwYpos, dwZpos, dwRpos, dwUpos, dwVpos
-        for (var a = 0; a < 6; a++) {
-          final (lo, hi) = ranges[a];
-          final raw = info[2 + a];
-          p.axes[a] = hi > lo ? ((raw - lo) / (hi - lo) * 2 - 1).clamp(-1.0, 1.0) : 0;
+        final di = _di, d = _dev[p.id];
+        if (di == null || d == null) continue;
+        if (!di.read(d, _diState)) {
+          // Desconectado: se quita en la próxima vuelta.
+          d.lost = true;
+          continue;
         }
-        p.buttons = info[8];
-        final pov = info[10];
-        p.pov = pov == 0xFFFF || pov > 36000 ? -1 : pov;
+        // Mismo orden que winmm (X, Y, Z, R=Rz, U=Ry, V=Rx): así las
+        // asignaciones guardadas siguen valiendo.
+        const order = [0, 1, 2, 5, 4, 3];
+        for (var a = 0; a < 6; a++) {
+          p.axes[a] = (_diState.axes[order[a]] / 32767).clamp(-1.0, 1.0);
+        }
+        p.buttons = _diState.buttons;
+        p.pov = _diState.pov;
       }
+    }
+    final lost = [
+      for (final e in _dev.entries)
+        if (e.value.lost) e.key,
+    ];
+    if (lost.isNotEmpty) {
+      for (final id in lost) {
+        _drop(id);
+      }
+      _lastRawCount = -1;
     }
   }
 
   void dispose() {
-    final a = _joyInfo, b = _caps, c = _xstate;
-    if (a != null) calloc.free(a);
-    if (b != null) calloc.free(b);
+    for (final id in _dev.keys.toList()) {
+      _drop(id);
+    }
+    final c = _xstate, n = _count;
     if (c != null) calloc.free(c);
-    _joyInfo = null;
-    _caps = null;
+    if (n != null) calloc.free(n);
     _xstate = null;
+    _count = null;
   }
 }

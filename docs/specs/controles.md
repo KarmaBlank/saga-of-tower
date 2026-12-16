@@ -29,13 +29,21 @@ Sin plugins, por FFI (`windows_gamepads.dart`), consultando una vez por
 cuadro:
 
 - **XInput**: mandos de Xbox y compatibles.
-- **winmm / DirectInput**: cualquier HID de juego: adaptador **Mayflash
-  GameCube en modo PC** (cada puerto es un mando), mandos de PlayStation
-  por USB, arcade sticks…
+- **DirectInput 8** (`direct_input.dart`, COM por FFI con el formato
+  `c_dfDIJoystick` armado a mano): cualquier HID de juego: adaptador
+  **Mayflash GameCube en modo PC** (cada puerto es un mando, con su nombre
+  real), mandos de PlayStation por USB, arcade sticks… Ejes en el orden
+  que daba winmm (X, Y, Z, Rz, Ry, Rx) para no romper asignaciones; las
+  del perfil viejo «Microsoft PC-joystick driver» pasan al primer mando
+  genérico. **No se usa winmm** (`joyGetPosEx`): su hilo de avisos de
+  Windows corrompe el heap al conectar un mando con el juego abierto
+  (0xc0000374; el Mayflash aparece como 4 mandos de golpe).
 - **Teclado**: dos distribuciones (WASD + JKL / flechas + numérico), por
   tecla física (no depende del idioma del teclado).
 
-Mandos nuevos se detectan solos (cada 2 s).
+Mandos nuevos se detectan solos: cada 2 s se mira la cantidad de
+dispositivos de Windows (`GetRawInputDeviceList`, barato) y solo si
+cambió se enumera DirectInput. Un mando que deja de leerse se quita.
 
 ## 4. Pantalla de Controles
 

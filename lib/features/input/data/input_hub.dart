@@ -84,8 +84,15 @@ class InputHub {
         if (key == 'kb1') return DefaultBindings.keyboard1();
         if (key == 'kb2') return DefaultBindings.keyboard2();
         if (key == 'xinput') return DefaultBindings.xinput();
+        // Con winmm todos los mandos genéricos se llamaban así; con
+        // DirectInput cada uno tiene su nombre real. Lo que se asignó
+        // antes pasa al primero que aparezca.
+        final legacy = profiles[_legacyPadKey];
+        if (legacy != null) return legacy.copy();
         return DefaultBindings.generic();
       });
+
+  static const _legacyPadKey = 'pad:Microsoft PC-joystick driver';
 
   void resetProfile(String key) {
     profiles.remove(key);

@@ -37,7 +37,8 @@ Arquitectura heredada de Ecos del Tiempo y Worldloom.
   entrenamiento sale de esos mismos datos.
 - **Animación procedural**: poses clave + IK + fórmulas; la vista deriva
   todo del estado (el rollback puede saltar en el tiempo).
-- **Mandos por FFI** (XInput + winmm), sin plugins: así entra cualquier
+- **Mandos por FFI** (XInput + DirectInput 8; nunca winmm `joyGetPosEx`,
+  que cierra el juego al conectar mandos), sin plugins: así entra cualquier
   HID, incluido el adaptador Mayflash de GameCube en modo PC.
 
 ## Comandos
