@@ -56,6 +56,19 @@ muerta del stick** y **Sensibilidad del stick** (◀ ▶), con una lectura en
 vivo del stick horizontal en el panel de prueba (cuánto cuenta y si
 camina o corre).
 
+Reasignar: cuenta lo que se apriete en **cualquier** dispositivo del
+jugador (no solo el de «Editando», que pasa a ser ese), y un botón que
+estaba apretado al empezar (el mismo con que se eligió la acción) vuelve
+a contar apenas se suelta: todo se hace con el mando, sin mouse.
+
+Panel **MANDOS**: cada mando con su nombre corto y, si hay varios del
+mismo modelo, su puerto («Mayflash GameCube · puerto 3»; el orden de
+Windows, que en el Mayflash sigue al de los puertos), qué jugador lo lee
+y ▶ en dorado mientras se lo toca. Los ids de mando son
+`dj-<GUID de instancia>` (Windows lo guarda por puerto USB). Si el mando
+elegido no está conectado, el jugador lee como en automático; los ids
+viejos de winmm (`dj0`…) se cambian a automático al cargar.
+
 ## 5. Por defecto
 
 | Acción | Xbox (XInput) | GameCube (Mayflash) | Teclado 1 | Teclado 2 |

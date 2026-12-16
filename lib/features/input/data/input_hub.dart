@@ -105,16 +105,21 @@ class InputHub {
         ('auto', 'Automático'),
         ('kb1', 'Teclado (izquierda)'),
         ('kb2', 'Teclado (flechas + numérico)'),
-        for (final p in pads.pads) (p.id, p.name),
+        for (final p in pads.pads) (p.id, p.label),
       ];
 
-  String deviceLabel(String id) =>
-      deviceOptions().firstWhere((o) => o.$1 == id, orElse: () => (id, id)).$2;
+  String deviceLabel(String id) => deviceOptions()
+      .firstWhere((o) => o.$1 == id,
+          orElse: () => (id, 'Automático (el elegido no está)'))
+      .$2;
 
   /// Qué dispositivos lee realmente el jugador [player] ahora.
   List<String> activeDevices(int player) {
     final d = device[player];
-    if (d != 'auto') return [d];
+    // El mando elegido no está conectado (o era un id viejo, de antes de
+    // DirectInput): lee como en automático en vez de quedarse sin control.
+    final gone = d != 'auto' && d != 'kb1' && d != 'kb2' && pads.pad(d) == null;
+    if (d != 'auto' && !gone) return [d];
     final other = device[1 - player];
     if (player == 0) {
       return [
@@ -301,6 +306,28 @@ class InputHub {
       };
 
   /// Lo primero que se apretó en [dev] respecto de [base], o `null`.
+  /// Actualiza la base con lo que se soltó: un botón (o stick) que estaba
+  /// apretado al empezar a reasignar —el mismo botón con que se eligió la
+  /// acción— vuelve a contar apenas se suelta.
+  Map<String, (int, List<double>, int)> relaxBase(
+          Map<String, (int, List<double>, int)> base) =>
+      {
+        for (final p in pads.pads)
+          if (base[p.id] case final b?)
+            p.id: (
+              b.$1 & p.buttons,
+              [
+                for (var a = 0; a < b.$2.length; a++)
+                  a < p.axes.length && p.axes[a].abs() < 0.3
+                      ? p.axes[a]
+                      : b.$2[a],
+              ],
+              p.pov < 0 ? -1 : b.$3,
+            )
+          else
+            p.id: (p.buttons, [...p.axes], p.pov),
+      };
+
   InputSource? detect(String dev, Map<String, (int, List<double>, int)> base) {
     if (dev == 'kb1' || dev == 'kb2') {
       final k = lastKeyDown;
@@ -341,8 +368,13 @@ class InputHub {
       if (json is! Map) return;
       final dev = json['device'];
       if (dev is List && dev.length == 2) {
-        device[0] = '${dev[0]}';
-        device[1] = '${dev[1]}';
+        // `dj0`.. eran ids de winmm (antes de DirectInput): ya no
+        // significan nada, se vuelve a automático.
+        final old = RegExp(r'^dj\d+$');
+        for (var k = 0; k < 2; k++) {
+          final d = '${dev[k]}';
+          device[k] = old.hasMatch(d) ? 'auto' : d;
+        }
       }
       // Perfiles de una distribución vieja: se descartan (layout nuevo
       // por defecto: X salto, A débil, Y fuerte, B especial, RT escudo,

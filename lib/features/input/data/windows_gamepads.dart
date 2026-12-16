@@ -7,12 +7,20 @@ import 'direct_input.dart';
 
 /// Estado crudo de un mando en un instante.
 class PadState {
-  PadState(this.id, this.name, this.axisCount, this.buttonCount);
+  PadState(this.id, this.name, this.axisCount, this.buttonCount)
+      : label = name;
 
-  /// Estable mientras siga conectado: `xi0`..`xi3` (XInput) o `dj0`..
-  /// (DirectInput: Mayflash GameCube en modo PC, mandos genéricos).
+  /// `xi0`..`xi3` (XInput) o `dj-<GUID de instancia>` (DirectInput:
+  /// Mayflash GameCube en modo PC, mandos genéricos). El GUID lo guarda
+  /// Windows por puerto USB: el mismo puerto da el mismo id entre sesiones.
   final String id;
+
+  /// Nombre del modelo (define el perfil de asignaciones).
   final String name;
+
+  /// Para mostrar: con varios del mismo modelo (los 4 puertos del
+  /// Mayflash), «nombre · puerto N».
+  String label;
   final int axisCount;
   final int buttonCount;
 
@@ -22,6 +30,11 @@ class PadState {
 
   /// Cruceta POV: -1 suelta, si no grados*100 (0 = arriba).
   int pov = -1;
+
+  /// ¿Se está tocando algo ahora? (botón, cruceta o stick principal; los
+  /// gatillos del GameCube en reposo no cuentan).
+  bool get touched =>
+      buttons != 0 || pov >= 0 || axes[0].abs() > 0.5 || axes[1].abs() > 0.5;
 }
 
 typedef _RawListC = Uint32 Function(Pointer<Void>, Pointer<Uint32>, Uint32);
@@ -126,15 +139,35 @@ class WindowsGamepads {
       if (_dev.values.any((d) => d.guid == guid)) continue;
       final d = di.openDevice(guid, name);
       if (d == null) continue;
-      var j = 0;
-      while (_dev.containsKey('dj$j')) {
-        j++;
-      }
-      final id = 'dj$j';
+      final id = 'dj-$guid';
       _dev[id] = d;
-      _pads[id] = PadState(id, name.isEmpty ? 'Mando ${j + 1}' : name,
+      _pads[id] = PadState(id, name.isEmpty ? 'Mando genérico' : name,
           d.axes.clamp(0, 6), d.buttons);
     }
+    // Puertos: los del mismo modelo, en el orden de Windows (el GUID de
+    // instancia crece con el puerto: el Mayflash da …8001 a …8004).
+    final byName = <String, List<String>>{};
+    for (final (guid, _) in found) {
+      final p = _pads['dj-$guid'];
+      if (p != null) byName.putIfAbsent(p.name, () => []).add(guid);
+    }
+    for (final group in byName.values) {
+      group.sort();
+      for (var k = 0; k < group.length; k++) {
+        final p = _pads['dj-${group[k]}']!;
+        final short = _shortName(p.name);
+        p.label = group.length > 1 ? '$short · puerto ${k + 1}' : short;
+      }
+    }
+  }
+
+  /// Nombre corto para mostrar (el del Mayflash no entra en pantalla).
+  static String _shortName(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('mayflash') && n.contains('gamecube')) {
+      return 'Mayflash GameCube';
+    }
+    return name.length > 26 ? '${name.substring(0, 25)}…' : name;
   }
 
   void _drop(String id) {
