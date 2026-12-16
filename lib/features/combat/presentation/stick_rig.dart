@@ -579,18 +579,82 @@ class StickAnimator {
   /// cadera hacia adelante y hacia atrás.
   static const double _walkStride = 9, _runStride = 15;
 
-  /// Caminar: siempre un pie en el piso, pasos cortos, torso casi derecho.
-  static Pose _walkPose(double phase) {
+  /// Caminar: es la guardia que avanza. Siempre un pie en el piso, pasos
+  /// cortos y los puños arriba, quietos (no balancea los brazos como al
+  /// correr). Hacia atrás se echa un poco para atrás, con la guardia más
+  /// alta y cerrada.
+  static Pose _walkPose(double phase, {required bool back}) {
     Offset foot(double ph) =>
         Offset(math.sin(ph) * _walkStride, math.max(0, math.cos(ph)) * 4);
+    final bob = math.sin(phase * 2).abs();
     return Pose(
-      hipY: 21 + math.sin(phase * 2).abs() * 1.2,
-      lean: 0.16,
+      hipY: 20 + bob * 1.4,
+      lean: back ? 0.02 : 0.22,
+      headTilt: back ? 0.12 : 0,
       footF: foot(phase),
       footB: foot(phase + math.pi),
-      handF: Offset(-math.sin(phase) * 4 + 7, 2),
-      handB: Offset(math.sin(phase) * 4 + 4, 0),
+      handF: Offset(back ? 7 : 9, (back ? 6 : 4) + bob),
+      handB: Offset(back ? 5 : 5, (back ? 5 : 2) + bob * 0.6),
     );
+  }
+
+  /// Primer cuadro del dash: todo el cuerpo se tira adelante, la pierna de
+  /// atrás estirada empujando el piso y los brazos atrás.
+  static const _dashPush = Pose(
+    hipY: 17,
+    hipX: 3,
+    lean: 0.9,
+    headTilt: -0.5,
+    footF: Offset(10, 3),
+    footB: Offset(-16, 0),
+    handF: Offset(-2, -10),
+    handB: Offset(-10, -6),
+  );
+
+  /// Backdash (paso atrás): un saltito hacia atrás con la guardia arriba,
+  /// mirando al rival; cae flexionado y frena. No corre de espaldas.
+  Pose _backdashPose(FighterState f, CharacterDef c) {
+    final total = c.stats.dashFrames.toDouble();
+    final t = ((f.actFrame - 1) / total).clamp(0.0, 1.0);
+    // Despega en el primer 70 % y cae en el resto.
+    final air = (t / 0.7).clamp(0.0, 1.0);
+    final hop = math.sin(air * math.pi) * 9;
+    final landing = ((t - 0.7) / 0.3).clamp(0.0, 1.0);
+    final fly = Pose(
+      hipY: 22 + hop,
+      hipX: -2,
+      lean: -0.28,
+      headTilt: 0.25,
+      footF: Offset(8, 2 + hop * 1.5),
+      footB: Offset(-5, 1 + hop * 1.2),
+      handF: const Offset(11, 6),
+      handB: const Offset(7, 5),
+    );
+    final squat = _crouch.copyWith(
+        lean: 0.05, handF: const Offset(10, 5), handB: const Offset(6, 4));
+    return Pose.lerp(fly, squat, math.sin(landing * math.pi));
+  }
+
+  /// Wavedash: agachado y con las piernas abiertas, patina de lado con la
+  /// pierna del avance estirada, el torso echado contra el deslizamiento y
+  /// los brazos abiertos para el equilibrio. Al frenar se levanta.
+  Pose _slidePose(FighterState f) {
+    final dir = f.vx == 0 ? 1.0 : (f.vx.sign * f.facing).toDouble();
+    final speed = (f.vx.abs() / 4500).clamp(0.0, 1.0);
+    final slide = Pose(
+      hipY: 13,
+      hipX: -dir * 2,
+      lean: 0.25 - dir * 0.3,
+      headTilt: dir * 0.15,
+      footF: Offset(dir > 0 ? 15 : 7, 0),
+      footB: Offset(dir > 0 ? -7 : -15, 0),
+      handF: Offset(13, 2 + dir * 2),
+      handB: Offset(-9, 3 - dir * 2),
+    );
+    // Primeros cuadros: el golpe contra el piso (de la pose agachada).
+    final impact = ((f.actFrame - 1) / 3).clamp(0.0, 1.0);
+    final p = Pose.lerp(_crouch, slide, _easeInOut(impact));
+    return Pose.lerp(_crouch.copyWith(hipY: 18), p, 0.35 + 0.65 * speed);
   }
 
   /// Correr: cada pie apoya menos de la mitad del ciclo, así que hay un
@@ -648,6 +712,10 @@ class StickAnimator {
           p = Pose.lerp(_crouch, p, f.actFrame / (f.timer + 1));
         }
         return p;
+      case Act.slide:
+        return _slidePose(f);
+      case Act.dash when f.timer == 1:
+        return _backdashPose(f, c);
       case Act.walk:
       case Act.run:
       case Act.dash:
@@ -658,9 +726,13 @@ class StickAnimator {
         final scale = c.stats.height / 52;
         final stride = running ? _runStride : _walkStride;
         final phase = f.x / fx / (stride * scale) * f.facing;
-        return running
-            ? _runPose(phase, burst: f.act == Act.dash)
-            : _walkPose(phase);
+        if (!running) return _walkPose(phase, back: f.vx * f.facing < 0);
+        final run = _runPose(phase, burst: f.act == Act.dash);
+        if (f.act != Act.dash) return run;
+        // Arranque del dash: se tira hacia adelante empujando con la
+        // pierna de atrás estirada y recién después corre.
+        final push = 1 - ((f.actFrame - 1) / 4).clamp(0.0, 1.0);
+        return Pose.lerp(run, _dashPush, _easeInOut(push));
       case Act.crouch:
       case Act.jumpSquat:
         return _crouch;

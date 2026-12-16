@@ -41,6 +41,9 @@ const _ground = [
   _Row('grab', Btn.grab, frames: 30),
   _Row('correr', Btn.right | Btn.run, hold: Btn.right | Btn.run, frames: 40),
   _Row('caminar', Btn.right, hold: Btn.right, frames: 40),
+  _Row('caminar atras', Btn.left, hold: Btn.left, frames: 40),
+  _Row('backdash', Btn.left | Btn.run, frames: 30),
+  _Row('wavedash', Btn.jump | Btn.shield | Btn.right, frames: 40),
 ];
 
 const _air = [
@@ -122,6 +125,8 @@ void main() {
             for (var k = 0; k < cols * every; k++) {
               var input = k == 0 ? row.input : row.hold;
               if (dashAtk && k == 14) input |= Btn.weak;
+              // Wavedash: la dirección se mantiene hasta deslizar.
+              if (row.name == 'wavedash' && k < 6) input |= Btn.right;
               sim.step(s, input, 0);
               final img = r.render(s, sim);
               if (k % every == 0) {

@@ -83,6 +83,7 @@ class CpuPlayer {
     }
 
     final busy = f.act == Act.attack || f.act == Act.land ||
+        f.act == Act.slide ||
         f.act == Act.jumpSquat || f.act == Act.shieldStun;
     if (busy) return 0;
 

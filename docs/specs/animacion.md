@@ -36,6 +36,15 @@ Nada de clips: todo sale del estado de la simulación.
   inclinado y brazos doblados que bombean opuestos a las piernas. Las
   piernas casi no se suavizan (el suavizado de la pose les come la
   zancada).
+- Cada desplazamiento con su lenguaje corporal (no solo más rápido):
+  **caminar** es la guardia que avanza (puños arriba y quietos; hacia
+  atrás echado para atrás con la guardia cerrada); **dash** arranca
+  tirándose adelante con la pierna de atrás estirada empujando y después
+  corre; **backdash** es un saltito atrás mirando al rival, guardia
+  arriba, que cae flexionado (polvo al impulsar y al caer); **wavedash**
+  patina agachado con las piernas abiertas, la pierna del avance
+  estirada, el torso echado contra el deslizamiento, brazos abiertos,
+  polvo al tocar el piso y una raya de roce detrás de los pies.
 - Aire: piernas recogidas al subir, estiradas al caer; voltereta en el
   doble salto; fast fall con brazos arriba.
 - Golpes recibidos: golpe flojo = el cuerpo se dobla hacia atrás desde la
@@ -79,7 +88,7 @@ Nada de clips: todo sale del estado de la simulación.
 **Peso de los golpes**: el golpeado tiembla durante el congelamiento del impacto, y los golpes fuertes (8+ de daño) sacuden la cámara unos cuadros. **Estela** de los golpes: en los cuadros activos, el miembro que más se
 movió deja un barrido del color claro del jugador (hasta 3 cuadros
 atrás, cada vez más transparente); no en los giros ni en saltos
-bruscos. Chispas de golpe según el daño, destello de parry, tech,
+bruscos. Chispas de golpe según el daño, tech,
 knockdown, indicador de luchador fuera de pantalla. **Polvo** en nubes
 redondas que crecen y se desvanecen (dash, carrera, frenada, wavedash,
 salto y aterrizaje; el aterrizaje con más lag levanta más). **Esquiva /
@@ -88,6 +97,12 @@ intangible**: cuerpo translúcido y estela de fantasmas del color claro
 en el cuerpo al empezar y rayas de velocidad mientras dura. **Candado**
 sobre la cabeza con protección de re-agarre. **Zzz** sobre Pompa mientras
 duerme el Descanso.
+
+**Parry** (se tiene que ver quién lo hizo): el que paró se pone blanco
+brillante los 10 primeros cuadros (la pausa del impacto) y después queda
+con un aura blanca alrededor del cuerpo que se apaga en ~26 cuadros; de
+su cuerpo salen dos anillos que se abren y 8 destellos en estrella. El
+que recibió el parry solo muestra el mareo.
 
 **Feedback del golpe** (lo que hace que un golpe «se sienta»):
 

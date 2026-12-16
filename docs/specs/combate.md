@@ -80,7 +80,7 @@ un escenario de prueba.)
 | Esquiva / dash aéreo | **escudo + dirección** en el aire: dash intangible (cuadros 2-10) en esa de las 8 direcciones, sin gravedad. **Escudo solo**: esquiva en el sitio (intangible 3-18). **1 por salto** (entre las dos); se recupera al tocar suelo o recibir golpe. El botón de dash en el aire hace lo mismo (sin dirección: adelante) |
 | Control aéreo | **con peso**: acelera 0,32 px/cuadro² (máximo en ~8 cuadros) y frena 0,12 al soltar el stick (~20 cuadros); cambiar de dirección acelera ×1,8 (antes 0,21 / 0,07 / ×1,5: se sentía «tanque»). Brisa 0,37, Pompa 0,38. Los aéreos se pueden mover mientras salen |
 | Fast fall | tocar abajo en el ápice o cayendo (también durante aéreos) |
-| Wavedash | **salto + escudo + lado a la vez** (o escudo durante el jump squat): desliza por el piso hacia ese lado, intangible 8 cuadros, 10 de lag de aterrizaje. También a mano: saltar y escudo + diagonal abajo apenas despega (el resto del dash intangible sigue en el deslizamiento) |
+| Wavedash | **salto + escudo + lado a la vez** (o escudo durante el jump squat): desliza por el piso hacia ese lado (estado `slide`, como en Rivals): arranca al 90 % del dash aéreo y frena con fricción 0,17 (menos de la mitad de la del piso: patina largo y parejo, ~60 px), intangible 8 cuadros, 7 de lag. Pasado el lag se actúa **sin perder el impulso**: atacar, saltar, escudo o dash salen deslizando; caminar o agacharse frenan de a poco; sin tocar nada sigue patinando hasta bajar de media caminata. También a mano: saltar y escudo + diagonal abajo apenas despega (waveland: mismo deslizamiento, el resto del dash intangible sigue) |
 | Especial arriba | sube (antiaéreo / escape) y queda en **caída indefensa** hasta tocar suelo |
 | Recuperarse | salir del hitstun/tumble actuando en el aire, tech al caer o levantarse del suelo |
 
@@ -183,8 +183,9 @@ cadena es presión, pero los fuertes y especiales quedan cortos de
 ventaja: el rival castiga fuera del escudo (§8).
 
 **Paso adelante**: los golpes de suelo empiezan con un impulso hacia
-adelante que la fricción frena (jab ~2 px, tilt adelante ~8, tilt abajo
-~3, fuerte adelante ~17; `groundLunge`). Una cadena empuja al rival hacia
+adelante (`groundLunge`) que hasta el último cuadro activo frena con
+media fricción: el cuerpo entra con el golpe (jab ~8 px, ráfaga 1-2-3
+~27, tilt adelante ~19, tilt abajo ~6, fuerte adelante ~30). Una cadena empuja al rival hacia
 la pared (*carry*, como en Tekken) y el que pega no queda clavado.
 
 **En el aire, combos de juego de pelea 2D**:
@@ -333,8 +334,8 @@ puede hacer otra cosa.
 | Acción | Duración | Intangible | Actuable |
 |---|---|---|---|
 | Jump squat | 4 | — | 5 (sale en el aire) |
-| Wavedash (salto + escudo + lado) | jump squat 8 + lag 10 | 8 en el deslizamiento | 11 tras aterrizar |
-| Waveland (dash aéreo al piso) | lag 10 | lo que quede del dash | 11 tras aterrizar |
+| Wavedash (salto + escudo + lado) | jump squat 4 + lag 7 | 8 en el deslizamiento | 8 tras aterrizar (sigue deslizando) |
+| Waveland (dash aéreo al piso) | lag 7 | lo que quede del dash | 8 tras aterrizar (sigue deslizando) |
 | Aterrizaje normal | 3 | — | 4 |
 | Soltar escudo | 7 | — | 8 |
 | Parry | ventana 5 al poner escudo | — | aturde 40 al atacante |

@@ -222,15 +222,18 @@ class Simulation {
     _moveEvents(s, i, m);
   }
 
-  /// Paso adelante al empezar un golpe de suelo (milésimas de px/cuadro):
-  /// con la fricción del piso, jab ~2 px, tilt adelante ~8, fuerte
-  /// adelante ~17.
+  /// Paso adelante al empezar un golpe de suelo (milésimas de px/cuadro).
+  /// Hasta el último cuadro activo frena con media fricción: el cuerpo
+  /// entra con el golpe (jab ~8 px, ráfaga 1-2-3 ~27, tilt adelante ~19,
+  /// fuerte adelante ~30).
   static int groundLunge(MoveSlot s) => switch (s) {
-        MoveSlot.jab => 1200,
-        MoveSlot.ftilt => 2200,
+        MoveSlot.jab => 1600,
+        MoveSlot.jab2 => 1700,
+        MoveSlot.jab3 => 2000,
+        MoveSlot.ftilt => 2400,
         MoveSlot.dtilt => 1400,
         MoveSlot.utilt => 800,
-        MoveSlot.fstrong => 3200,
+        MoveSlot.fstrong => 3000,
         MoveSlot.ustrong => 1000,
         MoveSlot.dstrong => 600,
         _ => 0,
@@ -287,9 +290,9 @@ class Simulation {
           // Wavedash: el dash aéreo hacia el piso, resuelto en el suelo.
           // Desliza hacia el lado que apuntás (sin dirección: en el
           // sitio) y es intangible mientras dura el dash.
-          f.vx = dx * st.airDash * 80 ~/ 100;
+          f.vx = dx * st.airDash * 90 ~/ 100;
           f.vy = 0;
-          _enter(f, Act.land, 10);
+          _enter(f, Act.slide, slideLag);
           f.invuln = 8;
           break;
         }
@@ -443,7 +446,10 @@ class Simulation {
           }
         }
         if (f.grounded) {
-          f.vx = towardZero(f.vx, st.groundFriction);
+          final stepping =
+              groundLunge(m.slot) != 0 && f.actFrame <= m.lastActive;
+          f.vx = towardZero(
+              f.vx, stepping ? st.groundFriction ~/ 2 : st.groundFriction);
         } else if (m.allowDrift) {
           _drift(f, st, input);
         }
@@ -527,6 +533,29 @@ class Simulation {
         if (f.actFrame > f.timer) {
           _enter(f, f.grounded ? Act.idle : Act.air);
           if (f.grounded) _groundActions(s, i, input, false);
+        }
+      case Act.slide:
+        // Wavedash (como en Rivals): desliza con poca fricción. Pasado el
+        // lag se puede actuar sin perder el impulso: atacar, saltar,
+        // escudo o dash salen deslizando; sin tocar nada sigue patinando
+        // hasta frenar.
+        f.vx = towardZero(f.vx, slideFriction);
+        if (!f.grounded) {
+          _enter(f, Act.air);
+          break;
+        }
+        if (f.actFrame > f.timer) {
+          final acting = input & ~Btn.run != 0 || f.buffer != 0;
+          if (acting || f.vx.abs() < st.walk ~/ 2) {
+            final keep = f.vx;
+            _faceFoe(s, i);
+            _enter(f, Act.idle);
+            if (!_groundActions(s, i, input, false) &&
+                (f.act == Act.idle || f.act == Act.walk || f.act == Act.crouch)) {
+              // Caminar o agacharse no corta el deslizamiento de golpe.
+              f.vx = approach(keep, f.vx, st.groundFriction);
+            }
+          }
         }
       case Act.shieldBreak:
         f.vx = towardZero(f.vx, st.groundFriction);
@@ -1232,13 +1261,14 @@ class Simulation {
   bool _canDrop(FighterState f) =>
       f.downFrames >= dropFrames &&
       (f.act == Act.idle || f.act == Act.walk || f.act == Act.crouch ||
-          f.act == Act.run || f.act == Act.dash || f.act == Act.land);
+          f.act == Act.run || f.act == Act.dash || f.act == Act.land ||
+          f.act == Act.slide);
 
   /// Estados que se caen por el borde de una plataforma.
   static bool _walksOff(FighterState f) =>
       f.act == Act.idle || f.act == Act.walk || f.act == Act.run ||
       f.act == Act.dash || f.act == Act.crouch || f.act == Act.land ||
-      f.act == Act.shieldDrop || f.act == Act.jumpSquat;
+      f.act == Act.slide || f.act == Act.shieldDrop || f.act == Act.jumpSquat;
 
   /// Paredes y techo de la arena.
   void _walls(MatchState s, int i) {
@@ -1371,7 +1401,7 @@ class Simulation {
       case Act.airDash:
         // Lo que quedaba del dash intangible sigue en el deslizamiento.
         final left = f.act == Act.airDash ? 10 - f.actFrame : 0;
-        _enter(f, Act.land, 10);
+        _enter(f, Act.slide, slideLag);
         if (left > 0) f.invuln = left;
       case Act.air:
         // Caer con el stick: a fondo hacia el rival sigue corriendo (sin
@@ -1595,6 +1625,10 @@ class Simulation {
 
   /// Marca del jump squat que termina en wavedash (salto + escudo).
   static const int wavedashSquat = 8;
+
+  /// Wavedash: cuadros sin poder actuar y fricción del deslizamiento
+  /// (menos de la mitad de la del piso: patina largo y parejo).
+  static const int slideLag = 7, slideFriction = 170;
 
   /// Cuadros extra de hitstun de un counter (golpear en el arranque de
   /// un ataque del rival).

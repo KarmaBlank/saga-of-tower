@@ -622,7 +622,7 @@ void main() {
     var slid = false, intang = false;
     for (var i = 0; i < 20; i++) {
       sim.step(s, Btn.right, 0);
-      if (f.act == Act.land && f.vx > 0) {
+      if (f.act == Act.slide && f.vx > 0) {
         slid = true;
         intang = intang || sim.intangible(s, 0);
       }

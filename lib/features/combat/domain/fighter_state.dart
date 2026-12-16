@@ -34,6 +34,8 @@ enum Act {
   grabbing,
   /// Agarrado: sin control hasta el lanzamiento.
   grabbed,
+  /// Wavedash / waveland: desliza agachado por el piso con poca fricción.
+  slide,
 }
 
 /// Estado completo de un luchador. Solo `int`/`bool`/enums: se copia

@@ -486,10 +486,24 @@ class MatchRenderer {
     anim.remember(sk, _viewFrame);
 
     final hitFlash = s.frame - f.lastHitFrame < 3 && f.lastHitDamage > 0;
+    // Parry: el que lo hizo se pone blanco brillante mientras dura la
+    // pausa y después queda con un aura blanca que se apaga (se lee
+    // «lo paré yo», distinto del mareo del que lo recibió).
+    final parryAge = s.frame - f.parryFrame;
+    final parryLit = parryAge >= 0 && parryAge < 10;
+    if (parryAge >= 0 && parryAge < 36) {
+      final a = parryLit ? 0.9 : 0.75 * (1 - (parryAge - 10) / 26);
+      final glow = _limb(Color.fromRGBO(255, 255, 255, a * 0.5), 11 * scale);
+      for (final (p0, p1) in _bones) {
+        c.drawLine(p[p0], p[p1], glow);
+      }
+      c.drawCircle(p[Skeleton.head], (ch.look.headR + 3) * scale,
+          _px(Color.fromRGBO(255, 255, 255, a * 0.5)));
+    }
     final alpha = intang ? 0.6 : 1.0;
-    final main = (hitFlash ? const Color(0xFFFFFFFF) : pal.main)
+    final main = (hitFlash || parryLit ? const Color(0xFFFFFFFF) : pal.main)
         .withValues(alpha: alpha);
-    final dark = (hitFlash ? const Color(0xFFDDDDDD) : pal.dark)
+    final dark = (hitFlash || parryLit ? const Color(0xFFDDDDDD) : pal.dark)
         .withValues(alpha: alpha);
     // Cuerpo de tubos gruesos de un solo color (lo de atrás apenas más
     // oscuro, para leer las piernas cruzadas).
@@ -1039,13 +1053,25 @@ class MatchRenderer {
             _px(Color.fromRGBO(220, 220, 236, 0.55 * (1 - k))));
       }
       final pAge = s.frame - f.parryFrame;
-      if (pAge >= 0 && pAge < 16) {
+      if (pAge >= 0 && pAge < 20) {
+        // Dos anillos que se abren y destellos en estrella desde el cuerpo.
         final center = toScreen(f.x, f.y + 26 * fx);
-        c.drawCircle(
-          center,
-          10 + pAge * 2.0,
-          _line(Color.fromRGBO(255, 255, 255, 1 - pAge / 16), 2),
-        );
+        final k = pAge / 20;
+        c.drawCircle(center, 10 + pAge * 2.6,
+            _line(Color.fromRGBO(255, 255, 255, 1 - k), 3));
+        if (pAge >= 3) {
+          c.drawCircle(center, 6 + (pAge - 3) * 1.8,
+              _line(Color.fromRGBO(200, 235, 255, 1 - k), 1.5));
+        }
+        if (pAge < 12) {
+          final ray = _line(Color.fromRGBO(255, 255, 255, 1 - pAge / 12), 2);
+          for (var r = 0; r < 8; r++) {
+            final ang = r * math.pi / 4 + math.pi / 8;
+            final dir = Offset(math.cos(ang), math.sin(ang));
+            c.drawLine(center + dir * (12 + pAge * 3.0),
+                center + dir * (18 + pAge * 4.5), ray);
+          }
+        }
       }
       final tAge = s.frame - f.techFrame;
       if (tAge >= 0 && tAge < 14) {
@@ -1082,11 +1108,35 @@ class MatchRenderer {
       }
       final speed = f.vx.abs() / fx;
       if (f.grounded && speed > 1.4 &&
-          (f.act == Act.idle || f.act == Act.land || f.act == Act.walk)) {
+          (f.act == Act.idle || f.act == Act.land || f.act == Act.walk ||
+              f.act == Act.slide)) {
         // Frenada o deslizamiento (wavedash): estela de polvo en los pies.
         final k = (s.frame % 4).toDouble();
         final back = f.vx > 0 ? -1.0 : 1.0;
         puff(base + Offset(back * (3 + k * 2), -1), k, 4, 3 + speed * 0.6);
+      }
+      if (f.act == Act.slide) {
+        // Wavedash: el golpe contra el piso levanta polvo a los dos lados
+        // y una raya de roce queda detrás de los pies.
+        final k = f.actFrame.toDouble();
+        for (final d in [-1.0, 1.0]) {
+          puff(base + Offset(d * (5 + k * 1.4), -1), k, 12, 4);
+        }
+        if (speed > 1) {
+          final back = f.vx > 0 ? -1.0 : 1.0;
+          c.drawLine(base + Offset(back * 4, 0),
+              base + Offset(back * (4 + speed * 5), 0),
+              _line(Color.fromRGBO(230, 232, 250, 0.5 * (speed / 4.5).clamp(0.0, 1.0)), 1.5));
+        }
+      }
+      if (f.act == Act.dash && f.timer == 1) {
+        // Backdash: impulso con los pies de adelante y polvo al caer.
+        final k = f.actFrame.toDouble();
+        puff(base + Offset(f.facing * (4 + k * 0.5), -1), k, 10, 4);
+        final land = k - Roster.all[s.characters[i]].stats.dashFrames * 0.7;
+        for (final d in [-1.0, 1.0]) {
+          puff(base + Offset(d * (4 + land * 1.2), -1), land, 10, 3);
+        }
       }
       if (f.act == Act.land) {
         final k = f.actFrame.toDouble();

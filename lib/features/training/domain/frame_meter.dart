@@ -91,6 +91,10 @@ class FrameMeter {
       case Act.shieldDrop:
       case Act.helpless:
         return c(FrameKind.movement);
+      case Act.slide:
+        return c(f.actFrame <= f.timer
+            ? FrameKind.landing
+            : FrameKind.movement);
       case Act.land:
         return c(f.timer > Simulation.normalLandingLag
             ? FrameKind.landing
