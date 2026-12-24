@@ -76,7 +76,8 @@ class NetSimDriver extends MatchDriver {
     _b = MatchState();
     _simA.reset(_a, c0, c1);
     simB.reset(_b, c0, c1);
-    _sa = RollbackSession(game: MatchRollbackGame(_simA, _a), transport: ta,
+    _gameA = MatchRollbackGame(_simA, _a)..onAdvance = _watch;
+    _sa = RollbackSession(game: _gameA, transport: ta,
         localPlayer: 0, inputDelay: inputDelay, nowMs: () => _ms);
     _sb = RollbackSession(game: MatchRollbackGame(simB, _b), transport: tb,
         localPlayer: 1, inputDelay: inputDelay, nowMs: () => _ms);
@@ -86,6 +87,18 @@ class NetSimDriver extends MatchDriver {
         ? null
         : RollbackRecording(sink, _sa, ReplayMode.netSim, _simA, _a);
   }
+
+  late MatchRollbackGame _gameA;
+  void Function(MatchState s)? _watch;
+
+  @override
+  void watchFrames(void Function(MatchState s) f) {
+    _watch = f;
+    _gameA.onAdvance = f;
+  }
+
+  @override
+  int get confirmedFrame => _sa.confirmedFrame;
 
   @override
   Simulation get sim => _simA;
@@ -127,7 +140,7 @@ class OnlineDriver extends MatchDriver {
   }) {
     _sim.reset(_state, c0, c1);
     _session = RollbackSession(
-        game: MatchRollbackGame(_sim, _state),
+        game: _game,
         transport: channel,
         localPlayer: localPlayer,
         inputDelay: inputDelay);
@@ -152,6 +165,14 @@ class OnlineDriver extends MatchDriver {
   bool menuOpen = false;
 
   RollbackSession get session => _session;
+
+  late final MatchRollbackGame _game = MatchRollbackGame(_sim, _state);
+
+  @override
+  void watchFrames(void Function(MatchState s) f) => _game.onAdvance = f;
+
+  @override
+  int get confirmedFrame => _session.confirmedFrame;
 
   @override
   Simulation get sim => _sim;

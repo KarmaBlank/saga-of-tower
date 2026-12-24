@@ -33,6 +33,14 @@ abstract class MatchDriver {
   int get char0 => state.characters[0];
   int get char1 => state.characters[1];
 
+  /// Los estados hasta este cuadro ya no cambian (en línea, el rollback
+  /// puede rehacer los más nuevos). Local: todos.
+  int get confirmedFrame => state.frame;
+
+  /// Solo vista: avisar de cada cuadro simulado, incluidos los que rehace
+  /// un rollback. Local no hace falta (la pantalla mira tras cada tick).
+  void watchFrames(void Function(MatchState s) f) {}
+
   void restart();
   void dispose() {}
 }

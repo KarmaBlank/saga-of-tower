@@ -31,8 +31,9 @@ class PlayerPalette {
   );
   static const of = [p1, p2];
 
-  /// Prueba «identidad» (solo vista, rama visual/prueba): color propio
-  /// por personaje en vez de por jugador.
+  /// Color propio de cada personaje (docs/specs/animacion.md §Identidad).
+  /// El color del jugador (P1 naranja, P2 azul) queda en la marca sobre la
+  /// cabeza y en el HUD.
   static const byCharacter = {
     'kael': PlayerPalette(Color(0xFFE8443A), Color(0xFF8A1F28), Color(0xFFFFA090)),
     'brisa': PlayerPalette(Color(0xFF2FD8B0), Color(0xFF137A70), Color(0xFFB0FFE8)),
@@ -41,6 +42,17 @@ class PlayerPalette {
     'hollin': PlayerPalette(Color(0xFF9CC43C), Color(0xFF4E6B1E), Color(0xFFDCF4A0)),
     'acero': PlayerPalette(Color(0xFFBCD8F4), Color(0xFF5A7896), Color(0xFFFFFFFF)),
   };
+
+  /// Paleta con que se dibuja al luchador [i]. Espejo (mismo personaje):
+  /// el P2 va en el tono claro, para no confundirlos.
+  static PlayerPalette fighter(MatchState s, int i) {
+    final ch = Roster.all[s.characters[i]];
+    final pal = byCharacter[ch.id] ?? of[i];
+    if (i == 1 && s.characters[0] == s.characters[1]) {
+      return PlayerPalette(pal.light, pal.main, const Color(0xFFFFFFFF));
+    }
+    return pal;
+  }
 }
 
 class RenderOptions {
@@ -52,9 +64,13 @@ class RenderOptions {
   /// Trayectoria de lanzamiento (entrenamiento): se ve el efecto del DI.
   bool showTrajectory = false;
 
-  /// Prueba «identidad» (rama visual/prueba): color por personaje,
-  /// contorno oscuro, marca de jugador y estela más fuerte.
-  bool identity = false;
+  /// Identidad: color por personaje, contorno oscuro, marca de jugador y
+  /// estela más fuerte. Apagada = colores de jugador (tiras de animación).
+  bool identity = true;
+
+  /// Tras un K.O., la cámara sigue al que cae (clips verticales: en 135 px
+  /// de ancho no entran los dos).
+  bool followKo = false;
 }
 
 /// Dibuja la partida en una imagen chica (pixel art real: 320×180, sin
@@ -113,7 +129,11 @@ class MatchRenderer {
       Offset(width / 2 + x / fx - _camX - _jolt, groundY - y / fx + _camY);
 
   void _camera(MatchState s, StageDef st) {
-    final a = s.fighters[0], b = s.fighters[1];
+    var a = s.fighters[0], b = s.fighters[1];
+    if (options.followKo && s.phase == MatchPhase.roundEnd) {
+      if (a.hp <= 0 && b.hp > 0) b = a;
+      if (b.hp <= 0 && a.hp > 0) a = b;
+    }
     final mid = (a.x + b.x) / 2 / fx;
     final lo = st.wallLeft - wallMargin + width / 2;
     final hi = st.wallRight + wallMargin - width / 2;
@@ -417,13 +437,7 @@ class MatchRenderer {
     final f = s.fighters[i];
     final ch = Roster.all[s.characters[i]];
     var pal = PlayerPalette.of[i];
-    if (options.identity) {
-      pal = PlayerPalette.byCharacter[ch.id] ?? pal;
-      // Espejo (mismo personaje): el P2 va en el tono claro.
-      if (i == 1 && s.characters[0] == s.characters[1]) {
-        pal = PlayerPalette(pal.light, pal.main, const Color(0xFFFFFFFF));
-      }
-    }
+    if (options.identity) pal = PlayerPalette.fighter(s, i);
     final anim = _anim[i];
     final attacking = f.act == Act.attack;
     final facing = anim.displayFacing(f, s.fighters[1 - i]);

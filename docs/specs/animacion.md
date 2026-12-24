@@ -22,6 +22,14 @@ atrás se estira, así todo el cuerpo entra en el golpe. Accesorio por personaje
 que se mueven según la velocidad. **Pompa**: cabeza redonda grande
 (radio 11 × escala) con un rulo arriba; cuerpo bajito.
 
+**Identidad por personaje**: cada uno tiene su color (Kael rojo, Brisa
+turquesa, Pompa rosa, Bruno ámbar, Hollín verde lima, Acero acero
+claro), con contorno oscuro de 1 px para recortarse sobre el fondo. El
+jugador se lee aparte: triangulito del color del jugador (P1 naranja,
+P2 azul) sobre la cabeza y, en el HUD, el marco de la barra y la
+etiqueta P1/P2; la barra y el nombre van del color del personaje.
+**Espejo** (mismo personaje): el P2 usa el tono claro de esa paleta.
+
 ## 3. Cómo se anima
 
 Nada de clips: todo sale del estado de la simulación.
@@ -215,3 +223,33 @@ alto) y **sigue el punto medio** de los dos, suavizada. No muestra más de
 El fondo lejano (cielo, torres) se mueve a la mitad (paralaje); el piso y
 las paredes, con el mundo. Es solo vista: si el rollback salta en el
 tiempo, la cámara se reubica sin suavizado.
+
+### 5.1 Impacto del K.O.
+
+Cuando la vida de alguien llega a 0, la vista **repite el K.O. en
+cámara lenta** con cuadros que guardó (la simulación sigue a 60 Hz por
+detrás, en el fin de round de 150 cuadros):
+
+| Tramo (cuadros respecto del K.O.) | Velocidad |
+|---|---|
+| −12 a −5 | ×½ |
+| −4 a +12 | ×¼, con acercamiento ×1,5 sobre el que cae |
+| +13 a +24 | ×½, con acercamiento |
+
+En los cuadros 0 y +1 se ve un **negativo** en blanco y negro; en el +2,
+un destello blanco. Unos 108 ticks en total; después, la vista vuelve al
+presente. El cartel de K.O. entra **después** de la cámara lenta, para no
+tapar el golpe.
+
+**En línea**: solo arranca cuando el cuadro del K.O. está confirmado
+(entradas definitivas de los dos), así un K.O. predicho que el rollback
+deshace nunca se muestra. Las copias se guardan en cada cuadro
+simulado, también en los que rehace un rollback, así que muestran lo
+que de verdad pasó. Si el K.O. desaparece (rollback, nuevo round), la
+vista vuelve al presente. Código: `presentation/ko_cinematic.dart`.
+
+**Clips verticales para redes** (`tool/vertical_clip_test.dart`): la
+imagen chica es de 135×240 (×8 = 1080×1920). Usan la misma cámara del
+K.O. y, tras el K.O., la cámara sigue al que cae. Los textos van en
+inglés.
+

@@ -12,8 +12,15 @@ class MatchRollbackGame implements RollbackGame {
   final MatchState state;
   final List<MatchState> _slots;
 
+  /// Solo vista: se llama tras cada cuadro simulado, también los que se
+  /// vuelven a simular en un rollback (la cámara del K.O. guarda copias).
+  void Function(MatchState s)? onAdvance;
+
   @override
-  void advance(int input0, int input1) => sim.step(state, input0, input1);
+  void advance(int input0, int input1) {
+    sim.step(state, input0, input1);
+    onAdvance?.call(state);
+  }
 
   @override
   void saveSlot(int slot) => _slots[slot].copyFrom(state);

@@ -86,9 +86,16 @@ class MatchHud extends StatelessWidget {
           ),
         ),
     ];
+    // La barra y el nombre van del color del personaje; el jugador (P1
+    // naranja, P2 azul) se lee en el marco de la barra y en la etiqueta.
+    final pal = PlayerPalette.fighter(s, i);
     final name = Text(Px.caps(ch.name),
-        style: Px.sub(textOf(i)).copyWith(shadows: Px.outline()));
-    final tag = Text('P${i + 1}', style: Px.label(Px.text).copyWith(shadows: Px.outline(1)));
+        style: Px.sub(pal.light).copyWith(shadows: Px.outline()));
+    final tag = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      color: PlayerPalette.of[i].main,
+      child: Text('P${i + 1}', style: Px.label(Px.text).copyWith(shadows: Px.outline(1))),
+    );
     final extra = callouts?.call(i) ?? const <Widget>[];
     return Transform.translate(
       offset: Offset(shake, 0),
@@ -103,7 +110,8 @@ class MatchHud extends StatelessWidget {
                 hp: f.hp,
                 lastHit: f.lastHitDamage,
                 recent: s.frame - f.lastHitFrame,
-                color: PlayerPalette.of[i].main,
+                color: pal.main,
+                frame: PlayerPalette.of[i].main,
                 rightToLeft: right,
               ),
             ),
@@ -136,10 +144,14 @@ class HealthBarPainter extends CustomPainter {
     required this.recent,
     required this.color,
     required this.rightToLeft,
+    this.frame = Px.control,
   });
 
   final int hp, lastHit, recent;
   final Color color;
+
+  /// Marco: el color del jugador (quién es P1 y P2).
+  final Color frame;
   final bool rightToLeft;
 
   static const low = Color(0xFFFFB020);
@@ -150,7 +162,7 @@ class HealthBarPainter extends CustomPainter {
     final w = size.width, h = size.height;
     // Sombra dura, marco y fondo hundido.
     canvas.drawRect(Rect.fromLTWH(3, 3, w, h), p..color = Px.shadow);
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), p..color = Px.control);
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), p..color = frame);
     final inner = Rect.fromLTWH(2, 2, w - 4, h - 4);
     canvas.drawRect(inner, p..color = Px.sunken);
     double frac(int v) => (v / FighterState.maxHp).clamp(0.0, 1.0);
@@ -184,7 +196,7 @@ class HealthBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(HealthBarPainter old) =>
       old.hp != hp || old.lastHit != lastHit || old.recent != recent ||
-      old.color != color;
+      old.color != color || old.frame != frame;
 }
 
 /// Medidor de súper (§9): rótulo arriba, barra con marcas de cuarto. Lleno:

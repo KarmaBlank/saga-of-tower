@@ -16,6 +16,7 @@ import '../domain/fighter_state.dart';
 import '../domain/match_state.dart';
 import '../domain/roster.dart';
 import 'match_hud.dart';
+import 'ko_cinematic.dart';
 import 'match_renderer.dart';
 
 /// Pantalla de partida: dibuja, corre el driver a 60 Hz, HUD, pausa y
@@ -39,6 +40,10 @@ class MatchScreen extends StatefulWidget {
 class _MatchScreenState extends State<MatchScreen> {
   final InputHub hub = InputHub.instance;
   final MatchRenderer renderer = MatchRenderer();
+  final KoCinematic _ko = KoCinematic();
+  KoShot? _shot;
+  Offset _focus = Offset.zero;
+  MatchDriver? _watched;
   final GlobalKey<MenuListState> _menuKey = GlobalKey();
   ui.Image? _image;
   bool _dirty = true;
@@ -87,6 +92,7 @@ class _MatchScreenState extends State<MatchScreen> {
       }
       if (!driver.canFreeze) {
         driver.tick(hub);
+        _ko.record(driver.state);
         _dirty = true;
       }
     } else {
@@ -96,6 +102,7 @@ class _MatchScreenState extends State<MatchScreen> {
       }
       _trainingKeys();
       driver.tick(hub);
+      _ko.record(driver.state);
       _dirty = true;
     }
     setState(() {});
@@ -145,11 +152,18 @@ class _MatchScreenState extends State<MatchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!identical(_watched, driver)) {
+      _watched = driver;
+      driver.watchFrames(_ko.record);
+    }
     if (_dirty) {
       _dirty = false;
       _image?.dispose();
       renderer.options.showTrajectory = training != null;
-      _image = renderer.render(driver.state, driver.sim);
+      // Cámara del K.O. (solo vista): puede mostrar un cuadro guardado.
+      final shot = _shot = _ko.next(driver.state, driver.confirmedFrame);
+      _image = renderer.render(shot.state, driver.sim);
+      if (shot.zoom) _focus = _ko.focus(renderer, shot.state);
       HitSfx.instance.watch(driver.state);
     }
     _fpsFrames++;
@@ -158,13 +172,15 @@ class _MatchScreenState extends State<MatchScreen> {
       _fpsFrames = 0;
       _fpsClock.reset();
     }
-    final s = driver.state;
+    final shot = _shot ?? KoShot(driver.state);
+    final s = shot.state;
     return FixedStepLoop(
       onStep: _step,
       child: ColoredBox(
         color: const Color(0xFF000000),
         child: Stack(children: [
-          Positioned.fill(child: CustomPaint(painter: _PixelImagePainter(_image))),
+          Positioned.fill(child: CustomPaint(
+              painter: _PixelImagePainter(_image, shot, _focus))),
           Positioned.fill(
             child: MatchHud(
               state: s,
@@ -176,7 +192,8 @@ class _MatchScreenState extends State<MatchScreen> {
           if (s.phase == MatchPhase.countdown)
             RoundBanner.countdown(frame: s.phaseFrame,
                 total: driver.sim.rules.countdownFrames, round: s.round),
-          if (s.phase == MatchPhase.roundEnd) RoundBanner.roundEnd(s),
+          // El cartel entra después de la cámara lenta: no tapa el golpe.
+          if (s.phase == MatchPhase.roundEnd && !shot.replay) RoundBanner.roundEnd(s),
           if (training != null)
             Positioned.fill(child: TrainingOverlay(driver: training!,
                 boxes: renderer.options.showBoxes, showTable: _showFrameTable)),
@@ -379,8 +396,10 @@ List<Widget> matchCallouts(MatchState s, int i, {bool english = false}) {
 }
 
 class _PixelImagePainter extends CustomPainter {
-  _PixelImagePainter(this.image);
+  _PixelImagePainter(this.image, this.shot, this.focus);
   final ui.Image? image;
+  final KoShot shot;
+  final Offset focus;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -396,11 +415,11 @@ class _PixelImagePainter extends CustomPainter {
     final w = img.width * scale, h = img.height * scale;
     final dst = Rect.fromLTWH(((size.width - w) / 2).floorToDouble(),
         ((size.height - h) / 2).floorToDouble(), w, h);
-    canvas.drawImageRect(
-        img,
-        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-        dst,
-        Paint()..filterQuality = FilterQuality.none);
+    canvas.save();
+    canvas.translate(dst.left, dst.top);
+    canvas.clipRect(Offset.zero & dst.size);
+    KoCinematic.paint(canvas, dst.size, img, shot, focus);
+    canvas.restore();
   }
 
   @override

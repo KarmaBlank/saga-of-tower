@@ -112,6 +112,12 @@ class RollbackSession {
   int _confirmedOut = 0;
 
   int get frame => _frame;
+
+  /// Los estados con `frame <=` este valor ya no cambian: salen solo de
+  /// entradas definitivas de los dos (la vista lo usa para no mostrar un
+  /// K.O. que el rollback podría deshacer).
+  int get confirmedFrame =>
+      (_lastRemote < _lastLocal ? _lastRemote : _lastLocal) + 1;
   bool get disconnected => _now() - _lastRecvMs > disconnectMs;
 
   /// Cuadros que esta PC va por delante de la otra (estimado).
