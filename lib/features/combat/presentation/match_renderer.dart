@@ -10,6 +10,7 @@ import '../domain/match_state.dart';
 import '../domain/move.dart';
 import '../domain/roster.dart';
 import '../domain/simulation.dart';
+import 'floor_library.dart';
 import '../domain/stage.dart';
 import 'stick_rig.dart';
 import '../../../app/ui/tower_night.dart';
@@ -71,6 +72,14 @@ class RenderOptions {
   /// Tras un K.O., la cámara sigue al que cae (clips verticales: en 135 px
   /// de ancho no entran los dos).
   bool followKo = false;
+
+  /// PRUEBA «la torre» (rama visual/prueba, solo herramienta de video):
+  /// escenario a dibujar (0 azotea, 1 biblioteca), qué capas dibujar y
+  /// cámara fija (sin suavizado) para la caída entre pisos.
+  int skin = 0;
+  bool drawStage = true;
+  bool drawFighters = true;
+  Offset? camera;
 }
 
 /// Dibuja la partida en una imagen chica (pixel art real: 320×180, sin
@@ -114,6 +123,9 @@ class MatchRenderer {
 
   double _camX = 0, _camY = 0;
 
+  /// Cámara actual (pantalla chica); la usa la herramienta de video.
+  Offset get cameraPos => Offset(_camX, _camY);
+
   /// Trayectoria prevista de cada luchador lanzado (solo vista): se
   /// calcula una vez por golpe, al terminar el hitlag (con el DI ya
   /// aplicado), simulando una copia del estado sin botones.
@@ -129,6 +141,13 @@ class MatchRenderer {
       Offset(width / 2 + x / fx - _camX - _jolt, groundY - y / fx + _camY);
 
   void _camera(MatchState s, StageDef st) {
+    final fixed = options.camera;
+    if (fixed != null) {
+      _camX = fixed.dx;
+      _camY = fixed.dy;
+      _camFrame = s.frame;
+      return;
+    }
     var a = s.fighters[0], b = s.fighters[1];
     if (options.followKo && s.phase == MatchPhase.roundEnd) {
       if (a.hp <= 0 && b.hp > 0) b = a;
@@ -209,7 +228,24 @@ class MatchRenderer {
     final joltY = ((s.frame & 2) == 0 ? shakeY : -shakeY).roundToDouble();
     final cx = (_camX + _jolt).roundToDouble(),
         cy = (_camY + joltY).roundToDouble();
-    if (options.plain) {
+    if (!options.drawStage) {
+      // Solo luchadores (fondo transparente).
+    } else if (options.skin == 1) {
+      c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          _px(const Color(0xFF1E120C)));
+      final far = FloorLibrary.far();
+      c.drawImage(
+        far,
+        Offset(
+          ((width - far.width) / 2 - cx * 0.5).roundToDouble(),
+          (height - far.height + cy * 0.5).roundToDouble(),
+        ),
+        Paint(),
+      );
+      final near = FloorLibrary.near(halfW: _nearHalfW, top: _nearTop,
+          floor: _nearFloor, wallLeft: sim.stage.wallLeft.toDouble(), wallRight: sim.stage.wallRight.toDouble());
+      c.drawImage(near, Offset(width / 2 - _nearHalfW - cx, groundY + cy - _nearTop), Paint());
+    } else if (options.plain) {
       c.drawRect(
         Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
         _px(const Color(0xFF2A2440)),
@@ -219,6 +255,10 @@ class MatchRenderer {
         _px(const Color(0xFF5E5266)),
       );
     } else {
+      // Cielo de base: en pantallas más altas que el arte (clips
+      // verticales) la cámara alta deja ver por encima del fondo.
+      c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          _px(const Color(0xFF0B0E26)));
       // Fondo lejano con paralaje (se mueve a la mitad).
       final far = _far ??= _buildFar();
       c.drawImage(
@@ -237,10 +277,18 @@ class MatchRenderer {
         Paint(),
       );
     }
-    _platforms(c, sim.stage);
-    _superDarken(c, s);
-    for (var i = 0; i < 2; i++) {
-      _shadow(c, s, i, sim);
+    if (options.drawStage) {
+      _platforms(c, sim.stage);
+      _superDarken(c, s);
+      for (var i = 0; i < 2; i++) {
+        _shadow(c, s, i, sim);
+      }
+    }
+    if (!options.drawFighters) {
+      final pic = rec.endRecording();
+      final img = pic.toImageSync(width, height);
+      pic.dispose();
+      return img;
     }
     // El que ataca se dibuja encima.
     final order = s.fighters[0].act == Act.attack ? [1, 0] : [0, 1];
