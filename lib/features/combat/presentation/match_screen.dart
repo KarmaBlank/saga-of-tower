@@ -170,7 +170,7 @@ class _MatchScreenState extends State<MatchScreen> {
               state: s,
               roundsToWin: driver.sim.rules.roundsToWin,
               training: training != null || tutorial != null,
-              callouts: (i) => _callouts(s, i),
+              callouts: (i) => matchCallouts(s, i),
             ),
           ),
           if (s.phase == MatchPhase.countdown)
@@ -201,21 +201,6 @@ class _MatchScreenState extends State<MatchScreen> {
         ]),
       ),
     );
-  }
-
-  /// Bajo el nombre de quien pega: contador de combo y cartel COUNTER.
-  List<Widget> _callouts(MatchState s, int i) {
-    final foe = s.fighters[1 - i];
-    final sinceHit = s.frame - foe.lastHitFrame;
-    final combo = foe.combo >= 2 && sinceHit < 70 && foe.lastHitDamage > 0;
-    final sinceCounter = s.frame - foe.counterFrame;
-    return [
-      if (combo) _HitsCounter(hits: foe.combo, pop: sinceHit < 4, right: i == 1),
-      if (combo)
-        Text('${foe.comboDamage ~/ 10} de daño',
-            style: Px.detail(Px.text).copyWith(shadows: Px.outline())),
-      if (sinceCounter < 70) _CounterBanner(age: sinceCounter),
-    ];
   }
 
   Widget _overlayMenu(String title, List<MenuItem> items) => Positioned.fill(
@@ -376,6 +361,23 @@ class _MatchScreenState extends State<MatchScreen> {
 
 /// Escala la imagen de 640×360 por el mayor entero que entra (pixeles
 /// cuadrados y nítidos) y la centra.
+/// Bajo el nombre de quien pega: contador de combo y cartel COUNTER
+/// (también lo usa el video de replays).
+/// [english]: «damage» en vez de «de daño» (video de replays).
+List<Widget> matchCallouts(MatchState s, int i, {bool english = false}) {
+  final foe = s.fighters[1 - i];
+  final sinceHit = s.frame - foe.lastHitFrame;
+  final combo = foe.combo >= 2 && sinceHit < 70 && foe.lastHitDamage > 0;
+  final sinceCounter = s.frame - foe.counterFrame;
+  return [
+    if (combo) _HitsCounter(hits: foe.combo, pop: sinceHit < 4, right: i == 1),
+    if (combo)
+      Text(english ? '${foe.comboDamage ~/ 10} damage' : '${foe.comboDamage ~/ 10} de daño',
+          style: Px.detail(Px.text).copyWith(shadows: Px.outline())),
+    if (sinceCounter < 70) _CounterBanner(age: sinceCounter),
+  ];
+}
+
 class _PixelImagePainter extends CustomPainter {
   _PixelImagePainter(this.image);
   final ui.Image? image;

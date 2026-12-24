@@ -11,7 +11,10 @@ import 'match_renderer.dart';
 /// brillos: lo que avisa se queda quieto.
 class MatchHud extends StatelessWidget {
   const MatchHud({super.key, required this.state, required this.roundsToWin,
-      required this.training, this.callouts});
+      required this.training, this.callouts, this.showMeter = true});
+
+  /// Medidor de súper abajo (el video de replays lo saca).
+  final bool showMeter;
 
   final MatchState state;
   final int roundsToWin;
@@ -55,9 +58,9 @@ class MatchHud extends StatelessWidget {
           ]),
         ),
       ),
-      Positioned(left: PxSpace.md, bottom: PxSpace.md,
+      if (showMeter) Positioned(left: PxSpace.md, bottom: PxSpace.md,
           child: MeterBar(fighter: s.fighters[0], right: false)),
-      Positioned(right: PxSpace.md, bottom: PxSpace.md,
+      if (showMeter) Positioned(right: PxSpace.md, bottom: PxSpace.md,
           child: MeterBar(fighter: s.fighters[1], right: true)),
     ]);
   }
@@ -263,23 +266,27 @@ class RoundBanner extends StatelessWidget {
 
   /// Cuenta regresiva del comienzo de round.
   factory RoundBanner.countdown({required int frame, required int total,
-      required int round}) {
+      required int round, bool english = false}) {
     final left = total - frame;
     return left > 40
         ? RoundBanner(text: 'ROUND $round')
-        : const RoundBanner(text: '¡PELEA!', color: Px.gold, big: true);
+        : RoundBanner(text: english ? 'FIGHT!' : '¡PELEA!', color: Px.gold, big: true);
   }
 
   /// Fin de round.
-  factory RoundBanner.roundEnd(MatchState state) {
+  /// [english]: textos en inglés (video de replays; el juego no tiene
+  /// i18n).
+  factory RoundBanner.roundEnd(MatchState state, {bool english = false}) {
     final ko = state.fighters.any((f) => f.hp <= 0);
     final w = state.roundWinner;
     return RoundBanner(
-      text: ko ? 'K.O.' : '¡TIEMPO!',
+      text: ko ? 'K.O.' : (english ? 'TIME!' : '¡TIEMPO!'),
       color: Px.red,
       big: true,
       sub: state.phaseFrame > 30
-          ? (w == 2 ? 'EMPATE' : 'GANA EL ROUND P${w + 1}')
+          ? (english
+              ? (w == 2 ? 'DRAW' : 'P${w + 1} WINS THE ROUND')
+              : (w == 2 ? 'EMPATE' : 'GANA EL ROUND P${w + 1}'))
           : null,
     );
   }

@@ -30,6 +30,17 @@ class PlayerPalette {
     Color(0xFF99C8FF),
   );
   static const of = [p1, p2];
+
+  /// Prueba «identidad» (solo vista, rama visual/prueba): color propio
+  /// por personaje en vez de por jugador.
+  static const byCharacter = {
+    'kael': PlayerPalette(Color(0xFFE8443A), Color(0xFF8A1F28), Color(0xFFFFA090)),
+    'brisa': PlayerPalette(Color(0xFF2FD8B0), Color(0xFF137A70), Color(0xFFB0FFE8)),
+    'pompa': PlayerPalette(Color(0xFFFF7CC6), Color(0xFFA03C7C), Color(0xFFFFC8E8)),
+    'bruno': PlayerPalette(Color(0xFFF0982C), Color(0xFF8C4A14), Color(0xFFFFD890)),
+    'hollin': PlayerPalette(Color(0xFF9CC43C), Color(0xFF4E6B1E), Color(0xFFDCF4A0)),
+    'acero': PlayerPalette(Color(0xFFBCD8F4), Color(0xFF5A7896), Color(0xFFFFFFFF)),
+  };
 }
 
 class RenderOptions {
@@ -40,6 +51,10 @@ class RenderOptions {
 
   /// Trayectoria de lanzamiento (entrenamiento): se ve el efecto del DI.
   bool showTrajectory = false;
+
+  /// Prueba «identidad» (rama visual/prueba): color por personaje,
+  /// contorno oscuro, marca de jugador y estela más fuerte.
+  bool identity = false;
 }
 
 /// Dibuja la partida en una imagen chica (pixel art real: 320×180, sin
@@ -48,12 +63,16 @@ class RenderOptions {
 /// cercana, sigue el punto medio de los luchadores sin pasar las paredes
 /// y sube cuando alguien vuela alto.
 class MatchRenderer {
-  MatchRenderer();
+  /// [width]×[height] = la imagen chica. Por defecto 320×180 (pantalla
+  /// del juego); los clips verticales para redes usan 135×240 (×8 =
+  /// 1080×1920).
+  MatchRenderer({this.width = 320, this.height = 180})
+      : groundY = height - 28.0;
 
-  static const int width = 320, height = 180;
+  final int width, height;
 
   /// Suelo en la pantalla con la cámara abajo del todo.
-  static const double groundY = 152;
+  final double groundY;
 
   /// Cuánto se ve detrás de cada pared.
   static const double wallMargin = 30;
@@ -397,7 +416,14 @@ class MatchRenderer {
   void _fighter(Canvas c, MatchState s, int i, Simulation sim) {
     final f = s.fighters[i];
     final ch = Roster.all[s.characters[i]];
-    final pal = PlayerPalette.of[i];
+    var pal = PlayerPalette.of[i];
+    if (options.identity) {
+      pal = PlayerPalette.byCharacter[ch.id] ?? pal;
+      // Espejo (mismo personaje): el P2 va en el tono claro.
+      if (i == 1 && s.characters[0] == s.characters[1]) {
+        pal = PlayerPalette(pal.light, pal.main, const Color(0xFFFFFFFF));
+      }
+    }
     final anim = _anim[i];
     final attacking = f.act == Act.attack;
     final facing = anim.displayFacing(f, s.fighters[1 - i]);
@@ -560,6 +586,26 @@ class MatchRenderer {
       c.drawLine(a, a + Offset(tailDir * trail * 0.8, 4 - sway), accent);
     }
 
+    if (options.identity) {
+      // Contorno oscuro de 1 px: la silueta se recorta sobre cualquier
+      // fondo (en el teléfono se lee de un vistazo).
+      const ink = Color(0xFF120A1A);
+      final o = _limb(ink, limbW + 2);
+      for (final (p0, p1) in _bones) {
+        c.drawLine(p[p0], p[p1], o);
+      }
+      c.drawLine(p[Skeleton.hip], p[Skeleton.neck], _limb(ink, look.torso * scale + 2));
+      c.drawCircle(head, look.headR * scale + 1, _px(ink));
+      c.drawCircle(p[Skeleton.handF], look.fist * scale + 1, _px(ink));
+      // Marca de jugador: triangulito del color del jugador sobre la cabeza.
+      final q = head + Offset(0, -look.headR * scale - 7);
+      final tri = Path()
+        ..moveTo(q.dx - 3, q.dy - 2)
+        ..lineTo(q.dx + 3, q.dy - 2)
+        ..lineTo(q.dx, q.dy + 1)
+        ..close();
+      c.drawPath(tri, _px(PlayerPalette.of[i].main));
+    }
     // Extremidades de atrás, cuerpo, extremidades de adelante.
     c.drawLine(p[Skeleton.shoulder], p[Skeleton.elbowB], back);
     c.drawLine(p[Skeleton.elbowB], p[Skeleton.handB], back);
@@ -649,7 +695,7 @@ class MatchRenderer {
     var cur = now;
     for (var k = 0; k < hist.length; k++) {
       final prev = hist[k];
-      final a = 0.7 - k * 0.22;
+      final a = (options.identity ? 0.95 : 0.7) - k * (options.identity ? 0.16 : 0.22);
       if (a <= 0) break;
       final path = Path()
         ..moveTo(cur.points[best.$1].dx, cur.points[best.$1].dy)

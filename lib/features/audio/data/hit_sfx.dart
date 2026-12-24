@@ -47,27 +47,63 @@ class HitSfx {
   /// Llamar una vez por cuadro dibujado.
   void watch(MatchState s) {
     if (_engine == null) return;
+    detect(s, _seenHit, _seenParry, (k) => _fire(switch (k.kind) {
+          SfxKind.parry => _parry,
+          SfxKind.block => _block,
+          SfxKind.counter => _counter,
+          SfxKind.combo =>
+            _combo[k.weight].isEmpty ? null : _combo[k.weight][k.level],
+          SfxKind.hit => k.weight == 2 ? _heavy : (k.weight == 1 ? _medium : _light),
+        }));
+  }
+
+  /// Qué suena en este cuadro (solo vista). [seenHit] y [seenParry] (dos
+  /// por jugador, empiezan en -1000) recuerdan lo ya sonado. Lo usan el
+  /// juego y el video de replays (docs/specs/replays.md §8).
+  static void detect(MatchState s, List<int> seenHit, List<int> seenParry,
+      void Function(SfxKey) fire) {
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
-      if (f.parryFrame != _seenParry[i] && s.frame - f.parryFrame < 4) {
-        _seenParry[i] = f.parryFrame;
-        _fire(_parry);
+      if (f.parryFrame != seenParry[i] && s.frame - f.parryFrame < 4) {
+        seenParry[i] = f.parryFrame;
+        fire(const SfxKey(SfxKind.parry));
       }
-      if (f.lastHitFrame != _seenHit[i] && s.frame - f.lastHitFrame < 4) {
-        _seenHit[i] = f.lastHitFrame;
+      if (f.lastHitFrame != seenHit[i] && s.frame - f.lastHitFrame < 4) {
+        seenHit[i] = f.lastHitFrame;
         final d = f.lastHitDamage;
         final w = d >= 120 ? 2 : (d >= 60 ? 1 : 0);
         if (d == 0) {
-          _fire(_block);
+          fire(const SfxKey(SfxKind.block));
         } else if (f.counterFrame == f.lastHitFrame) {
-          _fire(_counter);
-        } else if (f.combo >= 2 && _combo[w].isNotEmpty) {
-          _fire(_combo[w][(f.combo - 2).clamp(0, comboLevels - 1)]);
+          fire(const SfxKey(SfxKind.counter));
+        } else if (f.combo >= 2) {
+          fire(SfxKey(SfxKind.combo,
+              weight: w, level: (f.combo - 2).clamp(0, comboLevels - 1)));
         } else {
-          _fire(w == 2 ? _heavy : (w == 1 ? _medium : _light));
+          fire(SfxKey(SfxKind.hit, weight: w));
         }
       }
     }
+  }
+
+  /// Muestras (-1..1, mono, [AudioEngine.rate] Hz) de un sonido, sin
+  /// motor: para mezclar fuera de línea.
+  static Float32List samples(SfxKey k) => _pcm(switch (k.kind) {
+        SfxKind.parry => _chime(),
+        SfxKind.block => _tink(1300, 0.06),
+        SfxKind.counter => _wav(_counterClang(), 0.85),
+        SfxKind.combo => _wav(_comboHit(k.weight / 2, k.level), 0.85),
+        SfxKind.hit => _hit(k.weight / 2),
+      });
+
+  static Float32List _pcm(Uint8List wav) {
+    final bd = ByteData.sublistView(wav);
+    final n = (wav.length - 44) ~/ 2;
+    final s = Float32List(n);
+    for (var i = 0; i < n; i++) {
+      s[i] = bd.getInt16(44 + i * 2, Endian.little) / 32768;
+    }
+    return s;
   }
 
   void _fire(int? id) {
@@ -76,15 +112,7 @@ class HitSfx {
   }
 
   /// Pasa el WAV (PCM 16 bits, cabecera de 44 bytes) al motor.
-  int _load(Uint8List wav) {
-    final bd = ByteData.sublistView(wav);
-    final n = (wav.length - 44) ~/ 2;
-    final s = Float32List(n);
-    for (var i = 0; i < n; i++) {
-      s[i] = bd.getInt16(44 + i * 2, Endian.little) / 32768;
-    }
-    return _engine!.register(s);
-  }
+  int _load(Uint8List wav) => _engine!.register(_pcm(wav));
 
   // ---------------------------------------------------------------- síntesis
 
@@ -219,4 +247,21 @@ class HitSfx {
     }
     return data.buffer.asUint8List();
   }
+}
+
+enum SfxKind { hit, combo, counter, block, parry }
+
+/// Un sonido de golpe: tipo, peso (0 flojo, 1 mediano, 2 fuerte) y nivel
+/// de combo.
+class SfxKey {
+  const SfxKey(this.kind, {this.weight = 0, this.level = 0});
+  final SfxKind kind;
+  final int weight, level;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SfxKey && other.kind == kind && other.weight == weight && other.level == level;
+
+  @override
+  int get hashCode => Object.hash(kind, weight, level);
 }
