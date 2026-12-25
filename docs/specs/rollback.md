@@ -51,8 +51,17 @@ Tiempo), solo para armar la conexión. STUN de Google; sin TURN todavía
 ## 7. Lobby
 
 Crear sala (código de 5 letras) o unirse. Cada lado manda su personaje
-(`H|i`); el host elige el retardo y empieza (`S|n|p1|p2|retardo|física`). La física de combo es la del anfitrión
-(docs/specs/combate.md §12); si no viene (anfitrión de antes), 0.
+(`H|i`); el host elige el retardo y empieza (`S|n|p1|p2|retardo|física`). El saludo es `H|personaje|física`.
+
+**Física y versiones distintas**: la física de combo la elige el
+anfitrión (docs/specs/combate.md §12): la nueva solo si el saludo del
+rival dice que también la tiene; si no (versión anterior, saludo sin
+física), la de antes (0), y el lobby lo avisa. Si el anfitrión es de
+una versión anterior, su `S` no trae física y el otro usa 0. Con la
+física 0 esta versión simula igual que la 0.4.17 (todos los cambios de
+la simulación dependen de la física; comprobado reproduciendo partidas
+grabadas con la 0.4.17, `tool/compat_test.dart`), así que no se
+desincronizan.
 Revancha: vuelve al lobby y el host empieza otra.
 
 ## Pendiente

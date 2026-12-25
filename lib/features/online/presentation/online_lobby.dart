@@ -19,6 +19,20 @@ enum _Phase { menu, hosting, joining, connected }
 
 /// Lobby en línea (docs/specs/rollback.md §7): crear sala con código o
 /// unirse, elegir personaje y empezar. El host decide el retardo.
+/// Física de una partida en línea, la elige el anfitrión con lo que el
+/// rival dijo en su saludo: la nueva solo si el rival también la tiene;
+/// si no (versión anterior), la de antes, con la que las dos versiones
+/// simulan igual y no se desincronizan (docs/specs/rollback.md).
+int matchPhysics(int rivalPhysics) =>
+    rivalPhysics == ComboPhysics.standard ? ComboPhysics.standard : 0;
+
+/// La física que dice tener un saludo `H|personaje|física` (0 si no la
+/// trae: versión anterior).
+int helloPhysics(String hello) {
+  final p = hello.split('|');
+  return p.length > 2 ? int.tryParse(p[2]) ?? 0 : 0;
+}
+
 class OnlineLobbyScreen extends StatefulWidget {
   const OnlineLobbyScreen({super.key});
 
@@ -40,6 +54,10 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
   String? _roomCode;
   int _char = 0;
   int? _rivalChar;
+
+  /// Física que dice tener el rival en su saludo (`H|personaje|física`);
+  /// una versión anterior no la manda: 0.
+  int _rivalPhysics = 0;
   int _delay = 2;
   int _gen = 0;
   int _ticks = 0;
@@ -104,10 +122,11 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
       _phase = _Phase.menu;
       _roomCode = null;
       _rivalChar = null;
+      _rivalPhysics = 0;
     });
   }
 
-  void _sendHello() => _lobby?.sendReliable('H|$_char');
+  void _sendHello() => _lobby?.sendReliable('H|$_char|${ComboPhysics.standard}');
 
   /// [physics]: la del anfitrión (un anfitrión de antes no la manda: 0).
   void _startMatch(int gen, int hostChar, int clientChar, int delay,
@@ -138,8 +157,9 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
     final rival = _rivalChar;
     if (!_isHost || rival == null) return;
     _gen++;
-    _lobby?.sendReliable('S|$_gen|$_char|$rival|$_delay|${ComboPhysics.standard}');
-    _startMatch(_gen, _char, rival, _delay);
+    final physics = matchPhysics(_rivalPhysics);
+    _lobby?.sendReliable('S|$_gen|$_char|$rival|$_delay|$physics');
+    _startMatch(_gen, _char, rival, _delay, physics);
   }
 
   void _leave() {
@@ -155,7 +175,10 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
       for (final m in lobby.drain()) {
         final p = m.split('|');
         if (p[0] == 'H' && p.length > 1) {
-          setState(() => _rivalChar = int.tryParse(p[1])?.clamp(0, Roster.all.length - 1));
+          setState(() {
+            _rivalChar = int.tryParse(p[1])?.clamp(0, Roster.all.length - 1);
+            _rivalPhysics = helloPhysics(m);
+          });
         } else if (p[0] == 'S' && p.length > 4 && !_isHost) {
           final gen = int.parse(p[1]);
           _gen = gen;
@@ -231,7 +254,8 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
       _Phase.connected => _isHost
           ? (_rivalChar == null
               ? 'Rival conectado. Esperando su elección…'
-              : 'Rival: ${Roster.all[_rivalChar!].name}. ¡Empieza cuando quieras!')
+              : 'Rival: ${Roster.all[_rivalChar!].name}. ¡Empieza cuando quieras!'
+                  '${matchPhysics(_rivalPhysics) == 0 ? ' (tiene otra versión: se juega con la física de antes)' : ''}')
           : 'Conectado. Esperando a que el host empiece…'
               '${_rivalChar == null ? '' : ' (Host: ${Roster.all[_rivalChar!].name})'}',
     };
