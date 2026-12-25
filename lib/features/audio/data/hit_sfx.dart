@@ -19,6 +19,7 @@ class HitSfx {
       _parry = _load(_chime());
       _counter = _load(_wav(_counterClang(), 0.85));
       _ko = _load(_wav(_koBoom(), 0.9));
+      _wall = _load(_wav(_wallSlam(), 0.85));
       for (var w = 0; w < 3; w++) {
         _combo[w] = [
           for (var lvl = 0; lvl < comboLevels; lvl++)
@@ -33,7 +34,8 @@ class HitSfx {
   static final HitSfx instance = HitSfx._();
 
   AudioEngine? _engine;
-  int? _light, _medium, _heavy, _block, _parry, _counter, _ko;
+  int? _light, _medium, _heavy, _block, _parry, _counter, _ko, _wall;
+  final List<int> _seenWall = [-1000, -1000];
 
   /// El mismo golpe con una variante por nivel de combo: sube apenas de
   /// tono y suma un segundo chasquido corto («ta-tak»). Nada de notas
@@ -48,11 +50,12 @@ class HitSfx {
   /// Llamar una vez por cuadro dibujado.
   void watch(MatchState s) {
     if (_engine == null) return;
-    detect(s, _seenHit, _seenParry, (k) => _fire(switch (k.kind) {
+    detect(s, _seenHit, _seenParry, seenWall: _seenWall, (k) => _fire(switch (k.kind) {
           SfxKind.parry => _parry,
           SfxKind.block => _block,
           SfxKind.counter => _counter,
           SfxKind.ko => _ko,
+          SfxKind.wall => _wall,
           SfxKind.combo =>
             _combo[k.weight].isEmpty ? null : _combo[k.weight][k.level],
           SfxKind.hit => k.weight == 2 ? _heavy : (k.weight == 1 ? _medium : _light),
@@ -62,10 +65,17 @@ class HitSfx {
   /// Qué suena en este cuadro (solo vista). [seenHit] y [seenParry] (dos
   /// por jugador, empiezan en -1000) recuerdan lo ya sonado. Lo usan el
   /// juego y el video de replays (docs/specs/replays.md §8).
+  /// [seenWall]: si se pasa, también suena el rebote contra la pared.
   static void detect(MatchState s, List<int> seenHit, List<int> seenParry,
-      void Function(SfxKey) fire) {
+      void Function(SfxKey) fire, {List<int>? seenWall}) {
     for (var i = 0; i < 2; i++) {
       final f = s.fighters[i];
+      // Rebote del lanzado contra la pared (no el tech en pared).
+      if (seenWall != null && f.wallFrame != seenWall[i] &&
+          s.frame - f.wallFrame < 4 && f.techFrame != f.wallFrame) {
+        seenWall[i] = f.wallFrame;
+        fire(const SfxKey(SfxKind.wall));
+      }
       if (f.parryFrame != seenParry[i] && s.frame - f.parryFrame < 4) {
         seenParry[i] = f.parryFrame;
         fire(const SfxKey(SfxKind.parry));
@@ -97,6 +107,7 @@ class HitSfx {
         SfxKind.block => _tink(1300, 0.06),
         SfxKind.counter => _wav(_counterClang(), 0.85),
         SfxKind.ko => _wav(_koBoom(), 0.9),
+        SfxKind.wall => _wav(_wallSlam(), 0.85),
         SfxKind.combo => _wav(_comboHit(k.weight / 2, k.level), 0.85),
         SfxKind.hit => _hit(k.weight / 2),
       });
@@ -203,6 +214,26 @@ class HitSfx {
     return out;
   }
 
+  /// Rebote contra la pared: golpe sordo grave y piedra que cruje.
+  static Float64List _wallSlam() {
+    final hit = _hitRaw(0.9, pitch: 0.6, seed: 31);
+    final len = (_rate * 0.6).round();
+    final out = Float64List(len);
+    final rnd = math.Random(41);
+    var lp = 0.0;
+    for (var n = 0; n < len; n++) {
+      final t = n / _rate;
+      final white = rnd.nextDouble() * 2 - 1;
+      lp += (white - lp) * 0.25;
+      // Crujido: ráfagas de ruido que se apagan.
+      final crackle = lp * math.exp(-t * 9) * (rnd.nextDouble() < 0.3 ? 1.6 : 0.4);
+      var v = crackle * 0.8;
+      if (n < hit.length) v += hit[n] * 1.2;
+      out[n] = _soft(v * 1.2) * (1 - n / len);
+    }
+    return out;
+  }
+
   /// Counter: golpe pesado + campanazo metálico grave y largo.
   static Float64List _counterClang() {
     final hit = _hitRaw(1);
@@ -281,7 +312,7 @@ class HitSfx {
   }
 }
 
-enum SfxKind { hit, combo, counter, block, parry, ko }
+enum SfxKind { hit, combo, counter, block, parry, ko, wall }
 
 /// Un sonido de golpe: tipo, peso (0 flojo, 1 mediano, 2 fuerte) y nivel
 /// de combo.

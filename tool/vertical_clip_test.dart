@@ -92,7 +92,7 @@ void main() {
     // Golpes: suenan en el cuadro que se VE (en la cámara del K.O., cuando
     // se ve el impacto), como en el juego.
     final hitSfx = <(int, SfxKey)>[];
-    final seenHit = [-1000, -1000], seenParry = [-1000, -1000];
+    final seenHit = [-1000, -1000], seenParry = [-1000, -1000], seenWall = [-1000, -1000];
     var n = -1;
     var focus = Offset.zero;
     final audio = await video.run(audio: false, (live, sim, visible) async {
@@ -113,7 +113,7 @@ void main() {
       final img = r.render(floor?.state ?? shot.state, sim, floor: floor);
       // OLD: como sonaba antes (en el cuadro simulado, no en el que se ve).
       HitSfx.detect(const bool.fromEnvironment('OLD') ? live : shot.state,
-          seenHit, seenParry, (k) {
+          seenHit, seenParry, seenWall: seenWall, (k) {
         if (visible) {
           hitSfx.add((n + 1, k));
           // ignore: avoid_print
