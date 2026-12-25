@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saga_of_tower/features/audio/data/floor_sfx.dart';
+import 'package:saga_of_tower/features/combat/domain/fighter_state.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
 import 'package:saga_of_tower/features/combat/domain/simulation.dart';
 import 'package:saga_of_tower/features/combat/presentation/floor_break.dart';
 import 'package:saga_of_tower/features/combat/presentation/ko_cinematic.dart';
 import 'package:saga_of_tower/features/combat/presentation/match_renderer.dart';
+
 
 /// Una partida simulada con la vista de la torre mirando cada cuadro,
 /// como la pantalla (cámara del K.O. primero, la torre después).
@@ -63,7 +65,10 @@ void main() {
     final fall = modes.indexOf(FloorMode.fall);
     final land = modes.indexOf(FloorMode.land);
     final done = modes.lastIndexOf(FloorMode.land);
-    expect(crack, greaterThan(KoCinematic.length - 5), reason: 'después de la cámara lenta');
+    // Se rompe cuando el que pierde está en el piso y terminó la cámara
+    // del K.O. (aquí no sale volando: el K.O. es forzado y ya está en el
+    // piso).
+    expect(crack, inInclusiveRange(KoCinematic.length - 2, KoCinematic.length + 1));
     expect(fall, greaterThan(crack));
     expect(land, greaterThan(fall));
     // 2 s como máximo desde la grieta hasta el aterrizaje.
@@ -75,12 +80,21 @@ void main() {
     expect(r.shots.last.mode, FloorMode.none);
     expect(r.shots.last.skin, 1, reason: 'el round 2 es en la biblioteca');
     expect(r.events.map((e) => e.$2),
-        containsAllInOrder([FloorSfx.crack, FloorSfx.crash, FloorSfx.fall, FloorSfx.land]));
-    // En la caída, el que pierde da vueltas y el ganador cae parado.
-    final mid = r.shots[fall + 30].state!;
-    expect(mid.fighters[1].tumble, isTrue);
-    expect(mid.fighters[0].tumble, isFalse);
-    expect(mid.fighters[1].y, lessThan(mid.fighters[0].y), reason: 'el que pierde cae primero');
+        [FloorSfx.crash, FloorSfx.fall, FloorSfx.land],
+        reason: 'un solo impacto: sin grieta aparte');
+    // En la caída, el que pierde cae tirado girando y el ganador parado.
+    final mid = r.shots[fall + 30];
+    expect(mid.spinners, [1]);
+    expect(mid.state!.fighters[1].act, Act.ko);
+    expect(mid.state!.fighters[0].act, Act.air);
+    expect(mid.state!.fighters[1].y, lessThan(mid.state!.fighters[0].y),
+        reason: 'el que pierde cae primero');
+    // Si aterrizan antes de la cuenta, esperan en los lugares de salida.
+    final waiting = r.shots[land + 5];
+    expect(waiting.mode, FloorMode.land);
+    expect(waiting.state!.fighters[0].x, -80 * 1000);
+    expect(waiting.state!.fighters[1].x, 80 * 1000);
+    expect(waiting.state!.fighters[1].act, Act.ko);
   });
 
   test('pisos alternados: azotea, biblioteca, azotea', () {
@@ -125,8 +139,8 @@ void main() {
     final r = _Rig()..toFight();
     r.knockOut([0, 1]);
     r.step(n: 200);
-    final fall = r.shots.firstWhere((f) => f.mode == FloorMode.fall && f.fallP > 0.3).state!;
-    expect(fall.fighters[0].tumble && fall.fighters[1].tumble, isTrue);
+    final fall = r.shots.firstWhere((f) => f.mode == FloorMode.fall && f.fallP > 0.3);
+    expect(fall.spinners, [0, 1]);
   });
 
   test('en línea: no rompe el piso con un K.O. sin confirmar', () {

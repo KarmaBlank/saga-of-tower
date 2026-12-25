@@ -189,7 +189,9 @@ class _MatchScreenState extends State<MatchScreen> {
       _image = renderer.render(floor?.state ?? shot.state, driver.sim, floor: floor);
       if (floor != null) FloorSfxPlayer.instance.play(floor.events);
       if (shot.zoom) _focus = _ko.focus(renderer, shot.state);
-      HitSfx.instance.watch(driver.state);
+      // Lo que se ve es lo que suena: en la cámara del K.O. el golpe suena
+      // cuando se ve el impacto, no cuando la simulación pasó por él.
+      HitSfx.instance.watch(shot.state);
     }
     _fpsFrames++;
     if (_fpsClock.elapsedMilliseconds >= 1000) {

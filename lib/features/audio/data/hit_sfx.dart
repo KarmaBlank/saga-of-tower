@@ -18,6 +18,7 @@ class HitSfx {
       _block = _load(_tink(1300, 0.06));
       _parry = _load(_chime());
       _counter = _load(_wav(_counterClang(), 0.85));
+      _ko = _load(_wav(_koBoom(), 0.9));
       for (var w = 0; w < 3; w++) {
         _combo[w] = [
           for (var lvl = 0; lvl < comboLevels; lvl++)
@@ -32,7 +33,7 @@ class HitSfx {
   static final HitSfx instance = HitSfx._();
 
   AudioEngine? _engine;
-  int? _light, _medium, _heavy, _block, _parry, _counter;
+  int? _light, _medium, _heavy, _block, _parry, _counter, _ko;
 
   /// El mismo golpe con una variante por nivel de combo: sube apenas de
   /// tono y suma un segundo chasquido corto («ta-tak»). Nada de notas
@@ -51,6 +52,7 @@ class HitSfx {
           SfxKind.parry => _parry,
           SfxKind.block => _block,
           SfxKind.counter => _counter,
+          SfxKind.ko => _ko,
           SfxKind.combo =>
             _combo[k.weight].isEmpty ? null : _combo[k.weight][k.level],
           SfxKind.hit => k.weight == 2 ? _heavy : (k.weight == 1 ? _medium : _light),
@@ -74,6 +76,8 @@ class HitSfx {
         final w = d >= 120 ? 2 : (d >= 60 ? 1 : 0);
         if (d == 0) {
           fire(const SfxKey(SfxKind.block));
+        } else if (f.hp <= 0) {
+          fire(const SfxKey(SfxKind.ko));
         } else if (f.counterFrame == f.lastHitFrame) {
           fire(const SfxKey(SfxKind.counter));
         } else if (f.combo >= 2) {
@@ -92,6 +96,7 @@ class HitSfx {
         SfxKind.parry => _chime(),
         SfxKind.block => _tink(1300, 0.06),
         SfxKind.counter => _wav(_counterClang(), 0.85),
+        SfxKind.ko => _wav(_koBoom(), 0.9),
         SfxKind.combo => _wav(_comboHit(k.weight / 2, k.level), 0.85),
         SfxKind.hit => _hit(k.weight / 2),
       });
@@ -167,6 +172,33 @@ class HitSfx {
     for (var n = 0; n < out.length; n++) {
       final v = (n < a.length ? a[n] : 0.0) + (n < b.length ? b[n] : 0.0);
       out[n] = _soft(v * 1.1);
+    }
+    return out;
+  }
+
+  /// Golpe del K.O.: el golpe fuerte más un estampido grave que baja de
+  /// tono y una cola de retumbe de 1,8 s: suena en el cuadro del impacto
+  /// y cubre la cámara lenta (nunca queda en silencio).
+  static Float64List _koBoom() {
+    final hit = _hitRaw(1.0, pitch: 0.85, seed: 11);
+    final len = (_rate * 1.8).round();
+    final out = Float64List(len);
+    final rnd = math.Random(23);
+    var lp = 0.0, lp2 = 0.0, phase = 0.0;
+    for (var n = 0; n < len; n++) {
+      final t = n / _rate;
+      // Estampido: seno de 75 a 34 Hz con caída larga.
+      final f = 34 + 41 * math.exp(-t * 3.5);
+      phase += 2 * math.pi * f / _rate;
+      final boom = math.sin(phase) * math.exp(-t * 2.2) * 1.1;
+      // Retumbe: ruido muy oscuro que crece un poco y se va.
+      final white = rnd.nextDouble() * 2 - 1;
+      lp += (white - lp) * 0.04;
+      lp2 += (lp - lp2) * 0.08;
+      final rumble = lp2 * 6 * math.min(1.0, t * 8) * math.exp(-t * 1.6);
+      var v = boom + rumble;
+      if (n < hit.length) v += hit[n] * 1.1;
+      out[n] = _soft(v * 1.3) * (1 - math.pow(n / len, 3));
     }
     return out;
   }
@@ -249,7 +281,7 @@ class HitSfx {
   }
 }
 
-enum SfxKind { hit, combo, counter, block, parry }
+enum SfxKind { hit, combo, counter, block, parry, ko }
 
 /// Un sonido de golpe: tipo, peso (0 flojo, 1 mediano, 2 fuerte) y nivel
 /// de combo.

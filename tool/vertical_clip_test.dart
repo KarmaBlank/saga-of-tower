@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saga_of_tower/app/ui/pixel_ui.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
 import 'package:saga_of_tower/features/audio/data/floor_sfx.dart';
+import 'package:saga_of_tower/features/audio/data/hit_sfx.dart';
 import 'package:saga_of_tower/features/combat/presentation/floor_break.dart';
 import 'package:saga_of_tower/features/combat/presentation/ko_cinematic.dart';
 import 'package:saga_of_tower/features/combat/presentation/match_hud.dart';
@@ -88,9 +89,13 @@ void main() {
     final ko = KoCinematic(legacy: const bool.fromEnvironment('OLD'));
     final tower = FloorBreak();
     final floorSfx = <(int, FloorSfx)>[];
+    // Golpes: suenan en el cuadro que se VE (en la cámara del K.O., cuando
+    // se ve el impacto), como en el juego.
+    final hitSfx = <(int, SfxKey)>[];
+    final seenHit = [-1000, -1000], seenParry = [-1000, -1000];
     var n = -1;
     var focus = Offset.zero;
-    final audio = await video.run((live, sim, visible) async {
+    final audio = await video.run(audio: false, (live, sim, visible) async {
       // Física de combo de prueba desde un cuadro (docs/specs/combate.md).
       const phys = int.fromEnvironment('PHYS');
       if (phys != 0 && live.frame >= const int.fromEnvironment('PHYS_FROM')) {
@@ -106,6 +111,25 @@ void main() {
         ..sub = shot.sub
         ..options.motion = !const bool.fromEnvironment('OLD');
       final img = r.render(floor?.state ?? shot.state, sim, floor: floor);
+      // OLD: como sonaba antes (en el cuadro simulado, no en el que se ve).
+      HitSfx.detect(const bool.fromEnvironment('OLD') ? live : shot.state,
+          seenHit, seenParry, (k) {
+        if (visible) {
+          hitSfx.add((n + 1, k));
+          // ignore: avoid_print
+          print('SFX ${k.kind.name} en el cuadro ${n + 1}');
+        }
+      });
+      if (visible && shot.flash == 2) {
+        // ignore: avoid_print
+        print('IMPACTO K.O. en el cuadro ${n + 1}');
+      }
+      if (visible) {
+        for (final e in floor?.events ?? const <FloorSfx>[]) {
+          // ignore: avoid_print
+          print('TORRE ${e.name} en el cuadro ${n + 1}');
+        }
+      }
       if (visible && floor != null) {
         for (final e in floor.events) {
           floorSfx.add((n + 1, e));
@@ -147,18 +171,20 @@ void main() {
         await proc.stdin.close();
         if (await done != 0) throw StateError('ffmpeg');
         // Sonidos de la torre, en su cuadro.
-        var pcm = audio;
-        if (floorSfx.isNotEmpty) {
-          final mix = Int16List.fromList(audio);
-          for (final (frame, e) in floorSfx) {
-            final at = frame * ReplayVideo.rate ~/ 60;
-            final smp = FloorSfxPlayer.samples(e);
-            for (var k = 0; k < smp.length && at + k < mix.length; k++) {
-              mix[at + k] = (mix[at + k] + smp[k] * 26000).round().clamp(-32768, 32767);
-            }
+        final mix = Int16List.fromList(audio);
+        void add(int frame, Float32List smp, double gain) {
+          final at = frame * ReplayVideo.rate ~/ 60;
+          for (var k = 0; k < smp.length && at + k < mix.length; k++) {
+            mix[at + k] = (mix[at + k] + smp[k] * gain).round().clamp(-32768, 32767);
           }
-          pcm = mix;
         }
+        for (final (frame, k) in hitSfx) {
+          add(frame, HitSfx.samples(k), 32767);
+        }
+        for (final (frame, e) in floorSfx) {
+          add(frame, FloorSfxPlayer.samples(e), 26000);
+        }
+        var pcm = mix;
         // Cámara lenta: cada cuadro de audio seguido de silencio.
         if (slow > 1) {
           final b = BytesBuilder();

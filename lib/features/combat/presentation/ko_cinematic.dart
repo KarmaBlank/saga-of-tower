@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
@@ -34,21 +35,44 @@ class KoCinematic {
   int _loser = 0;
   Offset _focus = Offset.zero;
 
-  /// Plan: (desde, hasta, ticks por cuadro), relativo al K.O.
-  // La pausa del golpe del K.O. dura 24 cuadros (Simulation): del +6 al
-  // +17 el cuerpo ya está todo comprimido y no cambia, así que se salta;
-  // del +18 se ve el final de la pausa y la salida volando a ×½.
-  static const _newPlan = [(-12, -5, 2), (-4, 5, 4), (18, 40, 2)];
+  /// Plan: tramos (desde, hasta, velocidad en cuadros por tick),
+  /// relativos al K.O.; la posición avanza continua.
+  // Sin rebobinar: el golpe llega a velocidad normal (sonido, pausa y
+  // sacudida en el mismo cuadro) y la pausa del K.O. (24 cuadros en la
+  // Simulation) se ve entera a velocidad normal: el cuerpo se comprime.
+  // Al salir volando (+24), ×⅓ ocho cuadros; después la vista acelera
+  // (×1,6 y ×2,7) hasta alcanzar el presente en el +64: sin salto.
+  static const _newPlan = [
+    (0.0, 24.0, 1.0),
+    (24.0, 32.0, 1 / 3),
+    (32.0, 48.0, 1.6),
+    (48.0, 64.0, 8 / 3),
+  ];
 
-  /// La de antes (la cámara lenta caía dentro de la pausa): solo para los
-  /// videos de antes y después.
-  static const _oldPlan = [(-12, -5, 2), (-4, 12, 4), (13, 24, 2)];
+  /// La de antes (rebobinaba 12 cuadros, la cámara lenta caía dentro de
+  /// la pausa y al final saltaba al presente): solo para los videos de
+  /// antes y después.
+  static const _oldPlan = [
+    (-12.0, -4.0, 1 / 2),
+    (-4.0, 13.0, 1 / 4),
+    (13.0, 25.0, 1 / 2),
+  ];
 
-  KoCinematic({bool legacy = false}) : _plan = legacy ? _oldPlan : _newPlan;
-  final List<(int, int, int)> _plan;
-  static final int length = [
-    for (final (a, b, k) in _newPlan) (b - a + 1) * k,
-  ].reduce((x, y) => x + y);
+  KoCinematic({bool legacy = false})
+      : _plan = legacy ? _oldPlan : _newPlan,
+        _legacy = legacy;
+  final List<(double, double, double)> _plan;
+  final bool _legacy;
+
+  /// Posición (cuadros desde el K.O.) que se está mostrando.
+  double _pos = 0;
+
+  static int _ticks(List<(double, double, double)> plan) => [
+        for (final (a, b, v) in plan) ((b - a) / v).round(),
+      ].reduce((x, y) => x + y);
+
+  /// Ticks de la cámara del K.O.
+  static final int length = _ticks(_newPlan);
 
   bool get active => _ko != null;
 
@@ -78,7 +102,7 @@ class KoCinematic {
     final ko = _ko;
     if (ko == null) {
       final k = koFrame(live);
-      if (k != null && k != _shown && k <= confirmed && _at(k - 12) != null) {
+      if (k != null && k != _shown && k <= confirmed && _at(k + _plan.first.$1.round()) != null) {
         _ko = k;
         _shown = k;
         _t = 0;
@@ -93,20 +117,28 @@ class KoCinematic {
       _ko = null;
       return KoShot(live);
     }
-    var t = _t;
-    for (final (a, b, k) in _plan) {
-      final n = (b - a + 1) * k;
-      if (t < n) {
-        final d = a + t ~/ k;
-        final s = _at(ko + d);
+    if (_t == 0) _pos = _plan.first.$1;
+    // Tramo en que cae la posición.
+    var seg = -1;
+    for (var j = 0; j < _plan.length; j++) {
+      if (_pos < _plan[j].$2 - 1e-6) {
+        seg = j;
+        break;
+      }
+    }
+    if (seg >= 0) {
+      final (a, b, v) = _plan[seg];
+      final base = _pos.floor();
+      final s = _at(ko + base);
+      if (s != null) {
+        final t = _t;
         _t++;
-        if (s == null) break;
         // Entre dos cuadros guardados, las posiciones se interpolan: en la
-        // cámara lenta los cuerpos siguen moviéndose, no saltan cada k.
-        final sub = (t % k) / k;
-        final nx = _at(ko + d + 1);
+        // cámara lenta los cuerpos siguen moviéndose, no saltan.
+        final sub = _pos - base;
+        final nx = _at(ko + base + 1);
         var shown = s;
-        if (sub > 0 && nx != null) {
+        if (sub > 1e-6 && nx != null) {
           shown = _mix..copyFrom(s);
           for (var i = 0; i < 2; i++) {
             final f = shown.fighters[i], g = nx.fighters[i];
@@ -114,14 +146,30 @@ class KoCinematic {
             f.y += ((g.y - f.y) * sub).round();
           }
         }
+        // Acercamiento: antes, de golpe desde el −4. Ahora entra suave en
+        // la cámara lenta y sale mientras la vista acelera.
+        double zoomK;
+        if (_legacy) {
+          zoomK = base >= -4 ? 1.0 : 0.0;
+        } else if (_pos < 24) {
+          zoomK = 0;
+        } else {
+          zoomK = [1.0, (_pos - 24) / 3, (64 - _pos) / 24]
+              .reduce(math.min)
+              .clamp(0.0, 1.0);
+        }
+        _pos += v;
         return KoShot(shown,
-            zoom: d >= -4,
-            flash: d == 0 || d == 1 ? 2 : (d == 2 ? 1 : 0),
+            zoomK: zoomK,
+            // Negativo: antes 2 cuadros más un blanco (tapaban el
+            // contacto); ahora un solo tick, en el impacto.
+            flash: _legacy
+                ? (base == 0 || base == 1 ? 2 : (base == 2 ? 1 : 0))
+                : (t == 0 ? 2 : 0),
             replay: true,
-            timeScale: 1 / k,
+            timeScale: v,
             sub: sub);
       }
-      t -= n;
     }
     _ko = null;
     return KoShot(live);
@@ -141,7 +189,8 @@ class KoCinematic {
       Offset focus) {
     var src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
     if (shot.zoom) {
-      final cw = img.width / 1.5, chh = img.height / 1.5;
+      final z = 1 + 0.5 * shot.zoomK;
+      final cw = (img.width / z).roundToDouble(), chh = (img.height / z).roundToDouble();
       final l = (focus.dx - cw / 2).clamp(0.0, img.width - cw).roundToDouble();
       final t = (focus.dy - chh / 2).clamp(0.0, img.height - chh).roundToDouble();
       src = Rect.fromLTWH(l, t, cw, chh);
@@ -166,7 +215,7 @@ class KoCinematic {
 /// Lo que la vista muestra en un tick.
 class KoShot {
   const KoShot(this.state,
-      {this.zoom = false,
+      {this.zoomK = 0,
       this.flash = 0,
       this.replay = false,
       this.timeScale = 1,
@@ -177,7 +226,9 @@ class KoShot {
   /// renderizador anime entre cuadros.
   final double timeScale, sub;
   final MatchState state;
-  final bool zoom;
+  /// Acercamiento de 0 (nada) a 1 (×1,5).
+  final double zoomK;
+  bool get zoom => zoomK > 0;
 
   /// 0 nada, 1 destello blanco, 2 negativo.
   final int flash;

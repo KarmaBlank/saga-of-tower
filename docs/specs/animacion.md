@@ -226,26 +226,27 @@ tiempo, la cámara se reubica sin suavizado.
 
 ### 5.1 Impacto del K.O.
 
-Cuando la vida de alguien llega a 0, la vista **repite el K.O. en
-cámara lenta** con cuadros que guardó (la simulación sigue a 60 Hz por
+Cuando la vida de alguien llega a 0, la vista muestra el K.O. con
+cuadros que guardó, **sin rebobinar** (la simulación sigue a 60 Hz por
 detrás, en el fin de round de 150 cuadros):
 
 | Tramo (cuadros respecto del K.O.) | Velocidad |
 |---|---|
-| −12 a −5 | ×½ |
-| −4 a +5 | ×¼, con acercamiento ×1,5 sobre el que cae |
-| +6 a +17 | se salta (la pausa del golpe: el cuerpo ya está comprimido y quieto) |
-| +18 a +40 | ×½, con acercamiento: el final de la pausa y la salida volando |
+| 0 a +24 | ×1: el golpe llega a velocidad normal; en el mismo cuadro suenan el golpe del K.O. y su cola, empieza la pausa (24 cuadros) y la sacudida. El cuerpo se comprime a lo largo del golpe (§6). |
+| +24 a +32 | ×⅓ con acercamiento suave hasta ×1,5: sale volando, estirado |
+| +32 a +48 | ×1,6, el acercamiento se va |
+| +48 a +64 | ×2,7: la vista alcanza el presente, sin salto |
 
-La pausa del golpe del K.O. dura 24 cuadros: antes la cámara lenta
-entera caía dentro y los dos se veían quietos. En los cuadros a ×¼ y ×½
-las posiciones se **interpolan** entre los cuadros guardados y la
-animación avanza en fracciones de cuadro (§6), así nada salta cada 4.
+64 ticks en total. Las posiciones se **interpolan** entre los cuadros
+guardados y la animación avanza en fracciones de cuadro (§6): nada se
+queda quieto ni salta. Un solo tick de **negativo** en blanco y negro
+en el impacto (antes eran 2 más un blanco: tapaban el contacto). El
+cartel de K.O. entra después.
 
-En los cuadros 0 y +1 se ve un **negativo** en blanco y negro; en el +2,
-un destello blanco. Unos 102 ticks en total; después, la vista vuelve al
-presente. El cartel de K.O. entra **después** de la cámara lenta, para no
-tapar el golpe.
+**Sonido**: suena lo que se ve. Los golpes se detectan en el estado que
+se dibuja, no en el simulado: antes el golpe del K.O. sonaba cuando la
+simulación pasaba por él y la cámara lenta rebobinaba, así que el
+impacto que se veía quedaba mudo (docs/specs/audio.md).
 
 **En línea**: solo arranca cuando el cuadro del K.O. está confirmado
 (entradas definitivas de los dos), así un K.O. predicho que el rollback
@@ -266,17 +267,20 @@ Solo vista (`presentation/floor_break.dart`), en el tiempo que ya hay
 entre rounds: el round no se alarga y la simulación no cambia (los
 replays viejos se ven igual, con la torre encima).
 
-**Round por K.O.**, después de la cámara lenta del §5.1:
+**Round por K.O.**: el piso se rompe cuando el que pierde **cae al
+piso** tras salir volando (y terminó la cámara del §5.1): su golpe
+contra el piso es lo que lo rompe, un solo impacto y un solo sonido
+grande, sin espera con él acostado. Si a los 110 cuadros del fin de
+round no cayó, se rompe igual.
 
 | Tramo | Ticks | Qué pasa |
 |---|---|---|
-| Grieta | 30 | Con el cartel de K.O. (0,5 s para leerlo). Grietas gruesas (2 px, canto iluminado) que crecen desde el que cayó, hundido oscuro, poco polvo; tiembla al final. Suena la grieta. |
-| Rotura y caída | 66 | El piso se abre en un hueco que abarca a los dos; losas grandes (10-23 px) caen con ellos y algunos cascotes. Los dos caen 270 px al piso de abajo y la cámara baja con ellos. El que pierde cae primero y dando vueltas; el ganador cae parado. Suenan la rotura y el viento. |
-| Aterrizaje | 14 | En el piso de abajo, donde empieza el round siguiente; polvo en los pies y temblor corto. Suena el golpe en la madera. |
+| Grieta | 4 | En el impacto: grietas gruesas (2 px, canto iluminado) desde el que cayó, hundido oscuro, temblor. Suena la rotura. |
+| Rotura y caída | 66 | El piso se abre en un hueco que abarca a los dos; losas grandes (10-23 px) caen con ellos y algunos cascotes. Los dos caen 270 px al piso de abajo y la cámara baja con ellos. El que pierde cae primero, tirado como quedó y girando; el ganador cae parado. Suena el viento. |
+| Aterrizaje | 14 | En el piso de abajo, en los lugares de salida del round siguiente; polvo en los pies y temblor corto. Suena el golpe en la madera. Si falta para la cuenta, esperan ahí (el que perdió, tirado). |
 
-En total 110 ticks (1,8 s, menos de 2 s): con la cámara lenta (108)
-terminan antes del «¡PELEA!» del round siguiente, también en línea con
-un atraso normal. Mientras caen no hay carteles encima; el «ROUND N»
+En total 84 ticks (1,4 s, menos de 2 s): terminan antes del «¡PELEA!»
+del round siguiente, también en línea con un atraso normal. Mientras caen no hay carteles encima; el «ROUND N»
 aparece al aterrizar.
 
 **Escenarios**: dos, alternados por cada piso roto: azotea, biblioteca,
@@ -287,7 +291,7 @@ el piso se agrieta (entre los dos) pero no se rompe y el round
 siguiente sigue en el mismo escenario.
 
 **Último round**: el piso se abre solo bajo el que pierde, que se va por
-el hueco dando vueltas (10 + 30 ticks, antes de la pantalla de
+el hueco dando vueltas (4 + 30 ticks, antes de la pantalla de
 resultados); el ganador queda arriba y la cámara no baja. **Doble K.O.**:
 caen los dos dando vueltas.
 

@@ -1045,7 +1045,7 @@ class StickAnimator {
             handB: Offset(-6, 14 + math.cos(t * 0.5) * 3),
             footF: const Offset(4, 4), footB: const Offset(-4, 2));
       case Act.attack:
-        return _attackPose(f, c);
+        return _attackPose(f, c, t);
       case Act.hitstun:
         if (f.tumble && !f.grounded) return _tumblePose(f, frame);
         // Golpe flojo: el cuerpo se dobla hacia atrás desde la cadera y los
@@ -1153,9 +1153,11 @@ class StickAnimator {
   Pose _airPose(FighterState f, double t) {
     final rising = f.vy > 0;
     final k = (f.vy / 7000).clamp(-1.0, 1.0);
-    final sinceDj = f.actFrame;
+    // Desde el doble salto en cuadros reales (no el del estado: en un
+    // aéreo, actFrame es el del ataque y la voltereta empezaba de nuevo).
+    final sinceDj = t - f.doubleJumpFrame;
     var spin = 0.0;
-    if (f.doubleJumpFrame > 0 && f.jumpsLeft == 0 && sinceDj < 20) {
+    if (f.doubleJumpFrame > 0 && f.jumpsLeft == 0 && sinceDj >= 0 && sinceDj < 20) {
       spin = -_ease(sinceDj / 20) * math.pi * 2; // voltereta del doble salto
     }
     // Despegue: los primeros cuadros del salto desde el piso va estirado,
@@ -1218,12 +1220,12 @@ class StickAnimator {
     return (first, last);
   }
 
-  Pose _attackPose(FighterState f, CharacterDef c) {
+  Pose _attackPose(FighterState f, CharacterDef c, double now) {
     final slot = f.moveSlot!;
     final m = c.move(slot);
     final mp = posesOf(c, slot);
     final (first, last) = activeWindow(m);
-    final base = f.grounded ? Pose.stance : _airPose(f, 0);
+    final base = f.grounded ? Pose.stance : _airPose(f, now);
     final t = f.actFrame;
     final w = _AttackWeight.of(slot);
     // Preparación exagerada según el peso (el fuerte carga más atrás).

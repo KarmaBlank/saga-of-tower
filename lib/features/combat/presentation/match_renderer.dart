@@ -635,6 +635,11 @@ class MatchRenderer {
     }
     final scale = ch.stats.height / 52;
     anim.sub = sub;
+    // Torre: el que perdió cae tirado y dando vueltas.
+    final fl = _floor;
+    if (fl != null && fl.mode == FloorMode.fall && fl.spinners.contains(i)) {
+      pose = pose.copyWith(spin: pose.spin - fl.fallP * math.pi * 1.6);
+    }
     if (options.motion) {
       pose = _motion[i].apply(pose, f, ch, facing, _viewT, dt: timeScale);
     }
