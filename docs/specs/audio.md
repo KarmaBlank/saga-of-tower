@@ -16,6 +16,7 @@ archivos: todo se sintetiza por código al arrancar
 | Golpe dentro de un combo (golpe 2 en adelante) | **el mismo golpe** con una variante: sube medio semitono por golpe (tope de 4 semitonos) y suma un eco seco a los ~28 ms («ta-tak»). Se oye que el combo sigue sin notas agudas aparte (el «pim» anterior molestaba) |
 | Counter | golpe fuerte + campanazo metálico grave y largo |
 | Golpe del K.O. | golpe fuerte más grave, estampido que baja de 75 a 34 Hz y retumbe de 1,8 s: cubre la cámara lenta, nunca queda en silencio |
+| Rebote contra la pared (no el tech) | golpe sordo grave y piedra que cruje (0,6 s) |
 
 **Suena lo que se ve**: los golpes se detectan en el estado que se
 dibuja (en la cámara del K.O., cuando se ve el impacto), en el juego y
