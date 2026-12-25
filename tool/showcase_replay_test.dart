@@ -50,7 +50,7 @@ void main() {
     }
 
     /// ¿Con la vida de ahora, el remate mata justo en el último golpe?
-    var lastBest = 0;
+    var lastBest = 0, lastDamage = 0;
     int tryFinal(MatchState from, ComboTrial fin) {
       final t = from.copy();
       final bot = TrialBot(fin), tr = TrialTracker(fin);
@@ -60,12 +60,15 @@ void main() {
         if (t.fighters[1].hp <= 0) return tr.done;
       }
       lastBest = tr.best;
+      lastDamage = from.fighters[1].hp - t.fighters[1].hp;
       return -1;
     }
 
     var combos = 0;
     int? finalStart;
     var finalName = '';
+    var tries = 0;
+    const offsets = [0, -15];
     void go(ComboTrial t) {
       final bot = TrialBot(t);
       var guard = 0;
@@ -129,11 +132,18 @@ void main() {
         break;
       }
       if (d.hp < 150) break;
-      // Arrinconado: volver al centro.
-      if ((d.x ~/ fx - finalX - 26).abs() > 12) {
-        place(finalX - 50, finalX + 26);
+      // El remate sale entero pero no mata: bajarle vida sin probar más.
+      if (lastBest == fin.steps.length && d.hp > lastDamage + 30) {
+        go(jab);
         continue;
       }
+      // Probar otros lugares antes de seguir bajándole vida.
+      if (tries < offsets.length) {
+        final o = offsets[tries++];
+        place(finalX + o - 50, finalX + o + 26);
+        continue;
+      }
+      tries = 0;
       go(jab);
     }
     // Hasta el final del round y un poco de la cuenta siguiente.

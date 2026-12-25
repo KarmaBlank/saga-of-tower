@@ -763,9 +763,12 @@ class TrialBot {
       StepKind.attack when !f.grounded && f.y > 8 * fx && _groundMove(st.slot) => 0,
       // Con el medidor lleno, fuerte y especial casi juntos son el súper:
       // espera a que pase la ventana (3 cuadros) antes del especial.
-      StepKind.attack when st.button == Btn.special &&
-          f.act == Act.attack && f.actFrame <= 3 &&
-          f.meter >= FighterState.meterMax => st.dir.bits(f.facing),
+      // (también si el fuerte quedó en el búfer).
+      StepKind.attack when f.meter >= FighterState.meterMax &&
+          (st.button == Btn.special || st.button == Btn.strong) &&
+          ((f.act == Act.attack && f.actFrame <= 3) ||
+              f.buffer & (Btn.strong | Btn.special) & ~st.button != 0) =>
+        st.dir.bits(f.facing),
       _ => st.dir.bits(f.facing) | (odd ? st.button : 0),
     };
   }

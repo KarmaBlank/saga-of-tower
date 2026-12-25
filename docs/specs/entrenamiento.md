@@ -83,3 +83,8 @@ muñeco · **1 / 2** cambiar reto · **3** demostración (F11 / F12 también,
 pero en muchas laptops son teclas de volumen o brillo). Todo también
 desde la pausa (para jugar con mando: «Reto de combo» con izquierda /
 derecha y «Ver demostración del reto»).
+
+**Bot de los retos y el súper**: con el medidor lleno, fuerte y especial
+casi juntos (o uno en el búfer) son el súper. El bot espera a que pase
+la ventana antes de apretar el otro botón, como haría una persona, así
+un combo largo no se convierte en súper sin querer.
