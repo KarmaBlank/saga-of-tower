@@ -789,6 +789,10 @@ class StickAnimator {
   /// hitstun y el tumble. Solo vista.
   int _flyStart = 0;
 
+  /// Fracción de cuadro entre dos estados (cámara lenta del K.O.): el
+  /// giro del lanzado sigue entre cuadros. Solo vista.
+  double sub = 0;
+
   /// Esqueletos de los últimos cuadros (el 0 es el anterior): para las
   /// estelas de los golpes. Solo vista.
   final List<Skeleton> history = [];
@@ -1120,7 +1124,7 @@ class StickAnimator {
   /// El ángulo sale del tiempo de vuelo, así es continuo de hitstun a
   /// tumble.
   Pose _tumblePose(FighterState f, int frame) {
-    final tau = math.max(0, frame - _flyStart).toDouble();
+    final tau = math.max(0.0, frame - _flyStart + sub);
     final speed = math.sqrt(f.vx.toDouble() * f.vx + f.vy.toDouble() * f.vy) / fx;
     // Velocidad angular que decae (rad/cuadro): 0,03 + 0,12·e^(−τ/20):
     // en un segundo da ~2/3 de vuelta, calmo como en Smash.

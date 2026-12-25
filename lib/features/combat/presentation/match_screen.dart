@@ -12,6 +12,7 @@ import '../../training/presentation/training_overlay.dart';
 import '../../tutorial/application/tutorial_driver.dart';
 import '../../tutorial/presentation/tutorial_overlay.dart';
 import '../application/match_driver.dart';
+import '../domain/combo_physics.dart';
 import '../domain/fighter_state.dart';
 import '../domain/match_state.dart';
 import '../domain/roster.dart';
@@ -135,6 +136,14 @@ class _MatchScreenState extends State<MatchScreen> {
     if (k(0x00070020) || k(0x00070045)) t.playDemo(); // 3 o F12
     if (k(0x0007004b)) _dummyHp(t, 100);
     if (k(0x0007004e)) _dummyHp(t, -100);
+    if (k(0x00070021)) _cyclePhysics(t, 1); // 4
+  }
+
+  /// Física de combo de prueba (docs/specs/combate.md): se cambia en
+  /// caliente, también a mitad de un combo.
+  void _cyclePhysics(LocalDriver t, int delta) {
+    final n = ComboPhysics.all.length;
+    t.state.physics = (t.state.physics + delta + n) % n;
   }
 
   void _cycleStance(LocalDriver t) {
@@ -174,6 +183,9 @@ class _MatchScreenState extends State<MatchScreen> {
           ? _tower.next(driver.state, driver.confirmedFrame, driver.sim.rules,
               waiting: shot.replay)
           : null;
+      renderer
+        ..timeScale = shot.timeScale
+        ..sub = shot.sub;
       _image = renderer.render(floor?.state ?? shot.state, driver.sim, floor: floor);
       if (floor != null) FloorSfxPlayer.instance.play(floor.events);
       if (shot.zoom) _focus = _ko.focus(renderer, shot.state);
@@ -335,6 +347,10 @@ class _MatchScreenState extends State<MatchScreen> {
                     DummyTech.values.length],
             onRight: () => t.dummy.tech =
                 DummyTech.values[(t.dummy.tech.index + 1) % DummyTech.values.length]),
+        MenuItem('Física de combo',
+            value: ComboPhysics.all[t.state.physics].name,
+            onLeft: () => _cyclePhysics(t, -1),
+            onRight: () => _cyclePhysics(t, 1)),
         MenuItem('Vida del muñeco', value: '${t.dummyHp}',
             onLeft: () => _dummyHp(t, -100),
             onRight: () => _dummyHp(t, 100)),

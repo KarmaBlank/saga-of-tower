@@ -233,11 +233,17 @@ detrás, en el fin de round de 150 cuadros):
 | Tramo (cuadros respecto del K.O.) | Velocidad |
 |---|---|
 | −12 a −5 | ×½ |
-| −4 a +12 | ×¼, con acercamiento ×1,5 sobre el que cae |
-| +13 a +24 | ×½, con acercamiento |
+| −4 a +5 | ×¼, con acercamiento ×1,5 sobre el que cae |
+| +6 a +17 | se salta (la pausa del golpe: el cuerpo ya está comprimido y quieto) |
+| +18 a +40 | ×½, con acercamiento: el final de la pausa y la salida volando |
+
+La pausa del golpe del K.O. dura 24 cuadros: antes la cámara lenta
+entera caía dentro y los dos se veían quietos. En los cuadros a ×¼ y ×½
+las posiciones se **interpolan** entre los cuadros guardados y la
+animación avanza en fracciones de cuadro (§6), así nada salta cada 4.
 
 En los cuadros 0 y +1 se ve un **negativo** en blanco y negro; en el +2,
-un destello blanco. Unos 108 ticks en total; después, la vista vuelve al
+un destello blanco. Unos 102 ticks en total; después, la vista vuelve al
 presente. El cartel de K.O. entra **después** de la cámara lenta, para no
 tapar el golpe.
 
@@ -296,4 +302,38 @@ de la biblioteca se arma al empezar la partida para que el primer cuadro
 de la caída no dé un tirón. En la caída, el fondo lejano del piso de
 abajo va pegado a su piso (sin paralaje): si no, quedaba una franja
 vacía. El humo de los lanzados no deja estela mientras caen.
+
+## 6. Movimiento secundario (Borrador)
+
+Encima de la pose de cada estado (`stick_rig.dart`), la vista suma
+movimiento que no cambia cuándo pega ni cuándo termina nada
+(`presentation/body_motion.dart`; `RenderOptions.motion`, apagado = la
+animación anterior, para los videos de antes y después):
+
+- **Inercia**: manos, pies y cabeza son resortes que se quedan atrás
+  cuando el cuerpo acelera y siguen de largo cuando frena; en el aire
+  quedan arrastrados por la velocidad. Pesado y grande: resortes más
+  lentos.
+- **Golpe con dirección**: el golpeado se dobla según hacia dónde lo
+  mandan (de lado: se pliega en C alrededor del impacto; hacia arriba:
+  se arquea; hacia abajo: se cierra) y cuánto daño fue. La simulación
+  borra el ángulo al terminar la pausa del impacto: la vista lo recuerda
+  (si el rollback salta a otro golpe, sale de la velocidad).
+- **En el aire golpeado nunca queda quieto**: se sacude, el torso sigue
+  a la velocidad vertical y rota despacio hacia atrás.
+- **Pausa del impacto**: se comprime a lo largo del golpe (los fuertes
+  un poco; el K.O. hasta 24 % en 8 cuadros, con temblor) y al salir
+  volando se **estira** a lo largo de la velocidad (hasta 28 %) y vuelve
+  en 14 cuadros.
+- **Aterrizaje con peso**: se hunde según la velocidad de caída y el
+  cuerpo (pesado: más hondo y se recupera más lento).
+- **Chispa con dirección** (reemplaza la del §4 con `motion`): chispazo
+  chico de 2 cuadros, estrella fina en el punto de contacto, rayas hacia
+  donde sale el golpeado, onda en arco hacia ese lado y un poco de fuego
+  en los fuertes. Hueca en el medio: se ven las dos siluetas.
+- **Cámara lenta del K.O.** (§5.1): posiciones interpoladas y animación
+  en fracciones de cuadro (`StickAnimator.sub`, `dt` de los resortes).
+
+Pendiente: anticipación y asentamiento por personaje en los ataques
+(hoy dependen del golpe, no del cuerpo).
 

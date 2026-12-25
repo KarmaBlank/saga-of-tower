@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/ui/pixel_ui.dart';
 import '../../combat/application/match_driver.dart';
+import '../../combat/domain/combo_physics.dart';
 import '../../combat/domain/input.dart';
 import '../../combat/domain/move.dart';
 import '../../combat/domain/roster.dart';
@@ -139,11 +140,14 @@ class TrainingOverlay extends StatelessWidget {
           Text('${d.di.label} · ${d.tech.label} · vida ${driver.dummyHp}',
               style: Px.detail(Px.text)),
           if (driver.frozen) Text('CONGELADO (F7 avanza)', style: Px.detail(Px.gold)),
+          Text('FÍSICA: ${ComboPhysics.all[driver.state.physics].name} · '
+              '${ComboPhysics.all[driver.state.physics].note}',
+              style: Px.detail(driver.state.physics == 0 ? Px.text : Px.gold)),
           const SizedBox(height: 4),
           Text('F1 cajas  F2 muñeco  F3 DI  F4 tech  F5 grabar', style: Px.detail()),
           Text('F6 congelar  F7 cuadro  F9 reiniciar  F10 tabla  RePág/AvPág vida',
               style: Px.detail()),
-          Text('1 / 2 retos de combo  3 demostración', style: Px.detail(Px.subtitle)),
+          Text('1 / 2 retos de combo  3 demostración  4 física', style: Px.detail(Px.subtitle)),
         ]),
       ),
       if (driver.trial != null)

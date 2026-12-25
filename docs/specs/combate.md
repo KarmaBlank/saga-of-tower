@@ -218,6 +218,8 @@ sobre el rival en el aire.
 ## 7. Golpes
 
 - **Hitlag** (congelamiento) en ambos: `3 + daño/3` cuadros (máx. 20).
+  Todos estos números del golpeado viven en
+  `domain/combo_physics.dart` (ver §12, física de combo de prueba).
 - **Daño**: resta vida. **Escalado de combo**: los 3 primeros golpes
   hacen daño completo, luego −10 % por golpe hasta un piso de 30 %.
 - **Empuje** = base + E × crecimiento, dividido por el peso, con
@@ -401,3 +403,46 @@ mala para aguantar golpes.
   vuelve a empezar con vida llena; los rounds ganados se conservan.
 - Entrenamiento: sin reloj; la vida nunca llega a 0 y se rellena al
   terminar cada combo.
+
+## 12. Física de combo de prueba (Borrador)
+
+Para que el dueño elija **jugando** cómo se siente un combo: hitstun
+largo que deje seguir hasta que el rival cae, sin que flote, y que lo
+fácil de combear dependa del **tamaño** (la caja) y no del peso. Todos
+los valores están en `lib/features/combat/domain/combo_physics.dart`.
+
+El nivel va en `MatchState.physics` (copiado por el rollback; entra al
+checksum solo si no es 0, así los replays viejos no cambian). **Las
+partidas, el juego en línea y los replays usan siempre HOY**; los
+otros niveles se eligen en **entrenamiento** (tecla 4 o «Física de
+combo» en la pausa) y se pueden cambiar a mitad de un combo.
+
+| Valor | HOY | NIVEL 1 | NIVEL 2 | NIVEL 3 |
+|---|---|---|---|---|
+| Gravedad / caída máx. del golpeado (juggle) | 75 % / 80 % | 90 / 90 | 100 / 100 | 100 / 100 |
+| Ídem en combo aéreo | 15 % / 35 % | 45 / 60 | 70 / 80 | 100 / 100 |
+| El que pega «queda colgado» (sube a) | 2,4 px/c | 1,4 | 0,6 | 0 |
+| Empuje en combo aéreo | 55 % | 60 % | 70 % | 80 % |
+| Hitstun | empuje × 6 + 4 | × 1,15 + 1 | × 1,30 + 2 | × 1,50 + 3 |
+| Física común en hitstun (gravedad 4,3, caída 6, peso 100 para todos) | no | sí | sí | sí |
+| Pausa del impacto | 3 + d/3 | 3 + d/3 + d²/60 | ídem | ídem |
+
+- **Física común**: mientras dura el hitstun todos caen igual y el
+  empuje usa peso 100; fuera del hitstun cada uno conserva su salto y
+  su caída (Pompa sigue flotando cuando se mueve sola).
+- **Pausa del impacto nueva**: el flojo igual que hoy (3 de daño: 4
+  cuadros), el fuerte más larga (14 de daño: 10 en vez de 7; 18: 14).
+- Salto, jump squat (4 para todos) y el resto del movimiento no
+  cambian.
+- Los límites contra infinitos siguen: hitstun que se acorta desde el
+  golpe 6 del combo aéreo (hasta la mitad), escalado de daño y DI.
+
+Medición (`tool/combo_levels_test.dart`, el bot de los retos con las
+entradas pensadas para HOY, así que en los niveles nuevos subestima):
+retos completos 102 / 96 / 89 / 88 de 102; contra Pompa (todos los
+retos sin filtro de rival) 12 / 28 / 25 / 24 de 37. El combo más largo
+que encuentra un bot al azar contra la pared no crece con el nivel.
+`tool/combo_search_test.dart` busca a fuerza bruta cómo sigue Acero el
+combo del replay de prueba en cada nivel (3 golpes y K.O. en todos:
+hay que saltar antes).
+

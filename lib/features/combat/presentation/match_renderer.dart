@@ -13,6 +13,7 @@ import '../domain/simulation.dart';
 import 'floor_break.dart';
 import 'floor_library.dart';
 import '../domain/stage.dart';
+import 'body_motion.dart';
 import 'stick_rig.dart';
 import '../../../app/ui/tower_night.dart';
 
@@ -73,6 +74,11 @@ class RenderOptions {
   /// Tras un K.O., la cámara sigue al que cae (clips verticales: en 135 px
   /// de ancho no entran los dos).
   bool followKo = false;
+
+  /// Movimiento secundario (body_motion.dart: inercia, golpe con
+  /// dirección, estirón) y destello del golpe chico con dirección.
+  /// Apagado = la animación anterior (videos de antes y después).
+  bool motion = true;
 }
 
 /// Dibuja la partida en una imagen chica (pixel art real: 320×180, sin
@@ -102,6 +108,12 @@ class MatchRenderer {
   static const double maxRiseCombo = 170;
 
   final List<StickAnimator> _anim = [StickAnimator(), StickAnimator()];
+  final List<BodyMotion> _motion = [BodyMotion(), BodyMotion()];
+
+  /// Fracción de cuadro de vista (cámara lenta del K.O.: 1/4) y posición
+  /// entre el estado mostrado y el siguiente (0..1). Los pone quien llama.
+  double timeScale = 1, sub = 0;
+  double _viewT = 0;
 
   /// Estela de humo del lanzado (posiciones de pantalla del mundo y cuadro
   /// en que se dejó cada nube). Solo vista: si el rollback salta, se
@@ -225,6 +237,7 @@ class MatchRenderer {
           wallLeft: sim.stage.wallLeft.toDouble(), wallRight: sim.stage.wallRight.toDouble());
     }
     _viewFrame++;
+    _viewT += timeScale;
     _camera(s, sim.stage, floor);
     final rec = ui.PictureRecorder();
     final c = Canvas(
@@ -621,7 +634,21 @@ class MatchRenderer {
       feet += Offset((s.frame & 1) == 0 ? amp : -amp, 0);
     }
     final scale = ch.stats.height / 52;
-    final sk = StickAnimator.solve(pose, feet, facing, scale);
+    anim.sub = sub;
+    if (options.motion) {
+      pose = _motion[i].apply(pose, f, ch, facing, _viewT, dt: timeScale);
+    }
+    var sk = StickAnimator.solve(pose, feet, facing, scale);
+    if (options.motion) {
+      // Estirón a lo largo de la velocidad al salir volando.
+      final st = BodyMotion.stretch(f, s.frame);
+      var dir = Offset((f.vx + f.lvx).toDouble(), -(f.vy + f.lvy).toDouble());
+      if (f.hitlag > 0 || dir.distance == 0) {
+        final a = _motion[i].hitAngle(f) * math.pi / 180;
+        dir = Offset(math.cos(a), -math.sin(a));
+      }
+      sk = BodyMotion.squash(sk, dir, st);
+    }
     final p = sk.points;
 
     // Estela del golpe: el miembro que más se movió deja un barrido
@@ -1085,6 +1112,10 @@ class MatchRenderer {
         (((f.lastHitFrame + 31) * 2654435761 + k * 40503) >> 7 & 1023) / 1023;
     final inLag = age <= lag;
     final after = (age - lag).clamp(0, 99).toDouble();
+    if (options.motion) {
+      _burstAimed(c, f, _motion[i], center, age, lag, big, heavy, pal.light, h);
+      return;
+    }
 
     // 1) Brillo: gradiente blanco → dorado → nada, grande en el impacto.
     final glowLife = 12.0;
@@ -1174,6 +1205,87 @@ class MatchRenderer {
       c.drawOval(
           Rect.fromCenter(center: feet, width: 50 * (1 + k), height: 8),
           _px(Color.fromRGBO(220, 255, 200, 0.6 * (1 - k))));
+    }
+  }
+
+  /// Chispa con dirección (docs/specs/animacion.md §6): chica, hueca en
+  /// el medio (se ven las siluetas), con rayas hacia donde sale el
+  /// golpeado, una onda en arco que se abre hacia ese lado y, en los
+  /// fuertes, un poco de fuego corrido en esa dirección.
+  void _burstAimed(Canvas c, FighterState f, BodyMotion motion, Offset center, int age, int lag,
+      double big, bool heavy, Color light, double Function(int) h) {
+    final a = motion.hitAngle(f) * math.pi / 180;
+    final u = Offset(math.cos(a), -math.sin(a));
+    final n = Offset(-u.dy, u.dx);
+    final inLag = age <= lag;
+    final after = (age - lag).clamp(0, 99).toDouble();
+    final r0 = big * 0.62;
+    // 1) Chispazo del contacto: 2 cuadros, chico.
+    if (age < 2) {
+      c.drawCircle(center, r0,
+          Paint()
+            ..shader = ui.Gradient.radial(center, r0, [
+              const Color(0xCCFFFFFF),
+              const Color(0x66FFE278),
+              const Color(0x00FFC040),
+            ], [0, 0.5, 1]));
+    }
+    // 2) Estrella de 4 puntas finas, cruzada con la dirección (marca el
+    // punto de contacto sin taparlo).
+    if (inLag || after < 4) {
+      final k = inLag ? 1.0 : 1 - after / 4;
+      for (final d in [u, -u, n, -n]) {
+        final len = (d == u ? 1.5 : (d == -u ? 0.7 : 0.9)) * big * k;
+        final side = Offset(-d.dy, d.dx) * 1.6;
+        final tip = center + d * len;
+        final from = center + d * 3;
+        c.drawPath(
+            Path()
+              ..moveTo(from.dx + side.dx, from.dy + side.dy)
+              ..lineTo(tip.dx, tip.dy)
+              ..lineTo(from.dx - side.dx, from.dy - side.dy)
+              ..close(),
+            _px(Color.fromRGBO(255, 255, 255, 0.95 * k)));
+      }
+    }
+    // 3) Rayas de velocidad hacia donde sale (se corren con el tiempo).
+    if (age < lag + 8) {
+      final k = inLag ? 1.0 : 1 - after / 8;
+      final cnt = heavy ? 6 : 4;
+      for (var m = 0; m < cnt; m++) {
+        final off = (h(m) - 0.5) * big * 1.1;
+        final start = big * (0.5 + h(m + 9) * 0.5) + after * 2.5;
+        final len = big * (0.6 + h(m + 20) * (heavy ? 1.1 : 0.6));
+        final p0 = center + n * off + u * start;
+        c.drawLine(p0, p0 + u * len * k,
+            _line(Color.fromRGBO(255, 255, 255, 0.85 * k), heavy ? 2 : 1));
+      }
+    }
+    // 4) Onda en arco que se abre hacia donde sale, del color del que pega.
+    final ang = math.atan2(u.dy, u.dx);
+    for (var k = 0; k < (heavy ? 2 : 1); k++) {
+      final t = age - k * 3;
+      if (t < 0 || t >= 14) continue;
+      final kk = t / 14;
+      final r = big * (0.5 + kk * 1.3);
+      c.drawArc(Rect.fromCircle(center: center + u * (kk * big * 0.6), radius: r),
+          ang - 1.0, 2.0, false,
+          Paint()
+            ..color = (k == 0 ? light : const Color(0xFFFFFFFF))
+                .withValues(alpha: (1 - kk) * 0.9)
+            ..strokeWidth = (1 - kk) * 3 + 1
+            ..style = PaintingStyle.stroke);
+    }
+    // 5) Fuego corto en los fuertes, corrido hacia donde sale.
+    if (heavy && !inLag && after < 12) {
+      final k = after / 12;
+      for (var m = 0; m < 4; m++) {
+        final dist = big * (0.4 + h(m + 50) * 0.6) * (0.5 + k);
+        final pos = center + u * dist + n * ((h(m + 40) - 0.5) * big * 0.8);
+        final r = big * (0.22 + h(m + 60) * 0.15) * (1 - k * 0.6);
+        c.drawCircle(pos, r, _px(Color.fromRGBO(255, 150, 40, 0.7 * (1 - k))));
+        c.drawCircle(pos, r * 0.5, _px(Color.fromRGBO(255, 236, 150, 0.8 * (1 - k))));
+      }
     }
   }
 

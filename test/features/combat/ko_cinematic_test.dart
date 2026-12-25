@@ -42,7 +42,8 @@ void main() {
     }
     expect(shown.length, KoCinematic.length);
     expect(shown.first, k - 12);
-    expect(shown.last, k + 24);
+    expect(shown.last, k + 40);
+    expect(shown.contains(k + 10), isFalse, reason: 'salta la pausa quieta');
     expect(shown.where((f) => f == k + 4).length, 4, reason: '×¼ en el golpe');
     expect(zoomed && negative, isTrue);
     expect(ko.active, isFalse);

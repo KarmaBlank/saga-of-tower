@@ -85,17 +85,26 @@ void main() {
     r.options
       ..identity = vertical || game
       ..followKo = vertical;
-    final ko = KoCinematic();
+    final ko = KoCinematic(legacy: const bool.fromEnvironment('OLD'));
     final tower = FloorBreak();
     final floorSfx = <(int, FloorSfx)>[];
     var n = -1;
     var focus = Offset.zero;
     final audio = await video.run((live, sim, visible) async {
+      // Física de combo de prueba desde un cuadro (docs/specs/combate.md).
+      const phys = int.fromEnvironment('PHYS');
+      if (phys != 0 && live.frame >= const int.fromEnvironment('PHYS_FROM')) {
+        live.physics = phys;
+      }
       ko.record(live);
       final shot = (vertical || game) && slow == 1 ? ko.next(live, live.frame) : KoShot(live);
       final floor = (vertical || game) && slow == 1
           ? tower.next(live, live.frame, sim.rules, waiting: shot.replay)
           : null;
+      r
+        ..timeScale = shot.timeScale
+        ..sub = shot.sub
+        ..options.motion = !const bool.fromEnvironment('OLD');
       final img = r.render(floor?.state ?? shot.state, sim, floor: floor);
       if (visible && floor != null) {
         for (final e in floor.events) {

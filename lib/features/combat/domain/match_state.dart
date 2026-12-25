@@ -63,6 +63,10 @@ class MatchState {
   /// Ganador de la partida: -1 = sin ganador todavía; 2 = empate.
   int winner = -1;
 
+  /// Nivel de física de combo (índice en `ComboPhysics.all`; 0 = hoy).
+  /// Solo el entrenamiento lo cambia.
+  int physics = 0;
+
   MatchState copy() => MatchState()..copyFrom(this);
 
   void copyFrom(MatchState o) {
@@ -75,6 +79,7 @@ class MatchState {
     clock = o.clock;
     roundWinner = o.roundWinner;
     winner = o.winner;
+    physics = o.physics;
     for (var i = 0; i < 2; i++) {
       fighters[i].copyFrom(o.fighters[i]);
     }
@@ -104,6 +109,8 @@ class MatchState {
     mix(clock);
     mix(roundWinner);
     mix(winner);
+    // Solo si no es la de hoy: los checksums de los replays no cambian.
+    if (physics != 0) mix(physics);
     for (final f in fighters) {
       f.hashFields.forEach(mix);
     }

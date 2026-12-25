@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import '../../../core/fixed/fx.dart';
 import 'character.dart';
+import 'combo_physics.dart';
 import 'fighter_state.dart';
 import 'input.dart';
 import 'match_state.dart';
@@ -1148,7 +1149,9 @@ class Simulation {
     final st = c.stats;
 
     if (!f.grounded && !_noGravity(f)) {
-      var g = st.gravity;
+      final ph = physicsOf(s);
+      final common = ph.uniform && f.act == Act.hitstun;
+      var g = common ? ComboPhysics.commonGravity : st.gravity;
       if (f.act == Act.attack) {
         g = g * c.move(f.moveSlot!).gravityScale ~/ 100;
       }
@@ -1163,16 +1166,18 @@ class Simulation {
       final foe = s.fighters[1 - i];
       final airCombo = juggled && !foe.grounded && !foe.fastFall && f.vy <= 0;
       if (airCombo) {
-        g = g * airComboGravityPct ~/ 100;
+        g = g * ph.airComboGravityPct ~/ 100;
       } else if (juggled) {
-        g = g * juggleGravityPct ~/ 100;
+        g = g * ph.juggleGravityPct ~/ 100;
       }
       f.vy -= g;
-      var maxFall = f.fastFall ? st.fastFall : st.maxFall;
+      var maxFall = common
+          ? ComboPhysics.commonMaxFall
+          : (f.fastFall ? st.fastFall : st.maxFall);
       if (airCombo) {
-        maxFall = maxFall * airComboFallPct ~/ 100;
+        maxFall = maxFall * ph.airComboFallPct ~/ 100;
       } else if (juggled) {
-        maxFall = maxFall * juggleFallPct ~/ 100;
+        maxFall = maxFall * ph.juggleFallPct ~/ 100;
       }
       if (f.vy < -maxFall) f.vy = -maxFall;
     }
@@ -1657,35 +1662,32 @@ class Simulation {
     _walls(s, i);
   }
 
-  /// Gravedad y caída máxima del golpeado en hitstun (porcentaje).
-  static const int juggleGravityPct = 75, juggleFallPct = 80;
 
   /// Cuadros después del golpe en que se puede encadenar (incluye el
   /// congelamiento del impacto).
   static const int chainWindow = 12;
 
-  /// Combo aéreo: cuánto del empuje se aplica (el rival queda cerca).
-  static const int airComboKbPct = 55;
 
   /// Demora fuera del escudo: agarre y fuerte arriba (el salto y el
   /// especial arriba salen ya; lo demás espera a soltar el escudo, 7).
   static const int oosGrabDelay = 4, oosStrongDelay = 3;
 
-  /// Combo aéreo: velocidad hacia arriba que recibe el que pega al
-  /// conectar (flota junto al rival, como en los juegos de pelea 2D).
-  static const int airComboHop = 2400;
 
   /// Combo aéreo: velocidad de lado con la que el que pega acompaña al
   /// rival, y la del salto de persecución (cancel en salto en el aire).
   static const int airComboCarry = 1200, airComboJump = 4600;
 
-  /// Lo mismo cuando el que pega también está en el aire (combo aéreo).
-  static const int airComboGravityPct = 15, airComboFallPct = 35;
 
   /// Intangibilidad del tech en pared.
   static const int wallTechInvuln = 20;
 
-  static int hitlagFor(int damage) => clampInt(3 + damage ~/ 30, 3, 20);
+  /// Pausa del impacto con la física de hoy (la vista y la tabla de
+  /// cuadros la usan sin estado a mano).
+  static int hitlagFor(int damage, [ComboPhysics p = ComboPhysics.hoy]) =>
+      p.hitlag(damage);
+
+  /// Nivel de física de combo de la partida (0 = hoy).
+  static ComboPhysics physicsOf(MatchState s) => ComboPhysics.all[s.physics];
 
   /// Se agarra a quien está en el suelo (también con escudo o en hitstun,
   /// como en Melee: re-agarres), salvo que tenga protección de re-agarre.
@@ -1700,7 +1702,8 @@ class Simulation {
     final a = s.fighters[h.attacker];
     final d = s.fighters[h.defender];
     final hb = h.hb;
-    final lag = hitlagFor(hb.damage);
+    final ph = physicsOf(s);
+    final lag = ph.hitlag(hb.damage);
 
     // --- Agarre: el escudo no lo para.
     if (hb.grab) {
@@ -1771,7 +1774,9 @@ class Simulation {
         wasDown ||
         d.act == Act.grabbed ||
         (d.act == Act.getup && d.timer == 1); // tras un jab reset
-    final weight = charOf(s, h.defender).stats.weight;
+    final weight = ph.uniform
+        ? ComboPhysics.commonWeight
+        : charOf(s, h.defender).stats.weight;
     // Counter: le pegás mientras arranca su ataque (antes de que pegue).
     var counter = false;
     if (!inCombo && d.act == Act.attack && d.moveSlot != null) {
@@ -1843,14 +1848,14 @@ class Simulation {
       d.pendingAutolink = false;
       d.pendingKb = kb;
       d.pendingAngle = normDeg(angle);
-      d.hitstunLeft = kb * 6 ~/ fx + 4 + hb.hitstunBonus +
+      d.hitstunLeft = ph.hitstun(kb * 6 ~/ fx + 4) + hb.hitstunBonus +
           (counter ? counterHitstun : 0);
       d.tumble = kb >= tumbleKb;
       if (airCombo) {
-        d.pendingKb = kb * airComboKbPct ~/ 100;
+        d.pendingKb = kb * ph.airComboKbPct ~/ 100;
         d.tumble = false;
         // El que pega queda colgado en el aire (no se cae del combo).
-        if (!a.fastFall && a.vy < airComboHop) a.vy = airComboHop;
+        if (!a.fastFall && a.vy < ph.airComboHop) a.vy = ph.airComboHop;
         // Y lo acompaña de lado (el rival no se le escapa).
         a.vx = h.dir * airComboCarry;
         if (d.combo > 5) {

@@ -19,6 +19,7 @@ class KoCinematic {
   static const int _ring = 160;
   final List<MatchState?> _saved = List.filled(_ring, null);
   final List<int> _savedFrame = List.filled(_ring, -1);
+  final MatchState _mix = MatchState();
 
   /// Cuadro (s.frame) del K.O. que se está mostrando; null = en vivo.
   int? _ko;
@@ -34,9 +35,19 @@ class KoCinematic {
   Offset _focus = Offset.zero;
 
   /// Plan: (desde, hasta, ticks por cuadro), relativo al K.O.
-  static const _plan = [(-12, -5, 2), (-4, 12, 4), (13, 24, 2)];
+  // La pausa del golpe del K.O. dura 24 cuadros (Simulation): del +6 al
+  // +17 el cuerpo ya está todo comprimido y no cambia, así que se salta;
+  // del +18 se ve el final de la pausa y la salida volando a ×½.
+  static const _newPlan = [(-12, -5, 2), (-4, 5, 4), (18, 40, 2)];
+
+  /// La de antes (la cámara lenta caía dentro de la pausa): solo para los
+  /// videos de antes y después.
+  static const _oldPlan = [(-12, -5, 2), (-4, 12, 4), (13, 24, 2)];
+
+  KoCinematic({bool legacy = false}) : _plan = legacy ? _oldPlan : _newPlan;
+  final List<(int, int, int)> _plan;
   static final int length = [
-    for (final (a, b, k) in _plan) (b - a + 1) * k,
+    for (final (a, b, k) in _newPlan) (b - a + 1) * k,
   ].reduce((x, y) => x + y);
 
   bool get active => _ko != null;
@@ -90,10 +101,25 @@ class KoCinematic {
         final s = _at(ko + d);
         _t++;
         if (s == null) break;
-        return KoShot(s,
+        // Entre dos cuadros guardados, las posiciones se interpolan: en la
+        // cámara lenta los cuerpos siguen moviéndose, no saltan cada k.
+        final sub = (t % k) / k;
+        final nx = _at(ko + d + 1);
+        var shown = s;
+        if (sub > 0 && nx != null) {
+          shown = _mix..copyFrom(s);
+          for (var i = 0; i < 2; i++) {
+            final f = shown.fighters[i], g = nx.fighters[i];
+            f.x += ((g.x - f.x) * sub).round();
+            f.y += ((g.y - f.y) * sub).round();
+          }
+        }
+        return KoShot(shown,
             zoom: d >= -4,
             flash: d == 0 || d == 1 ? 2 : (d == 2 ? 1 : 0),
-            replay: true);
+            replay: true,
+            timeScale: 1 / k,
+            sub: sub);
       }
       t -= n;
     }
@@ -139,7 +165,17 @@ class KoCinematic {
 
 /// Lo que la vista muestra en un tick.
 class KoShot {
-  const KoShot(this.state, {this.zoom = false, this.flash = 0, this.replay = false});
+  const KoShot(this.state,
+      {this.zoom = false,
+      this.flash = 0,
+      this.replay = false,
+      this.timeScale = 1,
+      this.sub = 0});
+
+  /// Fracción de cuadro que avanza la vista (1/4 en la cámara lenta) y
+  /// posición entre el cuadro mostrado y el siguiente: para que el
+  /// renderizador anime entre cuadros.
+  final double timeScale, sub;
   final MatchState state;
   final bool zoom;
 
