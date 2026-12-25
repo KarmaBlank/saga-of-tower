@@ -50,13 +50,13 @@ class ReplayVideo {
     final mixer = Mixer(maxVoices: 12);
     final cache = <SfxKey, int>{};
     var nextId = 0;
-    final seenHit = [-1000, -1000], seenParry = [-1000, -1000], seenWall = [-1000, -1000];
+    final seenHit = [-1000, -1000], seenParry = [-1000, -1000], seenWall = [-1000, -1000], seenRound = [-1];
     final pcm = Int16List(frames * rate ~/ 60 + 1);
     var out = 0;
     for (var n = 0; n < to; n++) {
       final visible = n >= from;
       if (visible || n >= from - warmup) {
-        HitSfx.detect(s, seenHit, seenParry, seenWall: seenWall, (k) {
+        HitSfx.detect(s, seenHit, seenParry, seenWall: seenWall, seenRound: seenRound, (k) {
           if (!visible || !audio) return;
           final id = cache[k] ??= () {
             mixer.register(nextId, HitSfx.samples(k));

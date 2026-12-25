@@ -17,6 +17,8 @@ archivos: todo se sintetiza por código al arrancar
 | Counter | golpe fuerte + campanazo metálico grave y largo |
 | Golpe del K.O. | golpe fuerte más grave, estampido que baja de 75 a 34 Hz y retumbe de 1,8 s: cubre la cámara lenta, nunca queda en silencio |
 | Rebote contra la pared (no el tech) | golpe sordo grave y piedra que cruje (0,6 s) |
+| Cartel «ROUND N» | campana grave de torre que queda sonando (1,6 s): cubre la espera hasta el «¡PELEA!» |
+| Cartel «¡PELEA!» | golpe seco con un barrido que sube (0,7 s) |
 
 **Suena lo que se ve**: los golpes se detectan en el estado que se
 dibuja (en la cámara del K.O., cuando se ve el impacto), en el juego y

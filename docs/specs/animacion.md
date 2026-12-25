@@ -276,8 +276,8 @@ round no cayó, se rompe igual.
 | Tramo | Ticks | Qué pasa |
 |---|---|---|
 | Grieta | 4 | En el impacto: grietas gruesas (2 px, canto iluminado) desde el que cayó, hundido oscuro, temblor. Suena la rotura. |
-| Rotura y caída | 66 | El piso se abre en un hueco que abarca a los dos; losas grandes (10-23 px) caen con ellos y algunos cascotes. Los dos caen 270 px al piso de abajo y la cámara baja con ellos. El que pierde cae primero, tirado como quedó y girando; el ganador cae parado. Suena el viento. |
-| Aterrizaje | 14 | En el piso de abajo, en los lugares de salida del round siguiente; polvo en los pies y temblor corto. Suena el golpe en la madera. Si falta para la cuenta, esperan ahí (el que perdió, tirado). |
+| Rotura y caída | 66 | El piso se abre en un hueco que abarca a los dos; losas grandes (10-23 px) caen con ellos y algunos cascotes. Los dos caen 270 px al piso de abajo y la cámara baja con ellos. El que pierde cae primero, tirado como quedó y girando; el ganador cae con los brazos arriba agitándose y las piernas encogidas (no en guardia). Suena el viento. |
+| Aterrizaje | 14 | En el piso de abajo, en los lugares de salida del round siguiente; polvo en los pies y temblor corto. El ganador se hunde hondo y tarda en levantarse. Suena el golpe en la madera. Si falta para la cuenta, esperan ahí (el que perdió, tirado). |
 
 En total 84 ticks (1,4 s, menos de 2 s): terminan antes del «¡PELEA!»
 del round siguiente, también en línea con un atraso normal. Mientras caen no hay carteles encima; el «ROUND N»

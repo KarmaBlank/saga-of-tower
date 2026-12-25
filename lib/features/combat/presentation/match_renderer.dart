@@ -639,6 +639,27 @@ class MatchRenderer {
     final fl = _floor;
     if (fl != null && fl.mode == FloorMode.fall && fl.spinners.contains(i)) {
       pose = pose.copyWith(spin: pose.spin - fl.fallP * math.pi * 1.6);
+    } else if (fl != null && fl.mode == FloorMode.fall && f.act == Act.air) {
+      // El ganador también cae: brazos arriba agitándose, piernas
+      // encogidas y el cuerpo echado atrás (no en guardia).
+      final w = math.sin(_viewT * 0.55 + i * 1.7);
+      final k = math.min(1.0, fl.fallP * 5);
+      pose = Pose.lerp(pose, Pose(
+        hipY: 24,
+        lean: -0.25,
+        handF: Offset(6 + w * 3, 19 + w * 2),
+        handB: Offset(-6 - w * 3, 18 - w * 2),
+        footF: Offset(7, 9 + w * 1.5),
+        footB: Offset(-6, 5 - w * 1.5),
+        headTilt: -0.2,
+      ), k);
+    } else if (fl != null && fl.mode == FloorMode.land && f.act == Act.land) {
+      // Aterrizaje desde el piso de arriba: se hunde hondo y tarda en
+      // levantarse (pesa la caída).
+      final up = math.pow(math.min(1.0, f.actFrame / FloorBreak.landTicks), 2).toDouble();
+      pose = Pose.lerp(const Pose(hipY: 8, lean: 0.55, footF: Offset(13, 0),
+          footB: Offset(-12, 0), handF: Offset(13, 2), handB: Offset(-10, 3),
+          headTilt: 0.2), pose, up);
     }
     if (options.motion) {
       pose = _motion[i].apply(pose, f, ch, facing, _viewT, dt: timeScale);
