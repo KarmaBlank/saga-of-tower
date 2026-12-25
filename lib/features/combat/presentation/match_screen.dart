@@ -16,6 +16,8 @@ import '../domain/fighter_state.dart';
 import '../domain/match_state.dart';
 import '../domain/roster.dart';
 import 'match_hud.dart';
+import '../../audio/data/floor_sfx.dart';
+import 'floor_break.dart';
 import 'ko_cinematic.dart';
 import 'match_renderer.dart';
 
@@ -41,7 +43,9 @@ class _MatchScreenState extends State<MatchScreen> {
   final InputHub hub = InputHub.instance;
   final MatchRenderer renderer = MatchRenderer();
   final KoCinematic _ko = KoCinematic();
+  final FloorBreak _tower = FloorBreak();
   KoShot? _shot;
+  FloorShot? _floor;
   Offset _focus = Offset.zero;
   MatchDriver? _watched;
   final GlobalKey<MenuListState> _menuKey = GlobalKey();
@@ -56,6 +60,9 @@ class _MatchScreenState extends State<MatchScreen> {
   int _fps = 0;
 
   MatchDriver get driver => widget.driver;
+
+  /// Cayendo entre pisos: sin carteles encima.
+  bool get _falling => _floor?.mode == FloorMode.fall && _floor!.follow;
   ReplayDriver? get replay {
     final d = driver;
     return d is ReplayDriver ? d : null;
@@ -162,7 +169,13 @@ class _MatchScreenState extends State<MatchScreen> {
       renderer.options.showTrajectory = training != null;
       // Cámara del K.O. (solo vista): puede mostrar un cuadro guardado.
       final shot = _shot = _ko.next(driver.state, driver.confirmedFrame);
-      _image = renderer.render(shot.state, driver.sim);
+      // La torre (solo vista): el K.O. rompe el piso y caen al de abajo.
+      final floor = _floor = training == null && tutorial == null
+          ? _tower.next(driver.state, driver.confirmedFrame, driver.sim.rules,
+              waiting: shot.replay)
+          : null;
+      _image = renderer.render(floor?.state ?? shot.state, driver.sim, floor: floor);
+      if (floor != null) FloorSfxPlayer.instance.play(floor.events);
       if (shot.zoom) _focus = _ko.focus(renderer, shot.state);
       HitSfx.instance.watch(driver.state);
     }
@@ -189,11 +202,12 @@ class _MatchScreenState extends State<MatchScreen> {
               callouts: (i) => matchCallouts(s, i),
             ),
           ),
-          if (s.phase == MatchPhase.countdown)
+          if (s.phase == MatchPhase.countdown && !_falling)
             RoundBanner.countdown(frame: s.phaseFrame,
                 total: driver.sim.rules.countdownFrames, round: s.round),
           // El cartel entra después de la cámara lenta: no tapa el golpe.
-          if (s.phase == MatchPhase.roundEnd && !shot.replay) RoundBanner.roundEnd(s),
+          if (s.phase == MatchPhase.roundEnd && !shot.replay && !_falling)
+            RoundBanner.roundEnd(s),
           if (training != null)
             Positioned.fill(child: TrainingOverlay(driver: training!,
                 boxes: renderer.options.showBoxes, showTable: _showFrameTable)),

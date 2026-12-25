@@ -16,6 +16,16 @@ archivos: todo se sintetiza por código al arrancar
 | Golpe dentro de un combo (golpe 2 en adelante) | **el mismo golpe** con una variante: sube medio semitono por golpe (tope de 4 semitonos) y suma un eco seco a los ~28 ms («ta-tak»). Se oye que el combo sigue sin notas agudas aparte (el «pim» anterior molestaba) |
 | Counter | golpe fuerte + campanazo metálico grave y largo |
 
+**La torre** (docs/specs/animacion.md §5.2;
+`lib/features/audio/data/floor_sfx.dart`), también sintetizados:
+
+| Evento | Sonido |
+|---|---|
+| Grieta (K.O. o fin por tiempo) | chasquidos secos y crujido corto de piedra (0,45 s) |
+| Rotura del piso | golpe grave que baja de tono, retumbe de piedra y cascotes que siguen cayendo (1,3 s) |
+| Caída | viento que sube y se va (1,2 s) |
+| Aterrizaje | golpe sordo en madera (0,4 s) |
+
 ## 2. Cómo
 
 - PCM 16 bits mono a 22 050 Hz. Cada sonido se sintetiza al arrancar y

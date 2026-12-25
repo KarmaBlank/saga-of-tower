@@ -249,7 +249,51 @@ que de verdad pasó. Si el K.O. desaparece (rollback, nuevo round), la
 vista vuelve al presente. Código: `presentation/ko_cinematic.dart`.
 
 **Clips verticales para redes** (`tool/vertical_clip_test.dart`): la
-imagen chica es de 135×240 (×8 = 1080×1920). Usan la misma cámara del
-K.O. y, tras el K.O., la cámara sigue al que cae. Los textos van en
-inglés.
+imagen chica es de 135×240 (×8 = 1080×1920) o, con `VW=216`, de 216×384
+(×5: entran los dos al empezar un round, a 160 px uno del otro). Usan
+la misma vista que el juego (cámara del K.O. y la torre) y, tras el
+K.O., la cámara sigue al que cae. Los textos van en inglés.
+
+### 5.2 La torre: el K.O. rompe el piso
+
+Solo vista (`presentation/floor_break.dart`), en el tiempo que ya hay
+entre rounds: el round no se alarga y la simulación no cambia (los
+replays viejos se ven igual, con la torre encima).
+
+**Round por K.O.**, después de la cámara lenta del §5.1:
+
+| Tramo | Ticks | Qué pasa |
+|---|---|---|
+| Grieta | 30 | Con el cartel de K.O. (0,5 s para leerlo). Grietas gruesas (2 px, canto iluminado) que crecen desde el que cayó, hundido oscuro, poco polvo; tiembla al final. Suena la grieta. |
+| Rotura y caída | 66 | El piso se abre en un hueco que abarca a los dos; losas grandes (10-23 px) caen con ellos y algunos cascotes. Los dos caen 270 px al piso de abajo y la cámara baja con ellos. El que pierde cae primero y dando vueltas; el ganador cae parado. Suenan la rotura y el viento. |
+| Aterrizaje | 14 | En el piso de abajo, donde empieza el round siguiente; polvo en los pies y temblor corto. Suena el golpe en la madera. |
+
+En total 110 ticks (1,8 s, menos de 2 s): con la cámara lenta (108)
+terminan antes del «¡PELEA!» del round siguiente, también en línea con
+un atraso normal. Mientras caen no hay carteles encima; el «ROUND N»
+aparece al aterrizar.
+
+**Escenarios**: dos, alternados por cada piso roto: azotea, biblioteca,
+azotea... El escenario de un round = pisos rotos antes de él, módulo 2.
+Al caer de la biblioteca se vuelve a una azotea (la torre tiene varias
+terrazas); la etapa 2 suma pisos para que no se repita. **Por tiempo**:
+el piso se agrieta (entre los dos) pero no se rompe y el round
+siguiente sigue en el mismo escenario.
+
+**Último round**: el piso se abre solo bajo el que pierde, que se va por
+el hueco dando vueltas (10 + 30 ticks, antes de la pantalla de
+resultados); el ganador queda arriba y la cámara no baja. **Doble K.O.**:
+caen los dos dando vueltas.
+
+**En línea**: arranca solo con el K.O. confirmado (como el §5.1). Si la
+vista vuelve a antes del K.O. (replay rebobinado), la rotura se deshace
+y se olvida ese piso roto. En entrenamiento y tutorial no hay torre.
+
+**Rendimiento**: un cuadro de la caída dibuja dos escenarios (el de
+abajo entero y el de arriba recortado sobre la línea del piso) más la
+losa y unos 30 pedazos: ~1 ms en mediana, como un cuadro normal. El arte
+de la biblioteca se arma al empezar la partida para que el primer cuadro
+de la caída no dé un tirón. En la caída, el fondo lejano del piso de
+abajo va pegado a su piso (sin paralaje): si no, quedaba una franja
+vacía. El humo de los lanzados no deja estela mientras caen.
 

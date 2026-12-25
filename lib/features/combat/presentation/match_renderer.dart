@@ -10,6 +10,7 @@ import '../domain/match_state.dart';
 import '../domain/move.dart';
 import '../domain/roster.dart';
 import '../domain/simulation.dart';
+import 'floor_break.dart';
 import 'floor_library.dart';
 import '../domain/stage.dart';
 import 'stick_rig.dart';
@@ -72,14 +73,6 @@ class RenderOptions {
   /// Tras un K.O., la cámara sigue al que cae (clips verticales: en 135 px
   /// de ancho no entran los dos).
   bool followKo = false;
-
-  /// PRUEBA «la torre» (rama visual/prueba, solo herramienta de video):
-  /// escenario a dibujar (0 azotea, 1 biblioteca), qué capas dibujar y
-  /// cámara fija (sin suavizado) para la caída entre pisos.
-  int skin = 0;
-  bool drawStage = true;
-  bool drawFighters = true;
-  Offset? camera;
 }
 
 /// Dibuja la partida en una imagen chica (pixel art real: 320×180, sin
@@ -122,6 +115,7 @@ class MatchRenderer {
   int _viewFrame = 0;
 
   double _camX = 0, _camY = 0;
+  FloorShot? _floor;
 
   /// Cámara actual (pantalla chica); la usa la herramienta de video.
   Offset get cameraPos => Offset(_camX, _camY);
@@ -140,11 +134,30 @@ class MatchRenderer {
   Offset toScreen(int x, int y) =>
       Offset(width / 2 + x / fx - _camX - _jolt, groundY - y / fx + _camY);
 
-  void _camera(MatchState s, StageDef st) {
-    final fixed = options.camera;
-    if (fixed != null) {
-      _camX = fixed.dx;
-      _camY = fixed.dy;
+  /// Cámara al empezar la caída entre pisos.
+  Offset? _fallCam0;
+
+  void _camera(MatchState s, StageDef st, FloorShot? floor) {
+    if (floor != null && floor.mode == FloorMode.fall) {
+      // La torre: la cámara baja con los que caen (con una panza para que
+      // queden a media pantalla) hasta el piso de abajo.
+      final c0 = _fallCam0 ??= Offset(_camX, _camY);
+      final p = floor.fallP;
+      if (floor.follow) {
+        final bump = math.sin(math.pi * p);
+        _camX = c0.dx + (floor.camEndX - c0.dx) * p;
+        _camY = c0.dy * (1 - p) - FloorBreak.drop * p - (groundY - height * 0.55) * bump;
+      } else {
+        _camX = c0.dx;
+        _camY = c0.dy;
+      }
+      _camFrame = s.frame;
+      return;
+    }
+    _fallCam0 = null;
+    if (floor != null && floor.mode == FloorMode.land) {
+      _camX = floor.camEndX;
+      _camY = 0;
       _camFrame = s.frame;
       return;
     }
@@ -202,9 +215,17 @@ class MatchRenderer {
     ..style = PaintingStyle.stroke;
 
   /// Dibuja el cuadro y devuelve la imagen de 640×360.
-  ui.Image render(MatchState s, Simulation sim) {
+  ui.Image render(MatchState s, Simulation sim, {FloorShot? floor}) {
+    _floor = floor;
+    if (_viewFrame == 0 && !options.plain) {
+      // La biblioteca se dibuja de antemano: si no, el primer cuadro de la
+      // caída tarda lo que tarda armar su arte (un tirón en la rotura).
+      FloorLibrary.far();
+      FloorLibrary.near(halfW: _nearHalfW, top: _nearTop, floor: _nearFloor,
+          wallLeft: sim.stage.wallLeft.toDouble(), wallRight: sim.stage.wallRight.toDouble());
+    }
     _viewFrame++;
-    _camera(s, sim.stage);
+    _camera(s, sim.stage, floor);
     final rec = ui.PictureRecorder();
     final c = Canvas(
       rec,
@@ -228,24 +249,10 @@ class MatchRenderer {
     final joltY = ((s.frame & 2) == 0 ? shakeY : -shakeY).roundToDouble();
     final cx = (_camX + _jolt).roundToDouble(),
         cy = (_camY + joltY).roundToDouble();
-    if (!options.drawStage) {
-      // Solo luchadores (fondo transparente).
-    } else if (options.skin == 1) {
-      c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-          _px(const Color(0xFF1E120C)));
-      final far = FloorLibrary.far();
-      c.drawImage(
-        far,
-        Offset(
-          ((width - far.width) / 2 - cx * 0.5).roundToDouble(),
-          (height - far.height + cy * 0.5).roundToDouble(),
-        ),
-        Paint(),
-      );
-      final near = FloorLibrary.near(halfW: _nearHalfW, top: _nearTop,
-          floor: _nearFloor, wallLeft: sim.stage.wallLeft.toDouble(), wallRight: sim.stage.wallRight.toDouble());
-      c.drawImage(near, Offset(width / 2 - _nearHalfW - cx, groundY + cy - _nearTop), Paint());
-    } else if (options.plain) {
+    final fm = floor?.mode ?? FloorMode.none;
+    final shakeF = (floor?.shake ?? 0) > 0 ? ((s.frame & 1) == 0 ? 2.0 : -2.0) : 0.0;
+    final fcx = cx + shakeF;
+    if (options.plain) {
       c.drawRect(
         Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
         _px(const Color(0xFF2A2440)),
@@ -254,41 +261,29 @@ class MatchRenderer {
         Rect.fromLTWH(0, groundY + cy, width.toDouble(), 40),
         _px(const Color(0xFF5E5266)),
       );
+    } else if (fm == FloorMode.fall) {
+      // Caída: el piso de abajo entero y, arriba de la línea del piso roto,
+      // el de arriba; en medio, la losa con el hueco.
+      final floorY = (groundY + cy).roundToDouble();
+      _stage(c, sim, floor!.bottom, fcx, cy + FloorBreak.drop, flatFar: true);
+      c.save();
+      c.clipRect(Rect.fromLTRB(0, 0, width.toDouble(), floorY));
+      _stage(c, sim, floor.skin, fcx, cy);
+      c.restore();
+      _slab(c, floor, floorY, fcx);
     } else {
-      // Cielo de base: en pantallas más altas que el arte (clips
-      // verticales) la cámara alta deja ver por encima del fondo.
-      c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-          _px(const Color(0xFF0B0E26)));
-      // Fondo lejano con paralaje (se mueve a la mitad).
-      final far = _far ??= _buildFar();
-      c.drawImage(
-        far,
-        Offset(
-          ((width - far.width) / 2 - cx * 0.5).roundToDouble(),
-          (height - far.height + cy * 0.5).roundToDouble(),
-        ),
-        Paint(),
-      );
-      _clouds(c, cx);
-      final near = _near ??= _buildNear(sim.stage);
-      c.drawImage(
-        near,
-        Offset(width / 2 - _nearHalfW - cx, groundY + cy - _nearTop),
-        Paint(),
-      );
+      _stage(c, sim, floor?.skin ?? 0, fcx, cy);
     }
-    if (options.drawStage) {
-      _platforms(c, sim.stage);
-      _superDarken(c, s);
+    if (floor != null && floor.crack > 0 && fm != FloorMode.fall && fm != FloorMode.land) {
+      _cracks(c, floor, fcx, cy);
+    }
+    if (floor != null && fm != FloorMode.none) _debris(c, floor, fcx, cy, front: false);
+    _platforms(c, sim.stage);
+    _superDarken(c, s);
+    if (fm != FloorMode.fall) {
       for (var i = 0; i < 2; i++) {
         _shadow(c, s, i, sim);
       }
-    }
-    if (!options.drawFighters) {
-      final pic = rec.endRecording();
-      final img = pic.toImageSync(width, height);
-      pic.dispose();
-      return img;
     }
     // El que ataca se dibuja encima.
     final order = s.fighters[0].act == Act.attack ? [1, 0] : [0, 1];
@@ -297,6 +292,7 @@ class MatchRenderer {
     }
     _projectiles(c, s);
     _effects(c, s, sim);
+    if (floor != null && fm != FloorMode.none) _debris(c, floor, fcx, cy, front: true);
     // Golpe fuerte: destello suave de pantalla (accesibilidad: poco
     // brillo y como mucho uno cada 20 cuadros, menos de 3 por segundo).
     for (final f in s.fighters) {
@@ -326,6 +322,106 @@ class MatchRenderer {
   static const double _nearTop = 330; // mundo visible sobre el piso
   static const double _nearFloor = 40; // piso bajo la línea del suelo
   static const double _nearHalfW = 340;
+
+  /// Escenario [skin] (0 azotea, 1 biblioteca) con la cámara en (cx, cy).
+  /// [flatFar]: el fondo lejano sin paralaje (en la caída, pegado a su
+  /// piso: si no, queda una franja vacía entre el fondo y el piso).
+  void _stage(Canvas c, Simulation sim, int skin, double cx, double cy, {bool flatFar = false}) {
+    final lib = skin == 1;
+    c.drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        _px(lib ? const Color(0xFF1E120C) : const Color(0xFF0B0E26)));
+    final far = lib ? FloorLibrary.far() : (_far ??= _buildFar());
+    final fy = flatFar
+        ? groundY + cy - (far.height - 28)
+        : height - far.height + cy * 0.5;
+    c.drawImage(
+      far,
+      Offset(((width - far.width) / 2 - cx * 0.5).roundToDouble(), fy.roundToDouble()),
+      Paint(),
+    );
+    if (!lib) _clouds(c, cx);
+    final near = lib
+        ? FloorLibrary.near(halfW: _nearHalfW, top: _nearTop, floor: _nearFloor,
+            wallLeft: sim.stage.wallLeft.toDouble(), wallRight: sim.stage.wallRight.toDouble())
+        : (_near ??= _buildNear(sim.stage));
+    c.drawImage(near, Offset(width / 2 - _nearHalfW - cx, groundY + cy - _nearTop), Paint());
+  }
+
+  Offset _world(double wx, double wy, double cx, double cy) =>
+      Offset(width / 2 + wx - cx, groundY - wy + cy);
+
+  /// Grietas en el piso que salen del punto del golpe: gruesas (2 px) con
+  /// el canto iluminado, y un hundido oscuro en el centro.
+  void _cracks(Canvas c, FloorShot f, double cx, double cy) {
+    final rnd = math.Random(f.crackSeed);
+    final o = _world(f.crackX, 0, cx, cy);
+    final ink = _line(const Color(0xFF07050C), 2);
+    final lit = _line(const Color(0xFF8A82A8), 1);
+    final reach = 26 + 34 * f.crack;
+    c.drawOval(Rect.fromCenter(center: o + const Offset(0, 2), width: 10 + 14 * f.crack, height: 4),
+        _px(const Color(0xFF07050C)));
+    for (var b = 0; b < 6; b++) {
+      final dir = b.isEven ? 1.0 : -1.0;
+      final len = reach * f.crack * (0.55 + rnd.nextDouble() * 0.45);
+      var p = o;
+      final path = Path()..moveTo(p.dx, p.dy);
+      var gone = 0.0;
+      while (gone < len) {
+        final step = 4 + rnd.nextDouble() * 5;
+        gone += step;
+        p = Offset(p.dx + dir * step,
+            (p.dy + rnd.nextDouble() * 5 - 1.2).clamp(o.dy + 1, o.dy + 30));
+        path.lineTo(p.dx.roundToDouble(), p.dy.roundToDouble());
+      }
+      c.drawPath(path.shift(const Offset(0, 1)), lit);
+      c.drawPath(path, ink);
+    }
+  }
+
+  /// La losa del piso roto, con el hueco dentado.
+  void _slab(Canvas c, FloorShot f, double floorY, double cx) {
+    final l = (width / 2 + f.holeL - cx).roundToDouble(),
+        r = (width / 2 + f.holeR - cx).roundToDouble();
+    const t = 18.0;
+    for (final (a, b) in [(-10.0, l), (r, width + 10.0)]) {
+      if (b <= a) continue;
+      c.drawRect(Rect.fromLTRB(a, floorY, b, floorY + t), _px(const Color(0xFF2A2542)));
+      c.drawRect(Rect.fromLTRB(a, floorY, b, floorY + 1), _px(const Color(0xFF8A82A8)));
+      c.drawRect(Rect.fromLTRB(a, floorY + 1, b, floorY + 3), _px(const Color(0xFF433C63)));
+      c.drawRect(Rect.fromLTRB(a, floorY + t - 3, b, floorY + t), _px(const Color(0xFF15111F)));
+    }
+    final rnd = math.Random(f.crackSeed);
+    for (var y = 0.0; y < t; y += 3) {
+      final a = 2.0 + rnd.nextInt(6), b = 2.0 + rnd.nextInt(6);
+      c.drawRect(Rect.fromLTWH(l, floorY + y, a, 3), _px(const Color(0xFF2A2542)));
+      c.drawRect(Rect.fromLTWH(r - b, floorY + y, b, 3), _px(const Color(0xFF2A2542)));
+    }
+  }
+
+  /// Pedazos de piso y polvo. Los de índice par van detrás de los
+  /// luchadores y los impares delante.
+  void _debris(Canvas c, FloorShot f, double cx, double cy, {required bool front}) {
+    if (!front) {
+      for (final d in f.dust) {
+        final p = _world(d[0], d[1], cx, cy);
+        final a = (1 - d[3] / d[4]) * 0.4;
+        c.drawCircle(p, d[2].roundToDouble(), _px(Color.fromRGBO(150, 140, 170, a)));
+      }
+    }
+    for (var k = front ? 1 : 0; k < f.rocks.length; k += 2) {
+      final r = f.rocks[k];
+      final p = _world(r[0], r[1], cx, cy);
+      c.save();
+      c.translate(p.dx.roundToDouble(), p.dy.roundToDouble());
+      c.rotate(r[6]);
+      final w = r[4], h = r[5];
+      c.drawRect(Rect.fromCenter(center: Offset.zero, width: w, height: h), _px(const Color(0xFF2A2542)));
+      c.drawRect(Rect.fromLTWH(-w / 2, -h / 2, w, 1), _px(const Color(0xFF8A82A8)));
+      c.drawRect(Rect.fromLTWH(-w / 2, -h / 2 + 1, w, 2), _px(const Color(0xFF433C63)));
+      c.drawRect(Rect.fromLTWH(-w / 2, h / 2 - 2, w, 2), _px(const Color(0xFF15111F)));
+      c.restore();
+    }
+  }
 
   /// Cielo de noche, luna y la Torre lejana (paralaje): el mismo arte que
   /// el fondo de los menús (docs/specs/sistema_diseno.md §7).
@@ -1153,7 +1249,11 @@ class MatchRenderer {
       final trail = _trail[i];
       trail.removeWhere((e) => s.frame - e.$3 >= 24 || s.frame < e.$3);
       final fly = math.sqrt(f.vx.toDouble() * f.vx + f.vy.toDouble() * f.vy);
-      if ((f.act == Act.hitstun || f.act == Act.tumble) &&
+      final falling = _floor != null && _floor!.mode != FloorMode.none &&
+          _floor!.mode != FloorMode.crack;
+      if (falling) trail.clear();
+      if (!falling &&
+          (f.act == Act.hitstun || f.act == Act.tumble) &&
           f.hitlag == 0 &&
           fly > 3800 &&
           s.frame % 3 == 0 &&

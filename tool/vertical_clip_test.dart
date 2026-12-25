@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saga_of_tower/app/ui/pixel_ui.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
+import 'package:saga_of_tower/features/audio/data/floor_sfx.dart';
+import 'package:saga_of_tower/features/combat/presentation/floor_break.dart';
 import 'package:saga_of_tower/features/combat/presentation/ko_cinematic.dart';
 import 'package:saga_of_tower/features/combat/presentation/match_hud.dart';
 import 'package:saga_of_tower/features/combat/presentation/match_renderer.dart';
@@ -37,6 +39,9 @@ void main() {
   // cuadro SLOW veces, sin cámara del K.O. y con un rótulo.
   const slow = int.fromEnvironment('SLOW', defaultValue: 1);
   const label = String.fromEnvironment('LABEL');
+  // Ancho de la imagen chica en vertical: 135 (×8, muñecos grandes) o 216
+  // (×5: entran los dos al empezar el round, a 160 px uno del otro).
+  const vw = int.fromEnvironment('VW', defaultValue: 135);
 
   testWidgets('clip vertical', (tester) async {
     if (replayPath.isEmpty) {
@@ -76,17 +81,27 @@ void main() {
         done = proc.exitCode;
       });
     }
-    final r = vertical ? MatchRenderer(width: 135, height: 240) : MatchRenderer();
+    final r = vertical ? MatchRenderer(width: vw, height: vw * 16 ~/ 9) : MatchRenderer();
     r.options
       ..identity = vertical || game
       ..followKo = vertical;
     final ko = KoCinematic();
+    final tower = FloorBreak();
+    final floorSfx = <(int, FloorSfx)>[];
     var n = -1;
     var focus = Offset.zero;
     final audio = await video.run((live, sim, visible) async {
       ko.record(live);
       final shot = (vertical || game) && slow == 1 ? ko.next(live, live.frame) : KoShot(live);
-      final img = r.render(shot.state, sim);
+      final floor = (vertical || game) && slow == 1
+          ? tower.next(live, live.frame, sim.rules, waiting: shot.replay)
+          : null;
+      final img = r.render(floor?.state ?? shot.state, sim, floor: floor);
+      if (visible && floor != null) {
+        for (final e in floor.events) {
+          floorSfx.add((n + 1, e));
+        }
+      }
       if (shot.zoom) focus = ko.focus(r, shot.state);
       if (!visible) {
         img.dispose();
@@ -97,7 +112,9 @@ void main() {
         img.dispose();
         return;
       }
-      await tester.pumpWidget(_frame(img, shot, focus, sim.rules, english: !spanish, label: label));
+      final falling = floor != null && floor.mode == FloorMode.fall && floor.follow;
+      await tester.pumpWidget(_frame(img, shot, focus, sim.rules,
+          english: !spanish, label: label, falling: falling));
       final boundary = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(const ValueKey('frame')));
       await tester.runAsync(() async {
@@ -120,8 +137,20 @@ void main() {
       await tester.runAsync(() async {
         await proc.stdin.close();
         if (await done != 0) throw StateError('ffmpeg');
-        // Cámara lenta: cada cuadro de audio seguido de silencio.
+        // Sonidos de la torre, en su cuadro.
         var pcm = audio;
+        if (floorSfx.isNotEmpty) {
+          final mix = Int16List.fromList(audio);
+          for (final (frame, e) in floorSfx) {
+            final at = frame * ReplayVideo.rate ~/ 60;
+            final smp = FloorSfxPlayer.samples(e);
+            for (var k = 0; k < smp.length && at + k < mix.length; k++) {
+              mix[at + k] = (mix[at + k] + smp[k] * 26000).round().clamp(-32768, 32767);
+            }
+          }
+          pcm = mix;
+        }
+        // Cámara lenta: cada cuadro de audio seguido de silencio.
         if (slow > 1) {
           final b = BytesBuilder();
           var ai = 0;
@@ -151,7 +180,7 @@ void main() {
 }
 
 Widget _frame(ui.Image img, KoShot shot, Offset focus, MatchRules rules,
-    {required bool english, String label = ''}) {
+    {required bool english, String label = '', bool falling = false}) {
   final s = shot.state;
   return RepaintBoundary(
     key: const ValueKey('frame'),
@@ -167,10 +196,10 @@ Widget _frame(ui.Image img, KoShot shot, Offset focus, MatchRules rules,
               child: MatchHud(state: s, roundsToWin: rules.roundsToWin, training: false,
                   showMeter: false, callouts: (i) => matchCallouts(s, i, english: english)),
             ),
-          if (s.phase == MatchPhase.countdown)
+          if (s.phase == MatchPhase.countdown && !falling)
             RoundBanner.countdown(frame: s.phaseFrame, total: rules.countdownFrames,
                 round: s.round, english: english),
-          if (s.phase == MatchPhase.roundEnd && !shot.replay && label.isEmpty)
+          if (s.phase == MatchPhase.roundEnd && !shot.replay && label.isEmpty && !falling)
             RoundBanner.roundEnd(s, english: english),
           if (label.isNotEmpty)
             Positioned(
