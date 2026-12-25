@@ -190,7 +190,9 @@ void main() {
       sim.step(s, 0, 0);
       if (s.fighters[1].y > maxY) maxY = s.fighters[1].y;
     }
-    expect(maxY, greaterThan(50 * fx));
+    // Con la física del juego (NIVEL 2) el golpeado cae con la gravedad
+    // común: sube algo menos que antes (50).
+    expect(maxY, greaterThan(40 * fx));
   });
 
   test('agarre aéreo: abajo lo clava en el piso y rebota (Bomba)', () {

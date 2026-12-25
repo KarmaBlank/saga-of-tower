@@ -11,7 +11,7 @@ import '../domain/replay.dart';
 /// "SOTR"  u8 formato(=1)
 /// str versión · varint fecha · u8 modo · str id P1 · str id P2
 /// varint escenario · varint rounds · varint segundos · varint cuenta
-/// varint fin de round · u8 entrenamiento
+/// varint fin de round · u8 entrenamiento · u8 física (formato 2)
 /// varint cuadros · varint checksum final
 /// u8 compresión (0 nada, 1 zlib) · varint largo · cuerpo
 /// ```
@@ -22,13 +22,17 @@ import '../domain/replay.dart';
 /// pocos KB. Enteros en varint (7 bits por byte).
 abstract final class ReplayCodec {
   static const List<int> magic = [0x53, 0x4F, 0x54, 0x52]; // SOTR
-  static const int format = 1;
+  /// 2: suma la física de combo. Los de formato 1 se leen con la de
+  /// antes (índice 0).
+  static const int format = 2;
   static const String extension = '.sotr';
 
-  static Uint8List encode(Replay r, {bool compress = true}) {
+  /// [asFormat]: 1 escribe el formato de antes (sin física; solo para
+  /// probar que se sigue leyendo).
+  static Uint8List encode(Replay r, {bool compress = true, int asFormat = format}) {
     final w = _Writer();
     magic.forEach(w.u8);
-    w.u8(format);
+    w.u8(asFormat);
     w.str(r.gameVersion);
     w.varint(r.recordedAt);
     w.u8(r.mode.index);
@@ -40,6 +44,7 @@ abstract final class ReplayCodec {
     w.varint(r.rules.countdownFrames);
     w.varint(r.rules.roundEndFrames);
     w.u8(r.rules.training ? 1 : 0);
+    if (asFormat >= 2) w.u8(r.rules.physics);
     w.varint(r.frames);
     w.varint(r.finalChecksum);
 
@@ -67,7 +72,7 @@ abstract final class ReplayCodec {
       if (r.u8() != m) throw const FormatException('No es un replay de Saga of Tower');
     }
     final fmt = r.u8();
-    if (fmt != format) {
+    if (fmt != 1 && fmt != format) {
       throw FormatException('Formato de replay $fmt desconocido (este juego lee el $format)');
     }
     final version = r.str();
@@ -84,6 +89,7 @@ abstract final class ReplayCodec {
       countdownFrames: r.varint(),
       roundEndFrames: r.varint(),
       training: r.u8() != 0,
+      physics: fmt >= 2 ? r.u8() : 0,
     );
     final frames = r.varint();
     final checksum = r.varint();

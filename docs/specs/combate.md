@@ -404,18 +404,53 @@ mala para aguantar golpes.
 - Entrenamiento: sin reloj; la vida nunca llega a 0 y se rellena al
   terminar cada combo.
 
-## 12. Física de combo de prueba (Borrador)
+## 12. Física de combo: NIVEL 2
 
 Para que el dueño elija **jugando** cómo se siente un combo: hitstun
 largo que deje seguir hasta que el rival cae, sin que flote, y que lo
 fácil de combear dependa del **tamaño** (la caja) y no del peso. Todos
 los valores están en `lib/features/combat/domain/combo_physics.dart`.
 
-El nivel va en `MatchState.physics` (copiado por el rollback; entra al
-checksum solo si no es 0, así los replays viejos no cambian). **Las
-partidas, el juego en línea y los replays usan siempre HOY**; los
-otros niveles se eligen en **entrenamiento** (tecla 4 o «Física de
-combo» en la pausa) y se pueden cambiar a mitad de un combo.
+**El dueño eligió el NIVEL 2** jugando la muestra
+(`ComboPhysics.standard`). Sale de `MatchRules.physics` y la Simulation
+la copia a `MatchState.physics` al empezar (copiado por el rollback;
+entra al checksum solo si no es 0):
+
+- **Versus, CPU, retos, tutorial y entrenamiento**: NIVEL 2.
+- **En línea**: el anfitrión manda la suya al empezar (`S|…|física`,
+  docs/specs/rollback.md) y los dos simulan con esa. Un anfitrión de
+  una versión anterior no la manda: se juega con HOY.
+- **Replays**: cada uno guarda su física (formato 2,
+  docs/specs/replays.md). Los grabados antes no la tienen y se ven con
+  HOY, como se jugaron.
+- **Entrenamiento**: sigue el selector (tecla 4 o «Física de combo» en
+  la pausa) para comparar, también a mitad de un combo; reiniciar
+  conserva la elegida. Se quita cuando el dueño lo confirme jugando la
+  versión completa.
+
+Los retos de combo están armados para el NIVEL 2 (§12.1).
+
+**Pummel con tope** (solo física nueva): antes cada pummel volvía a
+empezar el agarre y apretando sin parar no lo soltaba nunca (46 golpes
+en 16 s, también con HOY). Ahora el reloj del agarre sigue: pasados 50
+cuadros ya no hay pummel y lo lanza adelante. HOY queda igual para los
+replays de antes.
+
+### 12.1 Retos con el NIVEL 2
+
+Siete retos largos se cortaban con la gravedad nueva. Se rearmaron con
+rutas que recorren la pantalla (piso, lanzador, aire, de vuelta al piso,
+relanzar, pared y remate) sin acortarlos: «Agarre y serie», «Diez
+golpes», «Remolino» (antes «Salto corto y autocancel» de Brisa),
+«Acarreo aéreo a la pared», «Viento arriba», «Diez de Pompa» y
+«Catapulta y persecución» (antes «Catapulta y otra vez»). Nuevo: «De
+punta a punta» (Kael, experto, de lejos hasta la pared). Las rutas salen
+de `tool/trial_search_test.dart` (búsqueda en haz con el bot de los
+retos contra todos los muñecos del reto).
+
+**Infinitos** (`tool/combo_levels_test.dart`, bot al azar contra la
+pared, con y sin muñeco que hace DI y aprieta): con el NIVEL 2 el combo
+más largo es de 9-11 golpes (antes 31-48, todos de pummel).
 
 | Valor | HOY | NIVEL 1 | NIVEL 2 | NIVEL 3 |
 |---|---|---|---|---|
@@ -437,7 +472,7 @@ combo» en la pausa) y se pueden cambiar a mitad de un combo.
 - Los límites contra infinitos siguen: hitstun que se acorta desde el
   golpe 6 del combo aéreo (hasta la mitad), escalado de daño y DI.
 
-Medición (`tool/combo_levels_test.dart`, el bot de los retos con las
+Medición de la muestra (`tool/combo_levels_test.dart`, el bot de los retos con las
 entradas pensadas para HOY, así que en los niveles nuevos subestima):
 retos completos 102 / 96 / 89 / 88 de 102; contra Pompa (todos los
 retos sin filtro de rival) 12 / 28 / 25 / 24 de 37. El combo más largo

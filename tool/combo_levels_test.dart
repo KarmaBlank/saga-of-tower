@@ -16,8 +16,9 @@ class Run {
 
 Run run(int char, int dummy, ComboTrial trial, int level) {
   final sim = Simulation(rules: MatchRules.practice);
-  final s = MatchState()..physics = level;
+  final s = MatchState();
   sim.reset(s, char, dummy);
+  s.physics = level;
   s.fighters[0].x = trial.startX * fx;
   s.fighters[1].x = (trial.startX + 26) * fx;
   final bot = TrialBot(trial);
@@ -64,6 +65,7 @@ void main() {
   test('combos más largos al azar contra la pared', () {
     for (var l = 0; l < ComboPhysics.all.length; l++) {
       var top = (hits: 0, frames: 0, damage: 0, who: '');
+      var topTrace = '';
       final all = <int>[];
       for (var c = 0; c < Roster.all.length; c++) {
         for (var dm = 0; dm < Roster.all.length; dm++) {
@@ -71,6 +73,7 @@ void main() {
             final r = longest(c, dm, l, seed * 31 + c);
             all.add(r.hits);
             if (r.hits > top.hits) {
+              topTrace = lastTrace;
               top = (hits: r.hits, frames: r.frames, damage: r.damage,
                   who: '${Roster.all[c].name} vs ${Roster.all[dm].name}');
             }
@@ -81,6 +84,8 @@ void main() {
       // ignore: avoid_print
       print('LARGO ${ComboPhysics.all[l].name}: mediana ${all[all.length ~/ 2]} golpes, '
           'máximo ${top.hits} golpes en ${top.frames} cuadros (${top.who})');
+      // ignore: avoid_print
+      print('  golpes: $topTrace');
     }
   });
   test('contra cada personaje (todos los retos, sin filtro de rival)', () {
@@ -104,10 +109,13 @@ void main() {
 
 /// Combo más largo que encuentra un bot al azar (semillas fijas) contra un
 /// muñeco quieto pegado a la pared: busca infinitos.
+final trace = <String>[];
+var lastTrace = '';
 ({int hits, int frames, int damage}) longest(int char, int dummy, int level, int seed) {
   final sim = Simulation(rules: MatchRules.practice);
-  final s = MatchState()..physics = level;
+  final s = MatchState();
   sim.reset(s, char, dummy);
+  s.physics = level;
   s.fighters[1].x = (sim.stage.wallRight - 20) * fx;
   s.fighters[0].x = (sim.stage.wallRight - 50) * fx;
   var rng = seed * 2654435761 + 1;
@@ -118,14 +126,23 @@ void main() {
   var start = -1, hp0 = 0, input = 0;
   for (var i = 0; i < 1800; i++) {
     if (i % 3 == 0) input = pads[next() % pads.length] | dirs[next() % dirs.length];
-    sim.step(s, i % 3 == 2 ? 0 : input, 0);
+    // MASH=true: el muñeco hace DI y aprieta (como una persona que quiere
+    // salir); sin eso, un muñeco quieto se deja reagarrar sin fin.
+    final mash = const bool.fromEnvironment('MASH')
+        ? [Btn.left | Btn.up, Btn.right | Btn.up, Btn.jump, Btn.shield][(i ~/ 7) % 4]
+        : 0;
+    sim.step(s, i % 3 == 2 ? 0 : input, mash);
     final d = s.fighters[1];
     final stun = d.act == Act.hitstun || d.act == Act.tumble || d.hitlag > 0 ||
         d.act == Act.grabbed;
-    if (stun && start < 0) { start = i; hp0 = d.hp + 1; }
+    if (stun && start < 0) { start = i; hp0 = d.hp + 1; trace.clear(); }
+    if (stun && d.lastHitFrame == s.frame) {
+      trace.add('${s.fighters[0].moveSlot?.name ?? s.fighters[0].act.name}${d.grounded ? '' : '^'}');
+    }
     if (!stun && start >= 0) {
       if (d.combo > best.hits) {
         best = (hits: d.combo, frames: i - start, damage: hp0 - d.hp);
+        lastTrace = trace.join(' ');
       }
       start = -1;
     }

@@ -1,9 +1,10 @@
 /// Física del golpeado y pausa del impacto, en un solo lugar para probar
 /// niveles (docs/specs/combate.md §«Física de combo de prueba»).
 ///
-/// El nivel va en `MatchState.physics` (índice en [all]): 0 = la de hoy,
-/// la única que usan las partidas, el juego en línea y los replays. Los
-/// otros niveles se eligen en entrenamiento para probarlos jugando.
+/// El nivel va en `MatchState.physics` (índice en [all]) y sale de
+/// `MatchRules.physics`: [standard] (NIVEL 2) en versus, CPU, en línea,
+/// retos y replays nuevos; los replays de antes guardan 0 (la de antes).
+/// En entrenamiento se cambia en caliente para comparar.
 class ComboPhysics {
   const ComboPhysics({
     required this.name,
@@ -106,4 +107,7 @@ class ComboPhysics {
   );
 
   static const all = [hoy, nivel1, nivel2, nivel3];
+
+  /// La que usa el juego (elegida jugando la muestra): NIVEL 2.
+  static const int standard = 2;
 }

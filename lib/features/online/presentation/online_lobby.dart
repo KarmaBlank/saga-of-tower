@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../combat/domain/combo_physics.dart';
 import '../../../app/net_config.dart';
 import '../../../app/ui/pixel_ui.dart';
 import '../../../netcode/contracts/rollback_transport.dart';
@@ -108,7 +109,9 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
 
   void _sendHello() => _lobby?.sendReliable('H|$_char');
 
-  void _startMatch(int gen, int hostChar, int clientChar, int delay) {
+  /// [physics]: la del anfitrión (un anfitrión de antes no la manda: 0).
+  void _startMatch(int gen, int hostChar, int clientChar, int delay,
+      [int physics = ComboPhysics.standard]) {
     final mux = _mux;
     if (mux == null) return;
     mux.dropOthers({'L', 'G$gen'});
@@ -119,6 +122,7 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
       c0: hostChar,
       c1: clientChar,
       inputDelay: delay,
+      physics: physics,
       onRematch: () => Navigator.of(context).pop(),
       replays: ReplayStore.instance,
     );
@@ -134,7 +138,7 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
     final rival = _rivalChar;
     if (!_isHost || rival == null) return;
     _gen++;
-    _lobby?.sendReliable('S|$_gen|$_char|$rival|$_delay');
+    _lobby?.sendReliable('S|$_gen|$_char|$rival|$_delay|${ComboPhysics.standard}');
     _startMatch(_gen, _char, rival, _delay);
   }
 
@@ -155,7 +159,9 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
         } else if (p[0] == 'S' && p.length > 4 && !_isHost) {
           final gen = int.parse(p[1]);
           _gen = gen;
-          _startMatch(gen, int.parse(p[2]), int.parse(p[3]), int.parse(p[4]));
+          final physics = p.length > 5 ? int.tryParse(p[5]) ?? 0 : 0;
+          _startMatch(gen, int.parse(p[2]), int.parse(p[3]), int.parse(p[4]),
+              physics.clamp(0, ComboPhysics.all.length - 1));
           return;
         }
       }

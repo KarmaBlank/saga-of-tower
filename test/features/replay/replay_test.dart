@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:saga_of_tower/features/combat/domain/combo_physics.dart';
 import 'package:saga_of_tower/features/combat/domain/match_state.dart';
 import 'package:saga_of_tower/features/combat/domain/simulation.dart';
 import 'package:saga_of_tower/features/cpu/domain/cpu_player.dart';
@@ -16,8 +17,9 @@ import 'package:saga_of_tower/netcode/rollback/rollback_session.dart';
 
 /// Una partida CPU contra CPU hasta el cartel de resultados, grabada como
 /// lo hace el juego. Devuelve la grabación y el checksum del estado vivo.
-({Replay draft, int checksum, int frames}) playRecorded() {
-  final sim = Simulation(rules: MatchRules.versus);
+({Replay draft, int checksum, int frames}) playRecorded(
+    {MatchRules rules = MatchRules.versus}) {
+  final sim = Simulation(rules: rules);
   final s = MatchState();
   sim.reset(s, 0, 1);
   final rec = ReplayRecorder(
@@ -71,6 +73,27 @@ void main() {
     player.restart();
     expect(player.cursor, 0);
     expect(player.runToEnd(), live.checksum);
+  });
+
+  test('cada replay guarda su física; los de antes se ven con la de antes', () {
+    // Nuevo: con la del juego (NIVEL 2).
+    final now = playRecorded().draft.finalized();
+    expect(now.rules.physics, ComboPhysics.standard);
+    final back = ReplayCodec.decode(ReplayCodec.encode(now));
+    expect(back.rules.physics, ComboPhysics.standard);
+    expect(ReplayDriver(back, currentVersion: '9.9.9').runToEnd(), now.finalChecksum);
+
+    // De antes: grabado con HOY en el formato 1 (sin el byte de física).
+    final old = playRecorded(rules: const MatchRules(physics: 0)).draft.finalized();
+    final bytes = ReplayCodec.encode(old, asFormat: 1);
+    expect(bytes[4], 1);
+    final read = ReplayCodec.decode(bytes);
+    expect(read.rules.physics, 0);
+    final player = ReplayDriver(read, currentVersion: '9.9.9');
+    expect(player.runToEnd(), old.finalChecksum, reason: 'se ve como se jugó');
+    expect(player.matches, isTrue);
+    expect(old.finalChecksum == now.finalChecksum, isFalse,
+        reason: 'la física cambia la partida');
   });
 
   test('sin comprimir también se lee igual', () {

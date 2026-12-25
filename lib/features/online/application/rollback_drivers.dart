@@ -1,6 +1,7 @@
 import '../../../netcode/loopback/loopback_transport.dart';
 import '../../../netcode/rollback/rollback_session.dart';
 import '../../combat/application/match_driver.dart';
+import '../../combat/domain/combo_physics.dart';
 import '../../combat/domain/match_state.dart';
 import '../../combat/domain/simulation.dart';
 import '../../input/data/input_hub.dart';
@@ -137,7 +138,8 @@ class OnlineDriver extends MatchDriver {
     required this.inputDelay,
     this.onRematch,
     ReplaySink? replays,
-  }) {
+    int physics = ComboPhysics.standard,
+  }) : _sim = Simulation(rules: MatchRules(physics: physics)) {
     _sim.reset(_state, c0, c1);
     _session = RollbackSession(
         game: _game,
@@ -154,7 +156,8 @@ class OnlineDriver extends MatchDriver {
 
   final int localPlayer;
   final int inputDelay;
-  final Simulation _sim = Simulation();
+  /// Con la física que eligió el anfitrión: los dos simulan igual.
+  final Simulation _sim;
   final MatchState _state = MatchState();
   late final RollbackSession _session;
 

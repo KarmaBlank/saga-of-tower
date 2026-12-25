@@ -49,7 +49,8 @@ class Simulation {
       ..frame = 0
       ..round = 1
       ..roundWinner = -1
-      ..winner = -1;
+      ..winner = -1
+      ..physics = rules.physics;
     s.characters[0] = char0;
     s.characters[1] = char1;
     for (final f in s.fighters) {
@@ -1044,7 +1045,9 @@ class Simulation {
     // pummel; si no elige, lo tira adelante.
     final air = !f.grounded && charOf(s, i).has(MoveSlot.airThrowF);
     if (f.actFrame < (air ? airGrabMinFrames : grabMinFrames)) return;
-    if (!air && _pressed(f, Btn.weak | Btn.strong)) {
+    // Física nueva: pasado el tope del agarre ya no hay pummel, lo lanza.
+    final late = s.physics != 0 && f.actFrame >= grabMaxFrames;
+    if (!air && !late && _pressed(f, Btn.weak | Btn.strong)) {
       _pummel(s, i);
       return;
     }
@@ -1087,7 +1090,11 @@ class Simulation {
     f.buffer = 0;
     f.timer = pummelFrames;
     f.pummeled = true;
-    f.actFrame = grabMinFrames; // sujetar un poco más
+    // Antes cada pummel volvía a empezar el agarre: apretando sin parar no
+    // lo soltaba nunca (infinito). Con la física nueva el reloj del agarre
+    // sigue: a los grabMaxFrames lo lanza igual. HOY queda como estaba
+    // (los replays de antes se ven igual).
+    if (s.physics == 0) f.actFrame = grabMinFrames;
     d.combo++;
     final dmg = scaledDamage(pummelDamage, d.combo);
     d.comboDamage += dmg;

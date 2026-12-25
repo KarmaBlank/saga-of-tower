@@ -42,13 +42,13 @@ menú apenas empezar.
 Binario, enteros en varint (7 bits por byte):
 
 ```text
-"SOTR"  u8 formato (= 1)
+"SOTR"  u8 formato (= 2; el 1 se sigue leyendo)
 str versión del juego · varint fecha (s desde 1970, UTC) · u8 modo
 str id de P1 · str id de P2            (CharacterDef.id, no el índice)
 varint escenario (índice en replayStages)
 varint rounds para ganar · varint segundos por round
 varint cuadros de cuenta regresiva · varint cuadros de fin de round
-u8 entrenamiento
+u8 entrenamiento · u8 física de combo (solo formato 2; en el 1 = 0, HOY)
 varint cuadros · varint checksum final
 u8 compresión (0 nada, 1 zlib) · varint largo · cuerpo
 ```

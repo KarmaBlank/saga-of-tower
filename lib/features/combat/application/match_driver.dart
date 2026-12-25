@@ -278,7 +278,10 @@ class LocalDriver extends MatchDriver {
   void restart() {
     _flushRecording();
     final c0 = state.characters[0], c1 = state.characters[1];
+    final physics = state.physics;
     sim.reset(state, c0, c1);
+    // En entrenamiento la física elegida sigue al reiniciar.
+    if (training) state.physics = physics;
     state.fighters[1].hp = dummyHp;
     dummy.restartPlayback();
     _startRecording();

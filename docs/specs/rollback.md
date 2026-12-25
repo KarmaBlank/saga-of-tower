@@ -51,7 +51,8 @@ Tiempo), solo para armar la conexión. STUN de Google; sin TURN todavía
 ## 7. Lobby
 
 Crear sala (código de 5 letras) o unirse. Cada lado manda su personaje
-(`H|i`); el host elige el retardo y empieza (`S|n|p1|p2|retardo`).
+(`H|i`); el host elige el retardo y empieza (`S|n|p1|p2|retardo|física`). La física de combo es la del anfitrión
+(docs/specs/combate.md §12); si no viene (anfitrión de antes), 0.
 Revancha: vuelve al lobby y el host empieza otra.
 
 ## Pendiente

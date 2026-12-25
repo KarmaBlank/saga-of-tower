@@ -1,3 +1,4 @@
+import 'combo_physics.dart';
 import 'fighter_state.dart';
 
 /// Fase de la partida.
@@ -11,7 +12,12 @@ class MatchRules {
     this.training = false,
     this.countdownFrames = 120,
     this.roundEndFrames = 150,
+    this.physics = ComboPhysics.standard,
   });
+
+  /// Física de combo (índice en `ComboPhysics.all`). Va en cada replay:
+  /// los de antes se ven con la suya.
+  final int physics;
 
   /// Rounds para ganar la partida (2 = al mejor de 3).
   final int roundsToWin;

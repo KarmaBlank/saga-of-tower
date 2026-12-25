@@ -13,8 +13,9 @@ int idOf(String id) => Roster.all.indexWhere((c) => c.id == id);
 /// empuje que recibe.
 (int, int) launch(String dummy, int level) {
   final sim = Simulation(rules: MatchRules.practice);
-  final s = MatchState()..physics = level;
+  final s = MatchState();
   sim.reset(s, idOf('kael'), idOf(dummy));
+  s.physics = level;
   s.fighters[0].x = 0;
   s.fighters[1].x = 20 * fx;
   for (var i = 0; i < 40; i++) {
@@ -30,7 +31,9 @@ void main() {
     for (var d = 0; d <= 400; d += 10) {
       expect(ComboPhysics.hoy.hitlag(d), (3 + d ~/ 30).clamp(3, 20));
     }
-    expect(MatchState().physics, 0, reason: 'las partidas usan la de hoy');
+    expect(MatchRules.versus.physics, ComboPhysics.standard);
+    expect(ComboPhysics.all[ComboPhysics.standard], ComboPhysics.nivel2,
+        reason: 'el juego usa el NIVEL 2');
   });
 
   test('pausa nueva: el flojo igual, el fuerte más larga', () {
@@ -79,5 +82,24 @@ void main() {
     }
     expect(x.checksum(), y.checksum());
     expect(x.fighters[0].hp + x.fighters[1].hp, lessThan(2 * FighterState.maxHp + 1));
+  });
+
+  test('apretar pummel sin parar no sujeta para siempre (NIVEL 2)', () {
+    int heldFor(int level) {
+      final sim = Simulation(rules: MatchRules.practice);
+      final s = MatchState();
+      sim.reset(s, idOf('kael'), idOf('kael'));
+      s.physics = level;
+      s.fighters[0].x = 0;
+      s.fighters[1].x = 18 * fx;
+      var held = 0;
+      for (var i = 0; i < 300; i++) {
+        sim.step(s, i < 3 ? Btn.grab : (i.isEven ? Btn.weak : 0), 0);
+        if (s.fighters[1].act == Act.grabbed) held++;
+      }
+      return held;
+    }
+    expect(heldFor(0), greaterThan(250), reason: 'HOY sigue como antes');
+    expect(heldFor(ComboPhysics.standard), lessThan(80));
   });
 }
